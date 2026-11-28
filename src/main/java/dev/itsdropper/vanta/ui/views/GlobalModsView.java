@@ -22,7 +22,9 @@ import javafx.scene.control.TitledPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
+import javafx.scene.Node;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
@@ -70,7 +72,7 @@ public class GlobalModsView extends VBox {
     private final Label popularTitle;
     private final ScrollPane popularScrollPane;
 
-    private final FlowPane results;
+    private final javafx.scene.layout.Pane results;
     private final Label statusLabel;
     private Button retryButton;
     private final ScrollPane resultsScrollPane;
@@ -291,11 +293,19 @@ public class GlobalModsView extends VBox {
         versionPanel.setAnimated(true);
         loaderPanel.setAnimated(true);
         categoryPanel.setAnimated(true);
-        VBox filterSidebar = new VBox(9, filtersTitle, clearFiltersButton, versionPanel, loaderPanel, categoryPanel);
+        Label categoriesTitle = new Label(Localization.text("modrinth.categories"));
+        categoriesTitle.getStyleClass().add("browse-rail-title");
+        categoryScroll.setMaxHeight(Double.MAX_VALUE);
+        categoryScroll.setPrefViewportHeight(260);
+        VBox.setVgrow(categoryScroll, Priority.ALWAYS);
+        loaderPanel.setExpanded(false);
+        versionPanel.setExpanded(false);
+        clearFiltersButton.getStyleClass().add("browse-rail-clear");
+        VBox filterSidebar = new VBox(8, categoriesTitle, categoryScroll, loaderPanel, versionPanel, clearFiltersButton);
         filterSidebar.getStyleClass().add("modrinth-filter-sidebar");
-        filterSidebar.setPrefWidth(250);
-        filterSidebar.setMinWidth(220);
-        filterSidebar.setMaxWidth(280);
+        filterSidebar.setPrefWidth(220);
+        filterSidebar.setMinWidth(200);
+        filterSidebar.setMaxWidth(240);
 
         loaderSearchField.textProperty().addListener((obs, oldValue, newValue) -> rebuildLoaderFilterOptions());
         categorySearchField.textProperty().addListener((obs, oldValue, newValue) -> rebuildCategoryFilterOptions());
@@ -414,7 +424,10 @@ public class GlobalModsView extends VBox {
         // SEARCH RESULTS
         // =========================================================
 
-        results = new dev.itsdropper.vanta.ui.kit.CardGrid(12, 300, 3);
+        dev.itsdropper.vanta.ui.kit.CardGrid grid = new dev.itsdropper.vanta.ui.kit.CardGrid(14, 262, 4);
+        grid.setRowHeight(dev.itsdropper.vanta.ui.components.ModrinthProjectCard.GRID_CARD_HEIGHT);
+        grid.setGrid(browserToolbar.isGridLayout());
+        results = grid;
         results.getStyleClass().addAll("instance-list", "modrinth-list-results");
 
         resultsScrollPane =
@@ -423,15 +436,16 @@ public class GlobalModsView extends VBox {
                 );
 
         resultsScrollPane.setFitToWidth(true);
-        resultsScrollPane.viewportBoundsProperty().addListener((obs, oldBounds, newBounds) ->
-                applyGlobalResultLayout(browserToolbar.isGridLayout()));
 
         resultsScrollPane.setHbarPolicy(
                 ScrollPane.ScrollBarPolicy.NEVER
         );
 
+        // The bar's width is always reserved. With AS_NEEDED the viewport narrowed
+        // when the bar appeared, which changed the column count, which changed the
+        // height, which removed the bar again: the grid flickered between two layouts.
         resultsScrollPane.setVbarPolicy(
-                ScrollPane.ScrollBarPolicy.AS_NEEDED
+                ScrollPane.ScrollBarPolicy.ALWAYS
         );
 
         resultsScrollPane.getStyleClass().add(
@@ -466,18 +480,40 @@ public class GlobalModsView extends VBox {
         retryButton.setManaged(false);
         retryButton.setOnAction(event -> browserToolbar.refresh());
         this.retryButton = retryButton;
-        VBox contentPane = new VBox(8, resultsScrollPane, statusLabel, retryButton);
+        statusLabel.getStyleClass().add("browse-result-count");
+        Region headerSpace = new Region();
+        HBox.setHgrow(headerSpace, Priority.ALWAYS);
+        HBox resultsHeader = new HBox(10, statusLabel, retryButton, headerSpace, browserToolbar.takeViewControls());
+        resultsHeader.setAlignment(Pos.CENTER_LEFT);
+        resultsHeader.getStyleClass().add("browse-results-header");
+
+        HBox pageBar = new HBox(browserToolbar.takePagination());
+        pageBar.setAlignment(Pos.CENTER);
+        pageBar.getStyleClass().add("browse-page-bar");
+
+        VBox contentPane = new VBox(10, resultsHeader, resultsScrollPane, pageBar);
         contentPane.setFillWidth(true);
-        HBox browseContent = new HBox(18, filterSidebar, contentPane);
+        HBox browseContent = new HBox(24, filterSidebar, contentPane);
         HBox.setHgrow(contentPane, Priority.ALWAYS);
         VBox.setVgrow(browseContent, Priority.ALWAYS);
 
+        Node searchRow = browserToolbar.takeSearchRow();
+        searchRow.getStyleClass().add("browse-search");
+        ((HBox) searchRow).setMaxWidth(340);
+        ((HBox) searchRow).setPrefWidth(320);
+        Region topSpace = new Region();
+        HBox.setHgrow(topSpace, Priority.ALWAYS);
+        HBox top = new HBox(16, header, topSpace, searchRow);
+        top.setAlignment(Pos.CENTER_LEFT);
+
+        contentTypeSegments.getStyleClass().add("browse-tabs");
+
         getChildren().addAll(
-                header,
+                top,
                 contentTypeSegments,
-                browserToolbar,
                 browseContent
         );
+        setSpacing(14);
 
         // =========================================================
         // INITIAL STATE
@@ -505,7 +541,7 @@ public class GlobalModsView extends VBox {
                     "Find compatible Minecraft content",
                     "Choose a content type, search by name, then narrow the results by loader and game version."
             ));
-            results.setAlignment(Pos.CENTER);
+            ((dev.itsdropper.vanta.ui.kit.CardGrid) results).setAlignment(Pos.CENTER);
             results.setMinHeight(320);
             resultsScrollPane.setFitToHeight(true);
             statusLabel.setText(Localization.text("globalMods.previewNotice"));
@@ -1513,6 +1549,7 @@ public class GlobalModsView extends VBox {
                 || !selectedCategories.isEmpty();
 
         hidePopularSection();
+        lastHits = List.of();
         results.getChildren().clear();
         retryButton.setVisible(false);
         retryButton.setManaged(false);
@@ -1659,13 +1696,10 @@ public class GlobalModsView extends VBox {
             return;
         }
 
-        for (
-                ModrinthSearchHit project
-                : projects
-        ) {
-
-            results.getChildren().add(createSizedGlobalProjectCard(project));
-        }
+        lastHits = List.copyOf(projects);
+        ((dev.itsdropper.vanta.ui.kit.CardGrid) results).setGrid(browserToolbar.isGridLayout());
+        results.getChildren().setAll(projects.stream().map(this::createSizedGlobalProjectCard).toList());
+        resultsScrollPane.setVvalue(0);
 
         ModrinthBrowserToolbar.SearchState page = browserToolbar.getState();
         int start = page.offset() + 1;
@@ -1684,7 +1718,13 @@ public class GlobalModsView extends VBox {
         results.getStyleClass().removeAll("modrinth-grid-results", "modrinth-list-results");
         results.getStyleClass().add(grid ? "modrinth-grid-results" : "modrinth-list-results");
         ((dev.itsdropper.vanta.ui.kit.CardGrid) results).setGrid(grid);
+        // Grid and list cards are different shapes, so rebuild them from the hits already loaded.
+        if (!lastHits.isEmpty()) {
+            results.getChildren().setAll(lastHits.stream().map(this::createSizedGlobalProjectCard).toList());
+        }
     }
+
+    private List<ModrinthSearchHit> lastHits = List.of();
 
     // =============================================================
     // PROJECT CARD
@@ -1948,8 +1988,7 @@ public class GlobalModsView extends VBox {
     }
 
     private VBox createProjectCard(ModrinthSearchHit project) {
-        ImageView icon = createIcon(project);
-        VBox iconBox = createIconBox(icon, 58);
+        Node iconBox = dev.itsdropper.vanta.ui.components.ModrinthProjectCard.iconNode(project.getIconUrl(), 58);
 
         Label title = new Label(safe(project.getTitle(), Localization.text("modrinth.unknownAuthor")));
         title.getStyleClass().add("modrinth-project-title");
@@ -1964,6 +2003,20 @@ public class GlobalModsView extends VBox {
         description.setWrapText(true);
         description.setMaxHeight(42);
         description.getStyleClass().add("modrinth-project-description");
+
+        Runnable openProject = () -> {
+            if (project.getProjectId() != null && !project.getProjectId().isBlank()) {
+                onModSelected.accept(project.getProjectId(), contentTypeBox.getValue());
+            }
+        };
+        if (browserToolbar.isGridLayout()) {
+            Button gridInstall = new Button(Localization.text("common.install"));
+            gridInstall.getStyleClass().addAll("primary-button", "browse-card-install");
+            gridInstall.setOnAction(event -> handleProjectInstall(project.getProjectId(), gridInstall));
+            return new dev.itsdropper.vanta.ui.components.ModrinthProjectCard(
+                    project.getIconUrl(), project.getBannerUrl(), title, author, description,
+                    project.getDownloads(), createVersionsButton(project.getProjectId()), gridInstall, openProject);
+        }
 
         FlowPane tags = new FlowPane(5, 4);
         tags.setAlignment(Pos.CENTER_LEFT);

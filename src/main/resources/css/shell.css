@@ -602,3 +602,18 @@
 .vanta-logo-mark {
     -fx-background-color: -fx-v-brand;
 }
+
+.vanta-logo-word {
+    -fx-background-color: -fx-vantatext;
+}
+
+/* ---- Game log ---- */
+.game-log .log-list { -fx-background-color: -fx-v-well; -fx-background-radius: 10; -fx-border-color: -fx-v-hair; -fx-border-radius: 10; -fx-padding: 6; }
+.game-log .log-list .list-cell { -fx-background-color: transparent; -fx-padding: 0 8; -fx-font-family: "JetBrains Mono", "Consolas", monospace; -fx-font-size: 12px; -fx-text-fill: -fx-vantasubtle; }
+.game-log .log-list .list-cell.log-error { -fx-text-fill: #f0706a; }
+.game-log .log-list .list-cell.log-warn { -fx-text-fill: #e3b341; }
+.game-log .log-list .list-cell.log-debug { -fx-text-fill: -fx-vantamuted; }
+.game-log .log-chip { -fx-background-color: transparent; -fx-text-fill: -fx-vantasubtle; -fx-background-radius: 999; -fx-padding: 5 12; -fx-cursor: hand; }
+.game-log .log-chip:selected { -fx-background-color: -fx-vantaaccent-a18; -fx-text-fill: -fx-vantaaccent; }
+.game-log .log-status { -fx-text-fill: -fx-vantamuted; }
+.game-log .log-jump { -fx-background-color: -fx-vantaaccent; -fx-text-fill: -fx-vantaaccentforeground; -fx-background-radius: 999; -fx-padding: 6 14; -fx-cursor: hand; }

@@ -38,6 +38,12 @@ public class ModrinthSearchHit {
     @JsonProperty("icon_url")
     private String iconUrl;
 
+    @JsonProperty("featured_gallery")
+    private String featuredGallery;
+
+    @JsonProperty("gallery")
+    private List<String> gallery;
+
     @JsonProperty("categories")
     private List<String> categories;
 
@@ -93,6 +99,21 @@ public class ModrinthSearchHit {
 
     public int getFollows() {
         return follows;
+    }
+
+    /** The picture the author chose to feature, or the first gallery image; may be null. */
+    public String getBannerUrl() {
+        if (featuredGallery != null && !featuredGallery.isBlank()) {
+            return featuredGallery;
+        }
+        if (gallery != null) {
+            for (String url : gallery) {
+                if (url != null && !url.isBlank()) {
+                    return url;
+                }
+            }
+        }
+        return null;
     }
 
     public String getIconUrl() {

@@ -73,7 +73,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     private Label recentServersStatus;
     private final Label accountLabel;
     private final Label launchStatusLabel;
-    private FlowPane recentList;
+    private javafx.scene.layout.Pane recentList;
     private String featuredId;
     private final java.util.Map<String, Node> recentTiles = new java.util.LinkedHashMap<>();
     private Label recentStatus;

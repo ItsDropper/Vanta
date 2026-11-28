@@ -23,9 +23,20 @@ public final class MultiLaunchService {
         this.accountService = accountService;
     }
 
+    private final CopyOnWriteArrayList<Consumer<String>> outputListeners =
+            new CopyOnWriteArrayList<>();
+
+    /** Receives every game output line from any instance, on the reader thread. */
+    public void addOutputListener(Consumer<String> listener) {
+        if (listener != null) outputListeners.add(listener);
+    }
+
     private LaunchService serviceFor(Instance instance) {
         return services.computeIfAbsent(instance.getId(), id -> {
             LaunchService service = new LaunchService(accountService);
+            service.addOutputListener(line -> {
+                for (Consumer<String> l : outputListeners) l.accept(line);
+            });
 
             service.addStateListener(state -> {
                 if (state == LaunchService.LaunchState.RUNNING) {

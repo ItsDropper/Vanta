@@ -2,6 +2,14 @@ package dev.itsdropper.vanta.ui.views;
 
 import dev.itsdropper.vanta.ui.Localization;
 import dev.itsdropper.vanta.ui.components.PageHeader;
+import dev.itsdropper.vanta.ui.components.WizardLayout;
+import javafx.collections.transformation.FilteredList;
+import javafx.scene.Node;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import dev.itsdropper.vanta.ui.components.InstanceCreationProgressDialog;
 import dev.itsdropper.vanta.launcher.instance.InstanceInstallationProgress;
 import dev.itsdropper.vanta.ui.async.UiExecutor;
@@ -59,6 +67,9 @@ public class CreateInstanceView extends VBox {
 
     private final Button createButton;
     private final Button backButton;
+    private final WizardLayout wizard;
+    private GridPane loaderGrid;
+    private Label loaderNote;
 
     private final Label statusLabel;
     private final Button retryVersionsButton;
@@ -89,247 +100,24 @@ public class CreateInstanceView extends VBox {
         // =========================================================
 
         getStyleClass().addAll("page", "vanta-consistent-page", "create-instance-page");
-
         dev.itsdropper.vanta.ui.ResponsiveLayout.bindPagePadding(this);
+        setSpacing(16);
 
-        setSpacing(
-                20
-        );
-
-        // =========================================================
-        // HEADER
-        // =========================================================
-
-        PageHeader header = new PageHeader(
-                Localization.text("createInstance.title"),
-                Localization.text("createInstance.subtitle"),
-                "page-title",
-                "page-subtitle"
-        );
-
-        // =========================================================
-        // INSTANCE PANEL
-        // =========================================================
-
-        VBox panel =
-                new VBox(16);
-
-        panel.getStyleClass().add(
-                "create-instance-panel"
-        );
-
-        panel.setPadding(
-                new Insets(28)
-        );
-
-        panel.setMaxWidth(820);
-
-        // =========================================================
-        // PANEL TITLE
-        // =========================================================
-
-        Label panelTitle =
-                new Label(Localization.text("createInstance.details"));
-
-        panelTitle.getStyleClass().add(
-                "create-panel-title"
-        );
-
-        Label panelSubtitle = new Label(
-                Localization.text("createInstance.detailsHelp")
-        );
-        panelSubtitle.getStyleClass().add("create-panel-subtitle");
-
-        // =========================================================
-        // NAME
-        // =========================================================
-
-        Label nameLabel =
-                createLabel(Localization.text("createInstance.name"));
-
-        nameField =
-                new TextField();
-
-        nameField.setPromptText(
-                Localization.text("createInstance.nameExample")
-        );
-
-        nameField.setPrefHeight(
-                44
-        );
-
-        nameField.getStyleClass().add(
-                "create-field"
-        );
-
-        // =========================================================
-        // VERSION
-        // =========================================================
-
-        Label versionLabel =
-                createLabel(Localization.text("createInstance.minecraftVersion"));
-
-        versionBox =
-                new ComboBox<>();
-
-        versionBox.setPromptText(
-                Localization.text("createInstance.loadingVersions")
-        );
-
-        versionBox.setMaxWidth(
-                Double.MAX_VALUE
-        );
-
-        versionBox.setPrefHeight(
-                44
-        );
-
-        versionBox.getStyleClass().add(
-                "create-combo"
-        );
-
-        /*
-         * When the Minecraft version changes, check whether
-         * Fabric supports that exact version.
-         */
-        versionBox.valueProperty().addListener(
-                (observable, oldValue, newValue) ->
-                        checkLoaderAvailability(newValue)
-        );
-
-        // =========================================================
-        // LOADER
-        // =========================================================
-
-        Label loaderLabel =
-                createLabel(Localization.text("createInstance.modLoader"));
-
-        loaderBox =
-                new ComboBox<>();
-
-        /*
-         * Vanilla is always valid.
-         *
-         * Fabric and Forge are added only after we verify that the
-         * selected Minecraft version supports them.
-         */
-        loaderBox.getItems().addAll(
-                "Vanilla",
-                "Fabric",
-                "Quilt",
-                "Forge",
-                "NeoForge",
-                "Ornithe",
-                "Legacy Fabric"
-        );
-
-        loaderBox.getSelectionModel()
-                .select("Vanilla");
-
-        loaderBox.setMaxWidth(
-                Double.MAX_VALUE
-        );
-
-        loaderBox.setPrefHeight(
-                44
-        );
-
-        loaderBox.getStyleClass().add(
-                "create-combo"
-        );
-        loaderBox.setCellFactory(combo -> new ListCell<>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                    setDisable(false);
-                    setTooltip(null);
-                    return;
-                }
-
-                boolean available = availableLoaders.contains(item);
-                boolean checkFailed = failedLoaders.contains(item);
-                String label = "ModLoader".equals(item) ? "Risugami's ModLoader" : item;
-                if (available) {
-                    setText(label);
-                    setTooltip(null);
-                } else if (checkFailed) {
-                    setText(label + Localization.text("createInstance.checkFailedSuffix"));
-                    setTooltip(new javafx.scene.control.Tooltip(
-                            Localization.text("createInstance.loaderChecksFailed")));
-                } else {
-                    setText(label + Localization.text("createInstance.unavailableSuffix"));
-                    setTooltip(null);
-                }
-                setDisable(!available);
-            }
-        });
-        loaderBox.setButtonCell(new ListCell<>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty || item == null ? null
-                        : ("ModLoader".equals(item) ? "Risugami's ModLoader" : item));
-            }
-        });
+        // The combo boxes are the model; the wizard below is how they are shown.
+        versionBox = new ComboBox<>();
+        loaderBox = new ComboBox<>();
+        loaderBox.getItems().addAll("Vanilla", "Fabric", "Quilt", "Forge", "NeoForge",
+                "Ornithe", "Legacy Fabric");
+        loaderBox.getSelectionModel().select("Vanilla");
         availableLoaders.add("Vanilla");
 
-        Label loaderHint = new Label(
-                Localization.text("createInstance.vantaLoaderDescription")
-                        + Localization.text("createInstance.vantaLoaderLimit1")
-                        + Localization.text("createInstance.vantaLoaderLimit2")
-        );
-        loaderHint.getStyleClass().add("create-panel-subtitle");
-        loaderHint.setWrapText(true);
-        loaderHint.setVisible(false);
-        loaderHint.setManaged(false);
-        loaderBox.valueProperty().addListener((observable, oldValue, newValue) -> {
-            boolean preview = "VantaLoader".equals(newValue);
-            loaderHint.setVisible(preview);
-            loaderHint.setManaged(preview);
-        });
+        nameField = new TextField();
+        nameField.getStyleClass().add("create-field");
+        nameField.setPrefHeight(44);
 
-        // =========================================================
-        // FORM
-        // =========================================================
-
-        VBox form =
-                new VBox(
-                        12
-                );
-
-        VBox versionField = new VBox(7, versionLabel, versionBox);
-        versionField.getStyleClass().add("create-instance-field-group");
-        VBox loaderField = new VBox(7, loaderLabel, loaderBox, loaderHint);
-        loaderField.getStyleClass().add("create-instance-field-group");
-        HBox environmentFields = new HBox(16, versionField, loaderField);
-        environmentFields.getStyleClass().add("create-instance-environment-fields");
-        HBox.setHgrow(versionField, Priority.ALWAYS);
-        HBox.setHgrow(loaderField, Priority.ALWAYS);
-        versionField.setMaxWidth(Double.MAX_VALUE);
-        loaderField.setMaxWidth(Double.MAX_VALUE);
-
-        form.getChildren().addAll(
-                nameLabel,
-                nameField,
-                environmentFields
-        );
-
-        // =========================================================
-        // STATUS
-        // =========================================================
-
-        statusLabel =
-                new Label(
-                        Localization.text("createInstance.loadingMinecraftVersions")
-                );
-
-        statusLabel.getStyleClass().add(
-                "create-status"
-        );
+        statusLabel = new Label(Localization.text("createInstance.loadingMinecraftVersions"));
+        statusLabel.getStyleClass().add("create-status");
         statusLabel.setWrapText(true);
-        HBox.setHgrow(statusLabel, Priority.ALWAYS);
 
         retryVersionsButton = new Button(Localization.text("common.retry"));
         retryVersionsButton.getStyleClass().add("secondary-button");
@@ -345,177 +133,324 @@ public class CreateInstanceView extends VBox {
         retryLoadersButton.setVisible(false);
         retryLoadersButton.setManaged(false);
 
-        statusLabel.setMinWidth(0);
-        FlowPane statusRow = new FlowPane(10, 8, statusLabel, retryVersionsButton, retryLoadersButton);
-        statusRow.setAlignment(Pos.CENTER_LEFT);
-        statusRow.setMaxWidth(Double.MAX_VALUE);
+        PageHeader header = new PageHeader(
+                Localization.text("createInstance.title"),
+                Localization.text("createInstance.subtitle"),
+                "page-title", "page-subtitle");
 
-        // =========================================================
-        // ACTIONS
-        // =========================================================
+        // ---------------------------------------------------------
+        // Steps: version, loader, details
+        // ---------------------------------------------------------
+        Node versionStep = buildVersionStep();
+        Node loaderStep = buildLoaderStep();
+        Node detailsStep = buildDetailsStep(onBrowseModpacks);
 
-        backButton =
-                new Button(
-                        Localization.text("common.back")
-                );
+        wizard = new WizardLayout(
+                java.util.List.of(
+                        new WizardLayout.Step(Localization.text("wizard.step.version"),
+                                Localization.text("wizard.version.title"),
+                                Localization.text("wizard.version.subtitle"), versionStep),
+                        new WizardLayout.Step(Localization.text("wizard.step.loader"),
+                                Localization.text("wizard.loader.title"),
+                                Localization.text("wizard.loader.subtitle"), loaderStep),
+                        new WizardLayout.Step(Localization.text("wizard.step.details"),
+                                Localization.text("wizard.details.title"),
+                                Localization.text("wizard.details.subtitle"), detailsStep)),
+                Localization.text("common.back"),
+                Localization.text("common.next"),
+                Localization.text("createInstance.title"),
+                this::canLeaveStep,
+                () -> {
+                    cancelLoaderCheck();
+                    onBack.run();
+                },
+                this::createInstance);
+        createButton = wizard.nextButton();
+        backButton = wizard.backButton();
+        createButton.setDisable(true);
+        statusLabel.textProperty().addListener((o, a, b) -> wizard.setHint(b));
+        wizard.setHint(statusLabel.getText());
 
-        backButton.getStyleClass().add(
-                "secondary-button"
-        );
-
-        backButton.setPrefHeight(
-                46
-        );
-
-        backButton.setPrefWidth(
-                92
-        );
-
-        backButton.setOnAction(event -> {
-            cancelLoaderCheck();
-            onBack.run();
+        Runnable summary = this::refreshSummary;
+        nameField.textProperty().addListener((o, a, b) -> summary.run());
+        versionBox.valueProperty().addListener((o, a, b) -> {
+            summary.run();
+            checkLoaderAvailability(b);
         });
-
-        createButton =
-                new Button(
-                        Localization.text("createInstance.title")
-                );
-
-        createButton.getStyleClass().add(
-                "primary-button"
-        );
-
-        createButton.setPrefHeight(
-                46
-        );
-
-        createButton.setPrefWidth(
-                150
-        );
-
-        createButton.setOnAction(
-                event ->
-                        createInstance()
-        );
-
-        Button browseModpacksButton =
-                new Button(
-                        Localization.text("common.browseModpacks")
-                );
-
-        browseModpacksButton.getStyleClass().add(
-                "secondary-button"
-        );
-
-        browseModpacksButton.setOnAction(event -> {
-            cancelLoaderCheck();
-            onBrowseModpacks.run();
+        loaderBox.valueProperty().addListener((o, a, b) -> {
+            summary.run();
+            refreshLoaderCards();
         });
+        refreshSummary();
 
-        FlowPane actions = new FlowPane(
-                12, 8,
-                backButton,
-                browseModpacksButton,
-                createButton
-        );
-        actions.setAlignment(Pos.CENTER_RIGHT);
-        actions.setMaxWidth(Double.MAX_VALUE);
-
-        // =========================================================
-        // PANEL BUILD
-        // =========================================================
-
-        panel.getChildren().addAll(
-                panelTitle,
-                panelSubtitle,
-                form,
-                statusRow,
-                actions
-        );
-
-        // =========================================================
-        // BUILD PAGE
-        // =========================================================
-
-        VBox preview = buildPreview();
-        HBox.setHgrow(panel, javafx.scene.layout.Priority.ALWAYS);
-        HBox body = new HBox(20, panel, preview);
-        body.setFillHeight(false);
-        body.setAlignment(Pos.TOP_LEFT);
-
-        getChildren().addAll(
-                header,
-                body
-        );
+        HBox center = new HBox(wizard);
+        center.setAlignment(Pos.TOP_CENTER);
+        HBox.setHgrow(wizard, Priority.ALWAYS);
+        getChildren().addAll(header, center);
 
         loadVersions();
     }
 
     // =============================================================
-    // LIVE PREVIEW
+    // WIZARD STEPS
     // =============================================================
 
-    private VBox buildPreview() {
-        javafx.scene.layout.StackPane artHost = new javafx.scene.layout.StackPane();
-        artHost.setMinHeight(170);
-        artHost.setPrefHeight(170);
-        artHost.setMaxHeight(170);
-        Label name = new Label();
-        name.getStyleClass().add("create-preview-name");
-        name.setWrapText(true);
-        Label meta = new Label();
-        meta.getStyleClass().add("create-preview-meta");
-        Runnable refresh = () -> {
-            String text = nameField.getText() == null ? "" : nameField.getText().trim();
-            String loader = loaderBox.getValue() == null ? "Vanilla" : loaderBox.getValue();
-            dev.itsdropper.vanta.ui.kit.CoverArt art =
-                    new dev.itsdropper.vanta.ui.kit.CoverArt(text.isEmpty() ? "New instance" : text, loader);
-            art.setMinSize(0, 170);
-            art.setPrefSize(300, 170);
-            art.setMaxSize(Double.MAX_VALUE, 170);
-            artHost.getChildren().setAll(art);
-            name.setText(text.isEmpty() ? "New instance" : text);
-            String version = versionBox.getValue();
-            meta.setText(version == null ? loader : "Minecraft " + version + " with " + loader);
-        };
-        nameField.textProperty().addListener((o, a, b) -> refresh.run());
-        versionBox.valueProperty().addListener((o, a, b) -> refresh.run());
-        loaderBox.valueProperty().addListener((o, a, b) -> refresh.run());
-        refresh.run();
-        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
-        clip.widthProperty().bind(artHost.widthProperty());
-        clip.setHeight(170);
-        clip.setArcWidth(24);
-        clip.setArcHeight(24);
-        artHost.setClip(clip);
-        VBox copy = new VBox(4, name, meta);
-        copy.setPadding(new Insets(14, 16, 16, 16));
-        VBox card = new VBox(artHost, copy);
-        card.getStyleClass().add("create-preview");
-        card.setMinWidth(300);
-        card.setPrefWidth(300);
-        card.setMaxWidth(300);
-        card.setMaxHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
-        card.setAlignment(Pos.TOP_LEFT);
-        return card;
+    private static boolean isOldVersion(String id) {
+        return id.matches("^(b|a|c)\\d.*|^inf-.*|^rd-.*");
     }
 
-    // =============================================================
-    // LABEL
-    // =============================================================
+    private Node buildVersionStep() {
+        TextField search = new TextField();
+        search.setPromptText(Localization.text("wizard.version.search"));
+        search.getStyleClass().add("wizard-search");
+        search.setPrefHeight(38);
+        HBox.setHgrow(search, Priority.ALWAYS);
 
-    private Label createLabel(
-            String text
-    ) {
+        ComboBox<String> kind = new ComboBox<>();
+        kind.getItems().addAll(Localization.text("wizard.version.releases"),
+                Localization.text("wizard.version.old"), Localization.text("wizard.version.all"));
+        kind.getSelectionModel().select(0);
+        kind.getStyleClass().add("wizard-kind");
+        kind.setPrefHeight(38);
 
-        Label label =
-                new Label(text);
+        FilteredList<String> shown = new FilteredList<>(versionBox.getItems());
+        Runnable filter = () -> {
+            String query = search.getText() == null ? "" : search.getText().trim().toLowerCase();
+            int mode = kind.getSelectionModel().getSelectedIndex();
+            shown.setPredicate(id -> (query.isEmpty() || id.toLowerCase().contains(query))
+                    && (mode == 2 || (mode == 0) != isOldVersion(id)));
+        };
+        search.textProperty().addListener((o, a, b) -> filter.run());
+        kind.valueProperty().addListener((o, a, b) -> filter.run());
+        filter.run();
 
-        label.getStyleClass().add(
-                "create-label"
-        );
+        ListView<String> list = new ListView<>(shown);
+        list.getStyleClass().add("wizard-list");
+        list.setFixedCellSize(46);
+        list.setPlaceholder(new Label(Localization.text("wizard.version.none")));
+        list.setCellFactory(view -> new ListCell<>() {
+            private final StackPane radio = new StackPane(radioDot());
+            private final Label text = new Label();
+            private final Label tag = new Label();
+            private final HBox row = new HBox(12, radio, text, spacer(), tag);
 
-        return label;
+            {
+                radio.getStyleClass().add("wizard-radio");
+                radio.setMinSize(18, 18);
+                radio.setMaxSize(18, 18);
+                text.getStyleClass().add("wizard-option-title");
+                tag.getStyleClass().add("wizard-option-tag");
+                row.setAlignment(Pos.CENTER_LEFT);
+                selectedProperty().addListener((o, a, b) -> radio.pseudoClassStateChanged(ON, b));
+                getStyleClass().add("wizard-version-cell");
+            }
+
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setGraphic(null);
+                    return;
+                }
+                text.setText(item);
+                boolean latest = !isOldVersion(item) && item.equals(firstRelease());
+                tag.setText(latest ? Localization.text("wizard.version.latest")
+                        : isOldVersion(item) ? Localization.text("wizard.version.oldTag") : "");
+                radio.pseudoClassStateChanged(ON, isSelected());
+                setGraphic(row);
+            }
+        });
+
+        boolean[] syncing = {false};
+        Runnable pull = () -> {
+            syncing[0] = true;
+            String value = versionBox.getValue();
+            if (value == null || !shown.contains(value)) {
+                list.getSelectionModel().clearSelection();
+            } else {
+                list.getSelectionModel().select(value);
+                list.scrollTo(Math.max(0, shown.indexOf(value) - 3));
+            }
+            syncing[0] = false;
+        };
+        versionBox.valueProperty().addListener((o, a, b) -> pull.run());
+        shown.addListener((javafx.collections.ListChangeListener<String>) change -> pull.run());
+        list.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> {
+            if (!syncing[0] && b != null) {
+                versionBox.getSelectionModel().select(b);
+            }
+        });
+
+        HBox tools = new HBox(10, search, new Label(Localization.text("wizard.version.show")), kind);
+        tools.setAlignment(Pos.CENTER_LEFT);
+        VBox.setVgrow(list, Priority.ALWAYS);
+        VBox box = new VBox(12, tools, list, retryVersionsButton);
+        return box;
+    }
+
+    private String firstRelease() {
+        return versionBox.getItems().stream().filter(id -> !isOldVersion(id)).findFirst().orElse("");
+    }
+
+    private static Region radioDot() {
+        Region dot = new Region();
+        dot.getStyleClass().add("wizard-radio-dot");
+        return dot;
+    }
+
+    private static Region spacer() {
+        Region space = new Region();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        return space;
+    }
+
+    private static final javafx.css.PseudoClass ON = javafx.css.PseudoClass.getPseudoClass("on");
+
+    private Node buildLoaderStep() {
+        loaderGrid = new GridPane();
+        loaderGrid.setHgap(12);
+        loaderGrid.setVgap(12);
+        javafx.scene.layout.ColumnConstraints half = new javafx.scene.layout.ColumnConstraints();
+        half.setPercentWidth(50);
+        half.setFillWidth(true);
+        javafx.scene.layout.ColumnConstraints other = new javafx.scene.layout.ColumnConstraints();
+        other.setPercentWidth(50);
+        other.setFillWidth(true);
+        loaderGrid.getColumnConstraints().setAll(half, other);
+
+        loaderNote = new Label();
+        loaderNote.getStyleClass().add("wizard-note");
+        loaderNote.setWrapText(true);
+
+        VBox content = new VBox(14, loaderGrid, loaderNote, retryLoadersButton);
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().add("wizard-scroll");
+        refreshLoaderCards();
+        return scroll;
+    }
+
+    private String loaderBlurb(String loader) {
+        return switch (loader) {
+            case "Vanilla", "Fabric", "Quilt", "Forge", "NeoForge", "Legacy Fabric", "Babric" ->
+                    Localization.text("wizard.loader." + loader.replace(" ", ""));
+            case "VantaLoader" -> Localization.text("createInstance.vantaLoaderDescription");
+            default -> Localization.text("wizard.loader.other");
+        };
+    }
+
+    private void refreshLoaderCards() {
+        if (loaderGrid == null) {
+            return;
+        }
+        loaderGrid.getChildren().clear();
+        String version = versionBox.getValue();
+        if (loaderChecksRunning) {
+            loaderNote.setText(Localization.text("createInstance.checkingLoadersPrefix")
+                    + (version == null ? "" : version) + "...");
+            return;
+        }
+        int index = 0;
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (String loader : loaderBox.getItems()) {
+            if (!availableLoaders.contains(loader)) {
+                missing.add("ModLoader".equals(loader) ? "Risugami's ModLoader" : loader);
+                continue;
+            }
+            String label = "ModLoader".equals(loader) ? "Risugami's ModLoader" : loader;
+            StackPane radio = new StackPane(radioDot());
+            radio.getStyleClass().add("wizard-radio");
+            radio.setMinSize(18, 18);
+            radio.setMaxSize(18, 18);
+            boolean selected = loader.equals(loaderBox.getValue());
+            radio.pseudoClassStateChanged(ON, selected);
+            Label title = new Label(label);
+            title.getStyleClass().add("wizard-option-title");
+            Label blurb = new Label(loaderBlurb(loader));
+            blurb.getStyleClass().add("wizard-option-blurb");
+            blurb.setWrapText(true);
+            VBox copy = new VBox(4, title, blurb);
+            HBox.setHgrow(copy, Priority.ALWAYS);
+            HBox card = new HBox(12, radio, copy);
+            card.setAlignment(Pos.TOP_LEFT);
+            card.getStyleClass().add("wizard-option");
+            card.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("selected"), selected);
+            card.setMinHeight(92);
+            card.setOnMouseClicked(event -> loaderBox.getSelectionModel().select(loader));
+            card.setFocusTraversable(true);
+            card.setAccessibleRole(javafx.scene.AccessibleRole.RADIO_BUTTON);
+            card.setAccessibleText(label + ". " + blurb.getText());
+            loaderGrid.add(card, index % 2, index / 2);
+            index++;
+        }
+        if (missing.isEmpty()) {
+            loaderNote.setText("");
+        } else {
+            loaderNote.setText(Localization.text("wizard.loader.unavailablePrefix")
+                    + (version == null ? "" : version) + ": " + String.join(", ", missing) + ".");
+        }
+    }
+
+    private Node buildDetailsStep(Runnable onBrowseModpacks) {
+        Label nameLabel = new Label(Localization.text("createInstance.name"));
+        nameLabel.getStyleClass().add("create-label");
+        Label help = new Label(Localization.text("wizard.details.nameHelp"));
+        help.getStyleClass().add("wizard-note");
+        help.setWrapText(true);
+        Button modpacks = new Button(Localization.text("common.browseModpacks"));
+        modpacks.getStyleClass().add("secondary-button");
+        modpacks.setOnAction(event -> {
+            cancelLoaderCheck();
+            onBrowseModpacks.run();
+        });
+        Label modpackHelp = new Label(Localization.text("wizard.details.modpackHelp"));
+        modpackHelp.getStyleClass().add("wizard-note");
+        modpackHelp.setWrapText(true);
+        VBox box = new VBox(8, nameLabel, nameField, help);
+        VBox more = new VBox(8, modpackHelp, modpacks);
+        more.setPadding(new Insets(22, 0, 0, 0));
+        more.setAlignment(Pos.TOP_LEFT);
+        box.getChildren().add(more);
+        return box;
+    }
+
+    private boolean canLeaveStep(int step) {
+        if (step == 0) {
+            if (versionBox.getValue() == null) {
+                statusLabel.setText(Localization.text("createInstance.validationVersion"));
+                return false;
+            }
+            return true;
+        }
+        if (step == 1) {
+            if (loaderChecksRunning) {
+                statusLabel.setText(Localization.text("createInstance.checkingLoaders"));
+                return false;
+            }
+            String loader = loaderBox.getValue();
+            return loader != null && availableLoaders.contains(loader);
+        }
+        return true;
+    }
+
+    private String autoName() {
+        String version = versionBox.getValue();
+        String loader = loaderBox.getValue() == null ? "Vanilla" : loaderBox.getValue();
+        return version == null ? Localization.text("wizard.newInstance") : version + " " + loader;
+    }
+
+    private void refreshSummary() {
+        String version = versionBox.getValue();
+        String loader = loaderBox.getValue() == null ? "Vanilla" : loaderBox.getValue();
+        String typed = nameField.getText() == null ? "" : nameField.getText().trim();
+        String title = typed.isEmpty() ? autoName() : typed;
+        nameField.setPromptText(autoName());
+        wizard.setSummaryValue(0, version == null ? "" : version);
+        wizard.setSummaryValue(1, version == null ? "" : loader);
+        wizard.setSummaryValue(2, typed.isEmpty() ? Localization.text("wizard.optional") : typed);
+        wizard.setHero(title, loader, title,
+                version == null ? loader : "Minecraft " + version + " · " + loader);
     }
 
     // =============================================================
@@ -646,6 +581,7 @@ public class CreateInstanceView extends VBox {
         }
 
         loaderChecksRunning = true;
+        refreshLoaderCards();
         statusLabel.setText(
                 Localization.text("createInstance.checkingLoadersPrefix") + minecraftVersion + "..."
         );
@@ -727,6 +663,7 @@ public class CreateInstanceView extends VBox {
             );
         }
         loaderBox.requestLayout();
+        refreshLoaderCards();
     }
 
     private void cancelLoaderCheck() {
@@ -751,6 +688,7 @@ public class CreateInstanceView extends VBox {
         statusLabel.setText(Localization.text("createInstance.loaderChecksFailed"));
         retryLoadersButton.setVisible(true);
         retryLoadersButton.setManaged(true);
+        refreshLoaderCards();
     }
 
     // =============================================================
@@ -768,10 +706,8 @@ public class CreateInstanceView extends VBox {
             return;
         }
 
-        String name =
-                nameField
-                        .getText()
-                        .trim();
+        String typedName = nameField.getText().trim();
+        String name = typedName.isBlank() ? autoName() : typedName;
 
         String version =
                 versionBox.getValue();
@@ -783,16 +719,6 @@ public class CreateInstanceView extends VBox {
         // VALIDATION
         // ---------------------------------------------------------
 
-        if (name.isBlank()) {
-
-            statusLabel.setText(
-                    Localization.text("createInstance.validationName")
-            );
-
-            nameField.requestFocus();
-
-            return;
-        }
 
         if (version == null
                 || version.isBlank()) {

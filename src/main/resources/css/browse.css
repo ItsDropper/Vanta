@@ -193,3 +193,234 @@
     -fx-background-insets: 0, 1;
     -fx-background-radius: 14, 13;
 }
+
+/* ==========================================================================
+   Browse page: underline tabs, flat category rail, banner cards, page bar.
+   ========================================================================== */
+
+.global-mods-page .browse-search {
+    -fx-border-color: transparent;
+    -fx-background-color: -fx-v-hair-strong, -fx-v-well;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 10, 9;
+    -fx-padding: 0 12 0 12;
+    -fx-alignment: center-left;
+}
+
+.global-mods-page .browse-search .modrinth-search-field,
+.global-mods-page .browse-search .modrinth-search-field:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 8 0 8 0;
+    -fx-effect: null;
+}
+
+.global-mods-page .browse-tabs {
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+    -fx-spacing: 24;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -fx-v-hair-strong transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-max-width: 100000;
+    -fx-padding: 0;
+}
+
+.global-mods-page .browse-tabs .modrinth-content-segment {
+    -fx-min-width: 0;
+    -fx-pref-width: -1;
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent transparent transparent transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 8 2 9 2;
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -fx-vantasubtle;
+    -fx-cursor: hand;
+}
+
+.global-mods-page .browse-tabs .modrinth-content-segment:hover {
+    -fx-background-color: transparent;
+    -fx-text-fill: -fx-vantatext;
+}
+
+.global-mods-page .browse-tabs .modrinth-content-segment-selected {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -fx-vantaaccent transparent;
+    -fx-text-fill: -fx-vantatext;
+}
+
+/* Category rail: plain rows, no card around them. */
+
+.global-mods-page .modrinth-filter-sidebar {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 4 0 0 0;
+    -fx-spacing: 8;
+}
+
+.global-mods-page .browse-rail-title {
+    -fx-font-family: "Geist SemiBold";
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -fx-vantasubtle;
+    -fx-padding: 0 0 2 10;
+}
+
+.global-mods-page .modrinth-filter-scroll,
+.global-mods-page .modrinth-filter-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.global-mods-page .modrinth-filter-option {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-padding: 7 10 7 10;
+}
+
+.global-mods-page .modrinth-filter-option-label {
+    -fx-font-family: "Geist";
+    -fx-font-size: 13px;
+}
+
+.global-mods-page .modrinth-filter-option-selected .modrinth-filter-option-label {
+    -fx-text-fill: -fx-vantatext;
+    -fx-font-family: "Geist SemiBold";
+}
+
+.global-mods-page .browse-rail-clear {
+    -fx-background-color: transparent;
+    -fx-text-fill: -fx-vantasubtle;
+    -fx-font-size: 12px;
+    -fx-alignment: center-left;
+    -fx-padding: 6 10 6 10;
+}
+
+.global-mods-page .browse-rail-clear:hover {
+    -fx-text-fill: -fx-vantatext;
+}
+
+/* Result header and page bar */
+
+.global-mods-page .browse-result-count {
+    -fx-font-family: "Geist";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -fx-vantasubtle;
+}
+
+.global-mods-page .browse-results-header .combo-box {
+    -fx-pref-height: 34;
+}
+
+.global-mods-page .browse-page-bar {
+    -fx-padding: 4 0 4 0;
+}
+
+.global-mods-page .browse-page-bar .modrinth-page-button {
+    -fx-background-color: -fx-v-hair-strong, -fx-v-card;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+    -fx-min-width: 32;
+    -fx-pref-height: 30;
+    -fx-padding: 0 8 0 8;
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -fx-vantamuted;
+}
+
+.global-mods-page .browse-page-bar .modrinth-page-button:hover {
+    -fx-background-color: -fx-vantaaccent-a30, -fx-v-card-hover;
+    -fx-text-fill: -fx-vantatext;
+}
+
+.global-mods-page .browse-page-bar .modrinth-current-page {
+    -fx-background-color: -fx-vantaaccent, -fx-vantaaccent-a18;
+    -fx-text-fill: -fx-vantatext;
+}
+
+/* Scrollbar: always reserved, so it is slim and quiet until needed. */
+
+.global-mods-page .instances-scroll > .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 10;
+    -fx-padding: 0 2 0 2;
+}
+
+.global-mods-page .instances-scroll > .scroll-bar:vertical > .track {
+    -fx-background-color: transparent;
+}
+
+.global-mods-page .instances-scroll > .scroll-bar:vertical > .thumb {
+    -fx-background-color: -fx-v-hair-strong;
+    -fx-background-radius: 6;
+}
+
+.global-mods-page .instances-scroll > .scroll-bar:vertical > .thumb:hover {
+    -fx-background-color: -fx-vantaaccent-a55;
+}
+
+.global-mods-page .instances-scroll > .scroll-bar > .increment-button,
+.global-mods-page .instances-scroll > .scroll-bar > .decrement-button {
+    -fx-pref-height: 0;
+    -fx-padding: 0;
+}
+
+/* Banner cards */
+
+.modrinth-banner-card {
+    -fx-background-color: -fx-v-hair-strong, -fx-v-card;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 12, 11;
+    -fx-cursor: hand;
+}
+
+.modrinth-banner-card:hover {
+    -fx-background-color: -fx-vantaaccent-a55, -fx-v-card;
+}
+
+.modrinth-banner {
+    -fx-background-color: -fx-v-well;
+    -fx-background-radius: 11 11 0 0;
+    -fx-background-insets: 1 1 0 1;
+}
+
+.modrinth-banner-fade {
+    -fx-background-color:
+        rgba(0, 0, 0, 0.18),
+        linear-gradient(to bottom, transparent 35%, -fx-v-card 100%);
+    -fx-background-radius: 11 11 0 0;
+}
+
+.modrinth-banner-card .mod-icon-box {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.modrinth-banner-card .modrinth-project-title {
+    -fx-font-size: 15px;
+}
+
+.browse-card-install {
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-padding: 0 16 0 16;
+    -fx-font-size: 12.5px;
+}
+
+.modrinth-banner-card .mod-icon-box {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 8, 0.1, 0, 2);
+}
+
+.global-mods-page .browse-page-bar .modrinth-current-page {
+    -fx-background-color: -fx-vantaaccent;
+    -fx-background-insets: 0;
+    -fx-text-fill: -fx-vantaaccentforeground;
+}

@@ -76,6 +76,7 @@ public class LauncherView {
     private final CreateInstanceTypeView createInstanceTypeView;
     private final DownloadCenterView downloadCenterView;
     private final StatisticsView statisticsView;
+    private final GameLogView gameLogView;
     private final ServerManagerView serverManagerView;
     private final ExperimentalView experimentalView;
     private final SocialView socialView;
@@ -342,6 +343,7 @@ public class LauncherView {
         stateCenterView = new StateCenterView();
         downloadCenterView = new DownloadCenterView(screenshotMode);
         statisticsView = new StatisticsView();
+        gameLogView = new GameLogView(launchService::getRecentOutput, launchService::addOutputListener);
         serverManagerView = new ServerManagerView();
         experimentalView = new ExperimentalView(accountService, this::showCrashCaseReviewView);
         socialView = new SocialView(accountService);
@@ -591,6 +593,7 @@ public class LauncherView {
             case STATE -> showStatePage();
             case CRASH_LAB -> showAnimatedContent(crashLabView);
             case STATS -> showAnimatedContent(statisticsView);
+            case LOGS -> showAnimatedContent(gameLogView);
             case SETTINGS -> showAnimatedContent(settingsView);
             case DOWNLOADS -> showAnimatedContent(downloadCenterView);
             case SERVERS -> showAnimatedContent(serverManagerView);
@@ -610,6 +613,7 @@ public class LauncherView {
             case STATE -> viewHost.showForCapture(stateCenterView);
             case CRASH_LAB -> viewHost.showForCapture(crashLabView);
             case STATS -> viewHost.showForCapture(statisticsView);
+            case LOGS -> viewHost.showForCapture(gameLogView);
             case SETTINGS -> viewHost.showForCapture(settingsView);
             case DOWNLOADS -> viewHost.showForCapture(downloadCenterView);
             case SERVERS -> viewHost.showForCapture(serverManagerView);

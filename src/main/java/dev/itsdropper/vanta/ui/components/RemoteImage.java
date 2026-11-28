@@ -1,0 +1,177 @@
+package dev.itsdropper.vanta.ui.components;
+
+import dev.itsdropper.vanta.ui.async.UiExecutor;
+import javafx.embed.swing.SwingFXUtils;
+import javafx.scene.image.Image;
+
+import javax.imageio.ImageIO;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Area;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Loads remote pictures once, fits them to the size a card needs and rounds
+ * the corners in the bitmap itself.
+ *
+ * <p>Rounding in the picture, rather than with a JavaFX clip on every
+ * ImageView, keeps scrolling smooth: a clipped node is redrawn through an
+ * off-screen buffer each frame, which is what made long result lists stutter.
+ * Results are cached, and requests for the same picture share one download.</p>
+ */
+public final class RemoteImage {
+
+    /** How the picture is cut to its box. */
+    public enum Shape { ROUNDED, ROUNDED_TOP, BANNER }
+
+    private static final int MAX_CACHED = 600;
+    private static final double SCALE = 2.0;
+    private static final HttpClient CLIENT = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .connectTimeout(Duration.ofSeconds(8))
+            .build();
+
+    private static final Map<String, Image> CACHE = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Image> eldest) {
+            return size() > MAX_CACHED;
+        }
+    };
+    private static final Map<String, List<Consumer<Image>>> PENDING = new java.util.HashMap<>();
+
+    private RemoteImage() {
+    }
+
+    /**
+     * Delivers the picture on the UI thread. Never throws: a failed download
+     * simply never calls back, and the caller keeps its placeholder.
+     */
+    public static void load(String url, int width, int height, double radius, Shape shape,
+                            Consumer<Image> target) {
+        if (url == null || url.isBlank() || target == null) {
+            return;
+        }
+        String key = width + "x" + height + "r" + radius + shape + "|" + url;
+        synchronized (CACHE) {
+            Image cached = CACHE.get(key);
+            if (cached != null) {
+                target.accept(cached);
+                return;
+            }
+            List<Consumer<Image>> waiting = PENDING.get(key);
+            if (waiting != null) {
+                waiting.add(target);
+                return;
+            }
+            waiting = new ArrayList<>();
+            waiting.add(target);
+            PENDING.put(key, waiting);
+        }
+        try {
+            UiExecutor.shared().execute(() -> fetch(key, url, width, height, radius, shape));
+        } catch (RuntimeException rejected) {
+            synchronized (CACHE) {
+                PENDING.remove(key);
+            }
+        }
+    }
+
+    private static void fetch(String key, String url, int width, int height, double radius, Shape shape) {
+        Image result = null;
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("User-Agent", "VantaLauncher/1.0")
+                    .GET().build();
+            HttpResponse<InputStream> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream body = response.body()) {
+                if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                    BufferedImage source = ImageIO.read(body);
+                    if (source != null) {
+                        result = SwingFXUtils.toFXImage(fit(source, width, height, radius, shape), null);
+                    }
+                }
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (Exception ignored) {
+            // The placeholder stays.
+        }
+        Image finished = result;
+        List<Consumer<Image>> waiting;
+        synchronized (CACHE) {
+            waiting = PENDING.remove(key);
+            if (finished != null) {
+                CACHE.put(key, finished);
+            }
+        }
+        if (finished != null && waiting != null) {
+            UiExecutor.shared().dispatchToUi(() -> waiting.forEach(consumer -> consumer.accept(finished)));
+        }
+    }
+
+    /** Scales to cover the box at 2x, then cuts the corners. Package-visible for tests. */
+    static BufferedImage fit(BufferedImage source, int width, int height, double radius, Shape shape) {
+        int w = (int) Math.round(width * SCALE);
+        int h = (int) Math.round(height * SCALE);
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+
+            double r = radius * SCALE;
+            Area box = new Area(new RoundRectangle2D.Double(0, 0, w, h, r * 2, r * 2));
+            if (shape == Shape.ROUNDED_TOP || shape == Shape.BANNER) {
+                box.add(new Area(new Rectangle2D.Double(0, h / 2.0, w, h / 2.0)));
+            }
+            g.setClip(box);
+
+            double scale = Math.max(w / (double) source.getWidth(), h / (double) source.getHeight());
+            double dw = source.getWidth() * scale;
+            double dh = source.getHeight() * scale;
+            // Pixel-art icons look wrong when smoothed, so small sources stay crisp.
+            if (source.getWidth() <= 64 && source.getHeight() <= 64) {
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            }
+            BufferedImage drawn = source;
+            if (shape == Shape.BANNER) {
+                // A soft, out-of-focus backdrop: shrink hard, then scale back up smoothly.
+                int sw = Math.max(8, w / 14);
+                int sh = Math.max(4, h / 14);
+                BufferedImage small = new BufferedImage(sw, sh, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D sg = small.createGraphics();
+                sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                double sScale = Math.max(sw / (double) source.getWidth(), sh / (double) source.getHeight());
+                double sdw = source.getWidth() * sScale;
+                double sdh = source.getHeight() * sScale;
+                sg.drawImage(source, (int) Math.round((sw - sdw) / 2), (int) Math.round((sh - sdh) / 2),
+                        (int) Math.round(sdw), (int) Math.round(sdh), null);
+                sg.dispose();
+                drawn = small;
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g.drawImage(drawn, 0, 0, w, h, null);
+                return out;
+            }
+            g.drawImage(source, (int) Math.round((w - dw) / 2), (int) Math.round((h - dh) / 2),
+                    (int) Math.round(dw), (int) Math.round(dh), null);
+        } finally {
+            g.dispose();
+        }
+        return out;
+    }
+}

@@ -331,7 +331,7 @@ public final class LauncherSettings {
     public static void setShowModrinthDownloadsEnabled(boolean value) { setBoolean("showModrinthDownloads", value); }
 
     public static boolean isModrinthGridLayoutEnabled() {
-        return getBoolean("modrinthGridLayout", false);
+        return getBoolean("modrinthGridLayout", true);
     }
 
     public static void setModrinthGridLayoutEnabled(boolean value) {

@@ -189,3 +189,211 @@
     -fx-font-size: 10px;
     -fx-text-fill: -fx-vantaaccent;
 }
+
+/* ==========================================================================
+   Create-instance wizard: summary on the left, one step at a time on the right.
+   ========================================================================== */
+
+.wizard {
+    -fx-background-color: -fx-v-hair-strong, -fx-v-card;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 19, 18;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 32, 0.1, 0, 12);
+}
+
+.wizard-left {
+    -fx-background-color: -fx-v-well;
+}
+
+.wizard-hero-shade {
+    -fx-background-color: linear-gradient(to bottom, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.78) 100%);
+}
+
+.wizard-hero-title {
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 24px;
+    -fx-text-fill: white;
+}
+
+.wizard-hero-subtitle {
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: rgba(255, 255, 255, 0.72);
+}
+
+.wizard-summary-key {
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 13px;
+    -fx-text-fill: -fx-vantasubtle;
+}
+
+.wizard-summary-value {
+    -fx-font-family: "Geist SemiBold";
+    -fx-font-size: 13px;
+    -fx-text-fill: -fx-vantatext;
+}
+
+.wizard-summary-key.wizard-summary-current {
+    -fx-text-fill: -fx-vantatext;
+    -fx-font-family: "Geist SemiBold";
+}
+
+.wizard-summary-key.wizard-summary-done {
+    -fx-text-fill: -fx-vantamuted;
+}
+
+.wizard-right {
+    -fx-background-color: transparent;
+}
+
+.wizard-step-title {
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 21px;
+    -fx-text-fill: -fx-vantatext;
+}
+
+.wizard-step-subtitle {
+    -fx-font-family: "Geist";
+    -fx-font-size: 13px;
+    -fx-text-fill: -fx-vantasubtle;
+}
+
+.wizard-footer {
+    -fx-border-color: -fx-v-hair transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.wizard-hint {
+    -fx-font-family: "Geist";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -fx-vantasubtle;
+}
+
+.wizard-back,
+.wizard-next {
+    -fx-pref-height: 38;
+    -fx-min-width: 84;
+}
+
+.wizard-next {
+    -fx-min-width: 112;
+}
+
+.wizard-search,
+.wizard-kind {
+    -fx-background-color: -fx-v-hair-strong, -fx-v-card;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 10, 9;
+    -fx-text-fill: -fx-vantatext;
+    -fx-prompt-text-fill: -fx-vantasubtle;
+    -fx-padding: 0 12 0 12;
+}
+
+.wizard-search:focused {
+    -fx-background-color: -fx-vantaaccent-a55, -fx-v-card;
+}
+
+.wizard-list,
+.wizard-scroll,
+.wizard-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.wizard-list .list-cell,
+.wizard-list .list-cell:odd,
+.wizard-list .list-cell:even {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.wizard-version-cell {
+    -fx-background-color: -fx-v-hair-strong, -fx-v-card;
+    -fx-background-insets: 0 0 4 0, 1 1 5 1;
+    -fx-background-radius: 10, 9;
+    -fx-padding: 0 14 0 14;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+.wizard-list .wizard-version-cell:filled:hover {
+    -fx-background-color: -fx-vantaaccent-a30, -fx-v-card-hover;
+}
+
+.wizard-list .wizard-version-cell:filled:selected {
+    -fx-background-color: -fx-vantaaccent, -fx-v-card, -fx-vantaaccent-a10;
+    -fx-background-insets: 0 0 4 0, 1 1 5 1, 1 1 5 1;
+    -fx-background-radius: 10, 9, 9;
+}
+
+.wizard-list .wizard-version-cell:empty {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.wizard-radio {
+    -fx-background-color: -fx-v-hair-strong, transparent;
+    -fx-background-insets: 0, 1.5;
+    -fx-background-radius: 20, 20;
+    -fx-padding: 4;
+}
+
+.wizard-radio > .wizard-radio-dot {
+    -fx-background-color: transparent;
+    -fx-background-radius: 10;
+    -fx-min-width: 8;
+    -fx-min-height: 8;
+    -fx-max-width: 8;
+    -fx-max-height: 8;
+}
+
+.wizard-radio:on {
+    -fx-background-color: -fx-vantaaccent, -fx-v-card;
+}
+
+.wizard-radio:on > .wizard-radio-dot {
+    -fx-background-color: -fx-vantaaccent;
+}
+
+.wizard-option-title {
+    -fx-font-family: "Geist SemiBold";
+    -fx-font-size: 14px;
+    -fx-text-fill: -fx-vantatext;
+}
+
+.wizard-option-blurb {
+    -fx-font-family: "Geist";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -fx-vantasubtle;
+}
+
+.wizard-option-tag {
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 12px;
+    -fx-text-fill: -fx-vantasubtle;
+}
+
+.wizard-option {
+    -fx-background-color: -fx-v-hair-strong, -fx-v-card;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 12, 11;
+    -fx-padding: 14 16 14 16;
+    -fx-cursor: hand;
+}
+
+.wizard-option:hover {
+    -fx-background-color: -fx-vantaaccent-a30, -fx-v-card-hover;
+}
+
+.wizard-option:selected {
+    -fx-background-color: -fx-vantaaccent, -fx-v-card, -fx-vantaaccent-a10;
+    -fx-background-insets: 0, 1, 1;
+    -fx-background-radius: 12, 11, 11;
+}
+
+.wizard-note {
+    -fx-font-family: "Geist";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -fx-vantasubtle;
+}

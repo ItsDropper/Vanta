@@ -51,6 +51,20 @@ public class LaunchService {
     private final List<Consumer<LaunchState>> stateListeners =
             new CopyOnWriteArrayList<>();
 
+    private final List<Consumer<String>> outputListeners =
+            new CopyOnWriteArrayList<>();
+
+    public void addOutputListener(Consumer<String> listener) {
+        if (listener != null) outputListeners.add(listener);
+    }
+
+    /** Snapshot of the buffered game output (bounded). */
+    public String outputSnapshot() {
+        synchronized (outputBuffer) {
+            return outputBuffer.toString();
+        }
+    }
+
     private volatile Process minecraftProcess;
 
     private volatile Instance runningInstance;
@@ -441,6 +455,10 @@ public class LaunchService {
                                                     - 100_000
                                     );
                                 }
+                            }
+
+                            for (Consumer<String> l : outputListeners) {
+                                try { l.accept(line); } catch (RuntimeException ignored) { }
                             }
 
                             System.out.println(

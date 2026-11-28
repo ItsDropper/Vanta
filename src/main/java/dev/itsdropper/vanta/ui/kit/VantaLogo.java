@@ -49,19 +49,21 @@ public final class VantaLogo {
         return region;
     }
 
-    /** VANTA as separate letters so the spacing can be opened up (JavaFX CSS has no tracking). */
-    public static HBox wordmark(double fontSize) {
-        HBox word = new HBox(fontSize * 0.14);
-        word.setAlignment(Pos.CENTER_LEFT);
+    /**
+     * VANTA in Poppins Bold, converted to outlines with open letter spacing (409.2 x 70.2).
+     * Drawn as a shape, not as text, so it stays sharp at every size and screen scale
+     * and never depends on font hinting or on the font having loaded.
+     */
+    private static final String WORDMARK_PATH =
+            "M72.1 0L47.2 70.2L25.8 70.2L0.9 0L19.1 0L36.5 53L54 0L72.1 0ZM136.9 57.8L110.7 57.8L106.5 70.2L88.6 70.2L114 0L133.8 0L159.2 70.2L141.1 70.2L136.9 57.8ZM132.5 44.6L123.8 18.9L115.2 44.6L132.5 44.6ZM243.7 70.2L226.6 70.2L198 26.9L198 70.2L180.9 70.2L180.9 0L198 0L226.6 43.5L226.6 0L243.7 0L243.7 70.2ZM320.6 0L320.6 13.7L302 13.7L302 70.2L284.9 70.2L284.9 13.7L266.3 13.7L266.3 0L320.6 0ZM386.9 57.8L360.7 57.8L356.5 70.2L338.6 70.2L364 0L383.8 0L409.2 70.2L391.1 70.2L386.9 57.8ZM382.5 44.6L373.8 18.9L365.2 44.6L382.5 44.6Z";
+
+    /** The VANTA wordmark; {@code fontSize} is the size of the Poppins text it replaces. */
+    public static Node wordmark(double fontSize) {
+        double height = fontSize * 0.70;
+        javafx.scene.layout.Region word = shape(WORDMARK_PATH, height * 409.2 / 70.2, height);
+        word.getStyleClass().remove("vanta-logo-mark");
         word.getStyleClass().add("vanta-logo-word");
-        for (char c : "VANTA".toCharArray()) {
-            Label letter = new Label(String.valueOf(c));
-            letter.getStyleClass().add("vanta-logo-letter");
-            letter.setStyle("-fx-font-size: " + fontSize + "px;");
-            word.getChildren().add(letter);
-        }
-        word.setAccessibleText("Vanta");
-        word.setMouseTransparent(true);
+        ((SVGPath) word.getShape()).setFillRule(javafx.scene.shape.FillRule.EVEN_ODD);
         return word;
     }
 

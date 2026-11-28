@@ -26,8 +26,7 @@ public final class LoadingScreen {
 
         javafx.scene.Node mark = dev.itsdropper.vanta.ui.kit.VantaLogo.mark(40);
 
-        Label logo = new Label(Localization.text("loading.brand"));
-        logo.getStyleClass().add("loading-logo");
+        javafx.scene.Node logo = dev.itsdropper.vanta.ui.kit.VantaLogo.wordmark(26);
 
         brand.getChildren().addAll(mark, logo);
 

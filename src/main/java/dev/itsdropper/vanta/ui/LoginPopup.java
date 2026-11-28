@@ -182,14 +182,9 @@ public class LoginPopup {
             // HEADER
             // -----------------------------------------------------
 
-            Label logoText =
-                    new Label("VANTA");
-
-            logoText.getStyleClass().add(
-                    "login-logo"
-            );
             javafx.scene.layout.HBox logo = new javafx.scene.layout.HBox(
-                    10, dev.itsdropper.vanta.ui.kit.VantaLogo.mark(26), logoText);
+                    10, dev.itsdropper.vanta.ui.kit.VantaLogo.mark(26),
+                    dev.itsdropper.vanta.ui.kit.VantaLogo.wordmark(18));
             logo.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
             Label title =

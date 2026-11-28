@@ -56,10 +56,10 @@ public class ContentBrowserView extends VBox {
     private final HttpClient httpClient;
 
     private final TextField searchField;
-    private final javafx.scene.layout.FlowPane results;
+    private final javafx.scene.layout.Pane results;
     private final Label statusLabel;
 
-    private final javafx.scene.layout.FlowPane popularResults;
+    private final javafx.scene.layout.Pane popularResults;
     private final Label popularStatusLabel;
     private final Label popularTitle;
     private final ScrollPane popularScrollPane;
@@ -304,11 +304,9 @@ public class ContentBrowserView extends VBox {
         );
         popularTitle.setPadding(new Insets(6, 0, 0, 2));
 
-        popularResults = new dev.itsdropper.vanta.ui.kit.CardGrid(12, 300, 3);
-
-        popularResults.setAlignment(
-                Pos.TOP_LEFT
-        );
+        dev.itsdropper.vanta.ui.kit.CardGrid popularGrid = new dev.itsdropper.vanta.ui.kit.CardGrid(14, 262, 4);
+        popularGrid.setRowHeight(dev.itsdropper.vanta.ui.components.ModrinthProjectCard.GRID_CARD_HEIGHT);
+        popularResults = popularGrid;
 
         popularScrollPane =
                 new ScrollPane(
@@ -344,7 +342,9 @@ public class ContentBrowserView extends VBox {
         // SEARCH RESULTS
         // =========================================================
 
-        results = new dev.itsdropper.vanta.ui.kit.CardGrid(12, 300, 3);
+        dev.itsdropper.vanta.ui.kit.CardGrid resultGrid = new dev.itsdropper.vanta.ui.kit.CardGrid(14, 262, 4);
+        resultGrid.setRowHeight(dev.itsdropper.vanta.ui.components.ModrinthProjectCard.GRID_CARD_HEIGHT);
+        results = resultGrid;
 
         results.getStyleClass().add(
                 "instance-list"
@@ -658,10 +658,6 @@ public class ContentBrowserView extends VBox {
             ModrinthProject project,
             boolean popular
     ) {
-        ImageView icon = createIcon(52);
-        loadIcon(project, icon);
-        VBox iconBox = createIconBox(icon, 52);
-
         Label title = new Label(safe(project.getTitle(), "Unknown project"));
         Label author = new Label();
         Label description = new Label(safe(project.getDescription(), "No description available."));
@@ -679,200 +675,11 @@ public class ContentBrowserView extends VBox {
             event.consume();
             install(project, installButton);
         });
+        installButton.getStyleClass().add("browse-card-install");
         return new dev.itsdropper.vanta.ui.components.ModrinthProjectCard(
-                iconBox, title, author, description, tags,
-                project.getDownloads(), project.getFollows(), null,
-                menu, installButton, true,
+                project.getIconUrl(), null, title, author, description,
+                project.getDownloads(), menu, installButton,
                 () -> onProjectSelected.accept(project));
-    }
-
-    // =============================================================
-    // ICON
-    // =============================================================
-
-    private ImageView createIcon(
-            double size
-    ) {
-
-        ImageView icon =
-                new ImageView();
-
-        icon.setFitWidth(
-                size
-        );
-
-        icon.setFitHeight(
-                size
-        );
-
-        icon.setPreserveRatio(
-                true
-        );
-
-        icon.setSmooth(
-                true
-        );
-
-        Rectangle clip =
-                new Rectangle(
-                        size,
-                        size
-                );
-
-        clip.setArcWidth(
-                size * 0.25
-        );
-
-        clip.setArcHeight(
-                size * 0.25
-        );
-
-        icon.setClip(
-                clip
-        );
-
-        return icon;
-    }
-
-    private VBox createIconBox(
-            ImageView icon,
-            double size
-    ) {
-
-        VBox iconBox =
-                new VBox(
-                        icon
-                );
-
-        iconBox.setAlignment(
-                Pos.CENTER
-        );
-
-        iconBox.setMinSize(
-                size,
-                size
-        );
-
-        iconBox.setPrefSize(
-                size,
-                size
-        );
-
-        iconBox.setMaxSize(
-                size,
-                size
-        );
-
-        iconBox.getStyleClass().add(
-                "mod-icon-box"
-        );
-
-        return iconBox;
-    }
-
-    // =============================================================
-    // LOAD ICON
-    // =============================================================
-
-    private void loadIcon(
-            ModrinthProject project,
-            ImageView imageView
-    ) {
-
-        String iconUrl =
-                project.getIconUrl();
-
-        if (iconUrl == null
-                || iconUrl.isBlank()) {
-
-            return;
-        }
-
-        UiExecutor.shared().execute(() -> {
-
-                    try {
-
-                        HttpRequest request =
-                                HttpRequest.newBuilder(
-                                                URI.create(
-                                                        iconUrl
-                                                )
-                                        )
-                                        .GET()
-                                        .header(
-                                                "User-Agent",
-                                                "VantaLauncher/1.0"
-                                        )
-                                        .build();
-
-                        HttpResponse<InputStream> response =
-                                httpClient.send(
-                                        request,
-                                        HttpResponse.BodyHandlers
-                                                .ofInputStream()
-                                );
-
-                        if (response.statusCode() < 200
-                                || response.statusCode() >= 300) {
-
-                            response.body().close();
-
-                            return;
-                        }
-
-                        BufferedImage bufferedImage;
-
-                        try (InputStream input =
-                                     response.body()) {
-
-                            bufferedImage =
-                                    ImageIO.read(
-                                            input
-                                    );
-                        }
-
-                        if (bufferedImage == null) {
-                            return;
-                        }
-
-                        ByteArrayOutputStream output =
-                                new ByteArrayOutputStream();
-
-                        ImageIO.write(
-                                bufferedImage,
-                                "png",
-                                output
-                        );
-
-                        Image image =
-                                new Image(
-                                        new ByteArrayInputStream(
-                                                output.toByteArray()
-                                        )
-                                );
-
-                        if (image.isError()) {
-                            return;
-                        }
-
-                        UiExecutor.shared().dispatchToUi(() ->
-                                imageView.setImage(
-                                        image
-                                )
-                        );
-
-                    } catch (Throwable ex) {
-
-                        System.err.println(
-                                "Failed to load icon for "
-                                        + project.getTitle()
-                        );
-
-                        ex.printStackTrace();
-                    }
-        });
-
-
     }
 
     // =============================================================

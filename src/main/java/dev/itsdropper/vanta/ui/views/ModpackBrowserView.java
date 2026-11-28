@@ -41,7 +41,7 @@ public class ModpackBrowserView extends VBox {
     private final ModrinthContentService contentService;
     private final HttpClient httpClient;
 
-    private final javafx.scene.layout.FlowPane resultsList;
+    private final javafx.scene.layout.Pane resultsList;
     private final TextField searchField;
     private final Label statusLabel;
     private final Runnable onInstanceImported;
@@ -164,7 +164,9 @@ public class ModpackBrowserView extends VBox {
         // RESULTS
         // =========================================================
 
-        resultsList = new dev.itsdropper.vanta.ui.kit.CardGrid(12, 300, 3);
+        dev.itsdropper.vanta.ui.kit.CardGrid modpackGrid = new dev.itsdropper.vanta.ui.kit.CardGrid(14, 262, 4);
+        modpackGrid.setRowHeight(dev.itsdropper.vanta.ui.components.ModrinthProjectCard.GRID_CARD_HEIGHT);
+        resultsList = modpackGrid;
 
         resultsList.getStyleClass().add(
                 "instance-list"
@@ -348,59 +350,6 @@ public class ModpackBrowserView extends VBox {
             ModrinthProject project
     ) {
 
-        // =========================================================
-        // ICON
-        // =========================================================
-
-        ImageView icon = new ImageView();
-
-        icon.setFitWidth(60);
-        icon.setFitHeight(60);
-        icon.setPreserveRatio(true);
-        icon.setSmooth(true);
-
-        Rectangle clip = new Rectangle(
-                60,
-                60
-        );
-
-        clip.setArcWidth(14);
-        clip.setArcHeight(14);
-
-        icon.setClip(clip);
-
-        VBox iconBox = new VBox(
-                icon
-        );
-
-        iconBox.setAlignment(
-                Pos.CENTER
-        );
-
-        iconBox.setMinSize(
-                60,
-                60
-        );
-
-        iconBox.setPrefSize(
-                60,
-                60
-        );
-
-        iconBox.setMaxSize(
-                60,
-                60
-        );
-
-        iconBox.getStyleClass().add(
-                "mod-icon-box"
-        );
-
-        loadIcon(
-                project.getIconUrl(),
-                icon
-        );
-
         Label title = new Label(project.getTitle());
         Label author = new Label();
         String description = project.getDescription() == null ? "" : project.getDescription();
@@ -419,15 +368,11 @@ public class ModpackBrowserView extends VBox {
         Button importButton = new Button(Localization.text("common.import"));
         importButton.getStyleClass().add("primary-button");
         importButton.setOnAction(event -> importModpack(project, importButton, onInstanceImported));
-        iconBox.setMinSize(52, 52);
-        iconBox.setPrefSize(52, 52);
-        iconBox.setMaxSize(52, 52);
-        icon.setFitWidth(52);
-        icon.setFitHeight(52);
+        importButton.getStyleClass().add("browse-card-install");
         return new dev.itsdropper.vanta.ui.components.ModrinthProjectCard(
-                iconBox, title, author, descriptionLabel, tags,
+                project.getIconUrl(), null, title, author, descriptionLabel,
                 LauncherSettings.isShowModrinthDownloadsEnabled() ? project.getDownloads() : 0,
-                project.getFollows(), null, menu, importButton, true, () -> { });
+                menu, importButton, () -> { });
     }
 
     // =============================================================
@@ -488,65 +433,6 @@ public class ModpackBrowserView extends VBox {
                                     + "."
                     );
                 });
-            }
-        });
-
-    }
-
-    // =============================================================
-    // ICON
-    // =============================================================
-
-    private void loadIcon(
-            String url,
-            ImageView imageView
-    ) {
-
-        if (url == null || url.isBlank()) {
-            return;
-        }
-
-        UiExecutor.shared().execute(() -> {
-            try {
-                HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                        .GET()
-                        .header("User-Agent", "VantaLauncher/1.0")
-                        .build();
-
-                HttpResponse<InputStream> response = httpClient.send(
-                        request,
-                        HttpResponse.BodyHandlers.ofInputStream()
-                );
-
-                if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                    response.body().close();
-                    return;
-                }
-
-                BufferedImage bufferedImage;
-                try (InputStream input = response.body()) {
-                    bufferedImage = ImageIO.read(input);
-                }
-
-                if (bufferedImage == null) {
-                    return;
-                }
-
-                ByteArrayOutputStream output = new ByteArrayOutputStream();
-                ImageIO.write(bufferedImage, "png", output);
-
-                Image image = new Image(
-                        new ByteArrayInputStream(output.toByteArray())
-                );
-
-                if (image.isError()) {
-                    return;
-                }
-
-                UiExecutor.shared().dispatchToUi(() -> imageView.setImage(image));
-            } catch (Exception ex) {
-                System.err.println("Failed to load Modrinth modpack icon: " + url);
-                ex.printStackTrace();
             }
         });
 

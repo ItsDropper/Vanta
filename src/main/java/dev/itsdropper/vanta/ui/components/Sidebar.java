@@ -42,6 +42,7 @@ public class Sidebar extends VBox {
         ACCOUNTS("Accounts", 6, IconView.Type.ACCOUNTS, "Switch or manage Microsoft accounts"),
         SETTINGS("Settings", 7, IconView.Type.SETTINGS, "Configure Vanta and its runtime"),
         DOWNLOADS("Download Center", 8, IconView.Type.DOWNLOAD, "Review active and completed downloads"),
+        LOGS("Game Logs", 0, IconView.Type.TERMINAL, "Watch live game output and share it"),
         SERVERS("Server Manager", 9, IconView.Type.TERMINAL, "Manage and connect to Minecraft servers"),
         EXPERIMENTAL(Localization.text("sidebar.experimental"), 0, IconView.Type.EXPERIMENTAL, Localization.text("sidebar.experimental.description"));
 
@@ -242,7 +243,7 @@ public class Sidebar extends VBox {
     }
 
     private static final java.util.List<Page> TOOL_PAGES =
-            java.util.List.of(Page.STATE, Page.CRASH_LAB, Page.SERVERS, Page.DOWNLOADS);
+            java.util.List.of(Page.STATE, Page.CRASH_LAB, Page.LOGS, Page.SERVERS, Page.DOWNLOADS);
 
     private VBox toolsBody;
     private Button toolsToggle;

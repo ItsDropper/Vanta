@@ -45,6 +45,8 @@ public final class ModrinthBrowserToolbar extends VBox {
     private final PauseTransition debounce = new PauseTransition(Duration.millis(350));
     private final Consumer<SearchState> searchListener;
     private final Consumer<Boolean> layoutListener;
+    private final HBox viewControls;
+    private final HBox searchRow;
 
     private int offset;
     private int totalHits;
@@ -163,8 +165,11 @@ public final class ModrinthBrowserToolbar extends VBox {
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
+        viewControls = new HBox(8, sortBox, limitBox, layoutButton);
+        viewControls.setAlignment(Pos.CENTER_LEFT);
+        this.searchRow = searchRow;
         HBox controls = new HBox(8,
-                sortBox, limitBox, layoutButton,
+                viewControls,
                 spacer, pagination
         );
         controls.setAlignment(Pos.CENTER_LEFT);
@@ -206,6 +211,29 @@ public final class ModrinthBrowserToolbar extends VBox {
         ellipsisButton.setOnAction(event -> showJumpField());
         lastPageButton.setOnAction(event -> moveToPage(pageCount()));
         updatePagination();
+    }
+
+    /** The search box row. Taking it out of the toolbar lets a page place it anywhere. */
+    public Node takeSearchRow() {
+        return searchRow;
+    }
+
+    /** Sort, page size and layout switch. */
+    public Node takeViewControls() {
+        return viewControls;
+    }
+
+    /** The page buttons. */
+    public Node takePagination() {
+        return pagination;
+    }
+
+    public int pageCountValue() {
+        return pageCount();
+    }
+
+    public int currentPageValue() {
+        return currentPage();
     }
 
     public TextField getSearchField() {
