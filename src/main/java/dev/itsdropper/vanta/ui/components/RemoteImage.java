@@ -1,7 +1,6 @@
 package dev.itsdropper.vanta.ui.components;
 
 import dev.itsdropper.vanta.ui.async.UiExecutor;
-import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.image.Image;
 
 import javax.imageio.ImageIO;
@@ -101,7 +100,7 @@ public final class RemoteImage {
                 if (response.statusCode() >= 200 && response.statusCode() < 300) {
                     BufferedImage source = ImageIO.read(body);
                     if (source != null) {
-                        result = SwingFXUtils.toFXImage(fit(source, width, height, radius, shape), null);
+                        result = toFxImage(fit(source, width, height, radius, shape));
                     }
                 }
             }
@@ -172,6 +171,16 @@ public final class RemoteImage {
         } finally {
             g.dispose();
         }
+        return out;
+    }
+
+    /** Copies a bitmap into a JavaFX image without needing the javafx.swing module. */
+    private static javafx.scene.image.WritableImage toFxImage(BufferedImage image) {
+        int w = image.getWidth(), h = image.getHeight();
+        int[] pixels = image.getRGB(0, 0, w, h, null, 0, w);
+        javafx.scene.image.WritableImage out = new javafx.scene.image.WritableImage(w, h);
+        out.getPixelWriter().setPixels(0, 0, w, h,
+                javafx.scene.image.PixelFormat.getIntArgbInstance(), pixels, 0, w);
         return out;
     }
 }
