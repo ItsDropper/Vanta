@@ -25,9 +25,10 @@ import java.util.UUID;
 /**
  * Authenticated client for the launcher-native Vanta Social API.
  *
- * Minecraft access tokens are only sent to the configured Social API during
- * account verification. The API session token is stored using the operating
- * system credential vault (DPAPI, macOS Keychain or Linux Secret Service).
+ * Minecraft access tokens are sent directly to Mojang's session join endpoint.
+ * Vanta Social receives only a short-lived challenge identifier and verifies
+ * the resulting session through Mojang's hasJoined endpoint. The Vanta session
+ * token is stored using the operating system credential vault.
  */
 public final class VantaSocialClient {
 
@@ -339,9 +340,46 @@ public final class VantaSocialClient {
             throw new IOException("Minecraft authentication did not provide an access token after refresh.");
         }
 
-        JsonObject body = new JsonObject();
-        body.addProperty("accessToken", accessToken);
-        JsonObject data = unwrap(send("POST", "/v1/auth/minecraft", body, null));
+        // Ask Vanta for a short-lived challenge bound to the selected Minecraft profile.
+        // The UUID and username are hints only; the Worker verifies both against
+        // Mojang's hasJoined response before creating an account or issuing a session.
+        JsonObject challengeRequest = new JsonObject();
+        challengeRequest.addProperty("minecraftUuid", account.getUuid());
+        challengeRequest.addProperty("minecraftUsername", account.getUsername());
+        JsonObject challenge = unwrap(send("POST", "/v1/auth/minecraft/challenge", challengeRequest, null));
+        String challengeId = string(challenge, "challengeId");
+        String serverId = string(challenge, "serverId");
+        if (challengeId.isBlank() || !serverId.matches("[0-9a-f]{40}")) {
+            throw new IOException("The Social API returned an invalid Minecraft authentication challenge.");
+        }
+
+        // The Minecraft bearer token never goes to Vanta's infrastructure.
+        // Mojang registers this one-time serverId against the authenticated profile.
+        JsonObject joinBody = new JsonObject();
+        joinBody.addProperty("accessToken", accessToken);
+        joinBody.addProperty("selectedProfile", account.getUuid().replace("-", ""));
+        joinBody.addProperty("serverId", serverId);
+        HttpRequest joinRequest = HttpRequest.newBuilder(
+                        URI.create("https://sessionserver.mojang.com/session/minecraft/join"))
+                .timeout(Duration.ofSeconds(15))
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json; charset=utf-8")
+                .POST(HttpRequest.BodyPublishers.ofString(joinBody.toString(), StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<String> joinResponse = HTTP.send(
+                joinRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (joinResponse.statusCode() != 204) {
+            if (joinResponse.statusCode() == 403) {
+                throw new ApiException(401, "minecraft_auth_rejected",
+                        "Mojang rejected the Minecraft session. Refresh your Minecraft account and try again.");
+            }
+            throw new IOException("Mojang session registration failed (HTTP "
+                    + joinResponse.statusCode() + ").");
+        }
+
+        JsonObject completionRequest = new JsonObject();
+        completionRequest.addProperty("challengeId", challengeId);
+        JsonObject data = unwrap(send("POST", "/v1/auth/minecraft/complete", completionRequest, null));
         JsonObject session = data.getAsJsonObject("session");
         if (session == null) throw new IOException("The Social API did not return a session.");
         String token = string(session, "token");
