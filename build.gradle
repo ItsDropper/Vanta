@@ -43,7 +43,8 @@ processResources {
 javafx {
     version = '21'
     modules = [
-            'javafx.controls'
+            'javafx.controls',
+            'javafx.swing'
     ]
 }
 
@@ -331,7 +332,8 @@ tasks.register('platformAppImage', Exec) {
                         'jdk.crypto.ec',
                         'jdk.localedata',
                         'jdk.unsupported',
-                        'javafx.controls'
+                        'javafx.controls',
+                        'javafx.swing'
                 ].join(','),
                 '--jlink-options',
                 '--strip-debug --no-man-pages --no-header-files --compress=2'
