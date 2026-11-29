@@ -308,6 +308,32 @@ public final class VantaSocialClient {
                     refreshFailure);
         }
 
+        try {
+            return createSocialSession(account);
+        } catch (ApiException rejectedSession) {
+            if (!"minecraft_auth_rejected".equals(rejectedSession.getCode())) {
+                throw rejectedSession;
+            }
+
+            // A saved MinecraftAuth chain can occasionally survive locally while
+            // Minecraft Services has already invalidated its access token. A
+            // successful refresh call is not proof that the cached MC token works.
+            // Re-run the normal device-code flow once, then retry Social exactly once.
+            System.err.println("Minecraft Services rejected the refreshed token; requesting a fresh Microsoft sign-in.");
+            try {
+                Account freshAccount = AuthManager.login(null);
+                account.setSession(freshAccount.getSession());
+                return createSocialSession(account);
+            } catch (Exception freshLoginFailure) {
+                throw new IOException(
+                        "Minecraft Services rejected the saved session. A fresh Microsoft sign-in did not complete.",
+                        freshLoginFailure
+                );
+            }
+        }
+    }
+
+    private String createSocialSession(Account account) throws IOException, InterruptedException {
         String accessToken = account.getAccessToken();
         if (accessToken == null || accessToken.isBlank()) {
             throw new IOException("Minecraft authentication did not provide an access token after refresh.");
