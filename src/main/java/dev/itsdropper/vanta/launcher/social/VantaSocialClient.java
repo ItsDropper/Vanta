@@ -294,11 +294,12 @@ public final class VantaSocialClient {
         // access token can expire even while the Microsoft refresh-token chain remains
         // valid, so refresh the chain before sending any token to the Social API.
         try {
-            // Refresh through the exact authentication chain used by AuthManager.
-            // Vanta's chain has its own Microsoft client ID, scope and Sisu
-            // title-authentication configuration; MinecraftAuth's default
-            // JAVA_DEVICE_CODE_LOGIN chain is not interchangeable with it.
-            Account refreshedAccount = AuthManager.refresh(account);
+            // Use the same account lifecycle as the launcher. AuthManager.login(account)
+            // refreshes the saved Microsoft/Xbox/Minecraft token chain and, only when
+            // Microsoft explicitly rejects the refresh token, falls back to its normal
+            // device-code sign-in flow. AuthManager also persists the resulting account
+            // through AccountManager, keeping Social aligned with launcher authentication.
+            Account refreshedAccount = AuthManager.login(account);
             account.setSession(refreshedAccount.getSession());
         } catch (Exception refreshFailure) {
             throw new IOException(
