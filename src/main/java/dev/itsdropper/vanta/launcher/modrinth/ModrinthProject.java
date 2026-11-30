@@ -35,6 +35,10 @@ public class ModrinthProject {
     @JsonProperty("icon_url")
     private String iconUrl;
 
+    /** Featured Modrinth gallery image used as the project-card banner. */
+    @JsonProperty("featured_gallery")
+    private String bannerUrl;
+
     @JsonProperty("downloads")
     private int downloads;
 
@@ -99,6 +103,7 @@ public class ModrinthProject {
         project.description = hit.getDescription();
         project.team = hit.getAuthor();
         project.iconUrl = hit.getIconUrl();
+        project.bannerUrl = hit.getBannerUrl();
         project.downloads = hit.getDownloads();
         project.followers = hit.getFollows();
         project.categories = hit.getCategories();
@@ -146,6 +151,14 @@ public class ModrinthProject {
 
     public String getIconUrl() {
         return iconUrl;
+    }
+
+    public String getBannerUrl() {
+        return bannerUrl;
+    }
+
+    public void setBannerUrl(String bannerUrl) {
+        this.bannerUrl = bannerUrl;
     }
 
     public int getDownloads() {
