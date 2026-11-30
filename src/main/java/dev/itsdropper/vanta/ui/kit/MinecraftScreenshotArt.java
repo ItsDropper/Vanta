@@ -28,6 +28,16 @@ public final class MinecraftScreenshotArt extends StackPane {
             "building", "https://upload.wikimedia.org/wikipedia/commons/c/c3/Xbox_Masterclass_Redstone_circuits.png"
     );
 
+    private static final Map<String, String> SOURCE_PAGES = Map.of(
+            "pvp", "https://commons.wikimedia.org/wiki/File:Minecraft_-_Jungle.jpg",
+            "fps-optimized", "https://commons.wikimedia.org/wiki/File:Minecraft_-_1.18_mountains.jpg",
+            "performance", "https://commons.wikimedia.org/wiki/File:Minecraft_-_Frozen_ocean.jpg",
+            "vanilla-plus", "https://commons.wikimedia.org/wiki/File:Minecraft_-_Taiga.jpg",
+            "shaders", "https://commons.wikimedia.org/wiki/File:Minecraft_-_Lush_caves.jpg",
+            "minimal", "https://commons.wikimedia.org/wiki/File:Minecraft_-_1.18_mountains.jpg",
+            "building", "https://commons.wikimedia.org/wiki/File:Xbox_Masterclass_Redstone_circuits.png"
+    );
+
     private static final Map<String, Image> IMAGE_CACHE = new ConcurrentHashMap<>();
 
     private final ImageView screenshot = new ImageView();
@@ -75,6 +85,15 @@ public final class MinecraftScreenshotArt extends StackPane {
     public static String imageUrlFor(String profileId) {
         String key = profileId == null ? "" : profileId.toLowerCase(java.util.Locale.ROOT);
         return SCREENSHOTS.getOrDefault(key, SCREENSHOTS.get("vanilla-plus"));
+    }
+
+    /** Returns the Commons file page used for attribution for a profile. */
+    public static String sourcePageFor(String profileId) {
+        String key = profileId == null ? "" : profileId.toLowerCase(java.util.Locale.ROOT);
+        return SOURCE_PAGES.getOrDefault(
+                key,
+                "https://commons.wikimedia.org/wiki/Category:Screenshots_of_Minecraft"
+        );
     }
 
     private void refreshImage() {
