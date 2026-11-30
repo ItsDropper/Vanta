@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 507" role="img" aria-labelledby="title">
+  <title id="title">Vanta logo</title>
+  <defs>
+    <linearGradient id="vanta-blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0868f7"/>
+      <stop offset="1" stop-color="#0755e8"/>
+    </linearGradient>
+  </defs>
+  <path d="M 103,149 L 103,191 L 106,202 L 113,214 L 249,350 L 253,352 L 261,351 L 394,219 L 401,210 L 406,200 L 406,197 L 408,193 L 408,149 L 407,148 L 361,148 L 35  Z" fill="url(#vanta-blue)"/>
+</svg>
