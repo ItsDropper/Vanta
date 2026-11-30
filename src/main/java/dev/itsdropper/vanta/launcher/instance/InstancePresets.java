@@ -75,7 +75,7 @@ public final class InstancePresets {
         return new InstancePreset(
                 "pvp",
                 "PvP",
-                "A competitive multiplayer Fabric setup focused on high FPS, stable frame times, and low background overhead.",
+                "A competitive Fabric setup focused on high FPS, low overhead, and useful PvP utilities.",
                 DEFAULT_VERSIONS,
                 "Fabric",
                 List.of(
@@ -91,7 +91,9 @@ public final class InstancePresets {
                         "zoomify",
                         "appleskin",
                         "shulkerboxtooltip",
-                        "dynamic-fps"
+                        "dynamic-fps",
+                        "anchor",
+                        "marlow-crystal-optimizer"
                 ),
                 List.of()
         );
