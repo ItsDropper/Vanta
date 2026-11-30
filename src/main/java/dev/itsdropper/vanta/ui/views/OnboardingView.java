@@ -346,8 +346,8 @@ public class OnboardingView extends BorderPane {
         VBox content = new VBox(7, art, title, description);
         content.setAlignment(Pos.TOP_LEFT);
         content.setMinWidth(0);
+        content.setPrefWidth(250);
         content.setMaxWidth(Double.MAX_VALUE);
-        content.prefWidthProperty().bind(card.widthProperty().subtract(24));
         art.prefWidthProperty().bind(content.widthProperty());
         card.setGraphic(content);
 
