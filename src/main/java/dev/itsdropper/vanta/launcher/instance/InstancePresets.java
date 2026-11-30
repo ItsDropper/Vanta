@@ -91,7 +91,7 @@ public final class InstancePresets {
                         "zoomify",
                         "appleskin",
                         "shulkerboxtooltip",
-                        "dynamic-fps",
+                        "dynamic-fps"
                 ),
                 List.of()
         );
