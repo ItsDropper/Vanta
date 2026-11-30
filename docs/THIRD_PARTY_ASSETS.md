@@ -1,12 +1,11 @@
 # Third-party Minecraft screenshots
 
-The onboarding playstyle cards use real Minecraft gameplay screenshots hosted by Wikimedia Commons. They are loaded lazily from the original-file URLs; if the network is unavailable, Vanta falls back to its built-in procedural cover art.
+The onboarding playstyle cards use real Minecraft gameplay screenshots hosted by Wikimedia Commons. The first-run suggestions intentionally omit combat-focused profiles. They are loaded lazily from the original-file URLs; if the network is unavailable, Vanta falls back to its built-in procedural cover art.
 
 All screenshots listed below are attributed to **Xbox México** and are marked on their individual Wikimedia Commons file pages as **Creative Commons Attribution 3.0 Unported (CC BY 3.0)**. The images were extracted from the Xbox México video *Xbox Masterclass: TIPS y consejos para ser un experto en Minecraft*. Vanta crops/scales them to fit its cards; no other edits are made.
 
 | Vanta profile | Screenshot | Original source |
 |---|---|---|
-| PvP | Minecraft - Jungle.jpg | https://commons.wikimedia.org/wiki/File:Minecraft_-_Jungle.jpg |
 | FPS Optimized | Minecraft - 1.18 mountains.jpg | https://commons.wikimedia.org/wiki/File:Minecraft_-_1.18_mountains.jpg |
 | Performance | Minecraft - Frozen ocean.jpg | https://commons.wikimedia.org/wiki/File:Minecraft_-_Frozen_ocean.jpg |
 | Vanilla+ | Minecraft - Taiga.jpg | https://commons.wikimedia.org/wiki/File:Minecraft_-_Taiga.jpg |
