@@ -111,6 +111,50 @@ class MrpackCompatibilityTest {
         assertTrue(failure.getMessage().contains("multiple competing"));
     }
 
+    @Test
+    void rejectsPackOverridesOfLauncherOwnedFilesCaseInsensitively() {
+        Path instance = temporaryDirectory.resolve("instance");
+        assertThrows(java.io.IOException.class,
+                () -> MrpackInstaller.resolveSafePath(instance, "settings.json"));
+        assertThrows(java.io.IOException.class,
+                () -> MrpackInstaller.resolveSafePath(instance, "SETTINGS.JSON"));
+        assertThrows(java.io.IOException.class,
+                () -> MrpackInstaller.resolveSafePath(instance, "instance.json"));
+        assertThrows(java.io.IOException.class,
+                () -> MrpackInstaller.resolveSafePath(instance, ".installing"));
+    }
+
+    @Test
+    void rejectsWindowsAlternateStreamsAndDeviceNamesInPackPaths() {
+        Path instance = temporaryDirectory.resolve("instance");
+        assertThrows(java.io.IOException.class,
+                () -> MrpackInstaller.resolveSafePath(instance, "config/options.txt:payload"));
+        assertThrows(java.io.IOException.class,
+                () -> MrpackInstaller.resolveSafePath(instance, "mods/CON.jar"));
+        assertThrows(java.io.IOException.class,
+                () -> MrpackInstaller.resolveSafePath(instance, "mods/trailing."));
+    }
+
+    @Test
+    void enforcesPerFileAndAggregateOverrideExpansionLimits() {
+        assertDoesNotThrow(() -> MrpackInstaller.validateOverrideSize(
+                MrpackInstaller.MAX_OVERRIDE_FILE_BYTES,
+                MrpackInstaller.MAX_OVERRIDE_TOTAL_BYTES));
+        assertThrows(java.io.IOException.class, () -> MrpackInstaller.validateOverrideSize(
+                MrpackInstaller.MAX_OVERRIDE_FILE_BYTES + 1,
+                MrpackInstaller.MAX_OVERRIDE_TOTAL_BYTES));
+        assertThrows(java.io.IOException.class, () -> MrpackInstaller.validateOverrideSize(
+                1,
+                MrpackInstaller.MAX_OVERRIDE_TOTAL_BYTES + 1));
+    }
+
+    @Test
+    void retainsSafeNestedPackPaths() throws Exception {
+        Path instance = Files.createDirectory(temporaryDirectory.resolve("safe-instance"));
+        assertEquals(instance.resolve("config/options.txt").toAbsolutePath().normalize(),
+                MrpackInstaller.resolveSafePath(instance, "config/options.txt"));
+    }
+
     private static JsonNode readIndex(Path archive) throws Exception {
         try (InputStream input = Files.newInputStream(archive);
              ZipInputStream zip = new ZipInputStream(input)) {
