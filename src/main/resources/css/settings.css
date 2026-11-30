@@ -166,3 +166,42 @@
     -fx-background-insets: 0, 1;
     -fx-background-radius: 20, 19;
 }
+
+
+/* Playstyle suggestions in first-run onboarding. */
+.onboarding-profile-grid {
+    -fx-hgap: 12px;
+    -fx-vgap: 12px;
+}
+
+.button.onboarding-profile-card {
+    -fx-background-color: -fx-v-hair-strong, -fx-v-card;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 13, 12;
+    -fx-padding: 10px;
+    -fx-alignment: top-left;
+    -fx-content-display: graphic-only;
+    -fx-cursor: hand;
+}
+
+.button.onboarding-profile-card:hover,
+.button.onboarding-profile-card:focused {
+    -fx-background-color: -fx-vantaaccent-a55, -fx-v-card-hover;
+}
+
+.button.onboarding-profile-card.selected {
+    -fx-background-color: -fx-vantaaccent, -fx-v-card-hover;
+    -fx-background-insets: 0, 2;
+}
+
+.onboarding-profile-title {
+    -fx-font-family: "Geist SemiBold";
+    -fx-font-size: 13px;
+    -fx-text-fill: -fx-vantatext;
+}
+
+.onboarding-profile-description {
+    -fx-font-family: "Geist";
+    -fx-font-size: 11px;
+    -fx-text-fill: -fx-vantamuted;
+}
