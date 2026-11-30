@@ -183,7 +183,7 @@ public final class RemoteImage {
             double dw = source.getWidth() * scale;
             double dh = source.getHeight() * scale;
             // Pixel-art icons look wrong when smoothed, so small sources stay crisp.
-            if (source.getWidth() <= 64 && source.getHeight() <= 64) {
+            if (shape != Shape.BANNER && source.getWidth() <= 64 && source.getHeight() <= 64) {
                 g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
             }
             // Use the original artwork and crop to cover. Do not downsample it
