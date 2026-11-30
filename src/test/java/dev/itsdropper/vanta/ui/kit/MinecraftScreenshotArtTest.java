@@ -18,6 +18,11 @@ class MinecraftScreenshotArtTest {
                     url.startsWith("https://upload.wikimedia.org/wikipedia/commons/"),
                     preset.getId() + " must use the verified Wikimedia original-file host"
             );
+            assertTrue(
+                    MinecraftScreenshotArt.sourcePageFor(preset.getId())
+                            .startsWith("https://commons.wikimedia.org/wiki/File:"),
+                    preset.getId() + " must expose its specific attribution page"
+            );
         }
     }
 }
