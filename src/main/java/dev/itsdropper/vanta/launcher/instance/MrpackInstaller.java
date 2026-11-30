@@ -5,11 +5,11 @@ import dev.itsdropper.vanta.json.ObjectMapper;
 
 import dev.itsdropper.vanta.launcher.model.Instance;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.util.zip.ZipEntry;
@@ -22,6 +22,14 @@ public class MrpackInstaller {
 
     private static final String INDEX_FILE =
             "modrinth.index.json";
+
+    // Bound untrusted archive metadata and decompression independently of the
+    // compressed archive size. These limits are intentionally generous for
+    // ordinary Minecraft modpacks while preventing archive-bomb exhaustion.
+    static final int MAX_ARCHIVE_ENTRIES = 100_000;
+    static final int MAX_INDEX_BYTES = 4 * 1024 * 1024;
+    static final long MAX_OVERRIDE_FILE_BYTES = 512L * 1024 * 1024;
+    static final long MAX_OVERRIDE_TOTAL_BYTES = 2L * 1024 * 1024 * 1024;
 
 // =============================================================
 // IMPORT
@@ -223,23 +231,33 @@ public class MrpackInstaller {
         ) {
 
             ZipEntry entry;
+            int entryCount = 0;
+            long skippedExpandedBytes = 0L;
+            byte[] buffer = new byte[32 * 1024];
 
             while ((entry = zip.getNextEntry()) != null) {
-
-                if (entry.isDirectory()) {
-                    continue;
+                if (++entryCount > MAX_ARCHIVE_ENTRIES) {
+                    throw new IOException("Modpack archive contains too many entries.");
                 }
 
-                if (!INDEX_FILE.equals(
-                        entry.getName()
-                )) {
-
-                    continue;
+                if (!entry.isDirectory() && INDEX_FILE.equals(entry.getName())) {
+                    byte[] indexBytes = zip.readNBytes(MAX_INDEX_BYTES + 1);
+                    if (indexBytes.length > MAX_INDEX_BYTES) {
+                        throw new IOException("Modrinth modpack index exceeds the maximum permitted size.");
+                    }
+                    return MAPPER.readTree(new ByteArrayInputStream(indexBytes));
                 }
 
-                return MAPPER.readTree(
-                        zip
-                );
+                // ZipInputStream drains the previous entry when advancing to
+                // the next one. Drain explicitly under limits so an attacker
+                // cannot hide a decompression bomb before the index entry.
+                long entryBytes = 0L;
+                int read;
+                while ((read = zip.read(buffer)) != -1) {
+                    entryBytes += read;
+                    skippedExpandedBytes += read;
+                    validateOverrideSize(entryBytes, skippedExpandedBytes);
+                }
             }
         }
 
@@ -342,6 +360,10 @@ public class MrpackInstaller {
                 || !files.isArray()) {
 
             return;
+        }
+
+        if (files.size() > MAX_ARCHIVE_ENTRIES) {
+            throw new IOException("Modpack declares too many downloadable files.");
         }
 
         for (JsonNode file : files) {
@@ -530,15 +552,29 @@ public class MrpackInstaller {
 
             ZipEntry entry;
 
+            int entryCount = 0;
+            long totalExpandedBytes = 0L;
+            byte[] buffer = new byte[32 * 1024];
+
             while ((entry = zip.getNextEntry()) != null) {
+                if (++entryCount > MAX_ARCHIVE_ENTRIES) {
+                    throw new IOException("Modpack archive contains too many entries.");
+                }
 
                 String entryName =
                         entry.getName();
 
-                if (!entryName.startsWith(
-                        "overrides/"
-                )) {
-
+                if (!entryName.startsWith("overrides/")) {
+                    // Drain non-override entries explicitly under the same
+                    // expansion limits; getNextEntry() otherwise drains them
+                    // implicitly without giving this importer a byte budget.
+                    long skippedEntryBytes = 0L;
+                    int skippedRead;
+                    while ((skippedRead = zip.read(buffer)) != -1) {
+                        skippedEntryBytes += skippedRead;
+                        totalExpandedBytes += skippedRead;
+                        validateOverrideSize(skippedEntryBytes, totalExpandedBytes);
+                    }
                     continue;
                 }
 
@@ -573,12 +609,30 @@ public class MrpackInstaller {
                     );
                 }
 
-                Files.copy(
-                        zip,
-                        target,
-                        StandardCopyOption.REPLACE_EXISTING
-                );
+                // Stream with explicit per-entry and aggregate expanded-size
+                // limits. ZipEntry.getSize() is attacker-controlled metadata
+                // and is therefore not trusted for enforcement.
+                long fileBytes = 0L;
+                try (var output = Files.newOutputStream(target,
+                        StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                        StandardOpenOption.WRITE)) {
+                    int read;
+                    while ((read = zip.read(buffer)) != -1) {
+                        fileBytes += read;
+                        totalExpandedBytes += read;
+                        validateOverrideSize(fileBytes, totalExpandedBytes);
+                        output.write(buffer, 0, read);
+                    }
+                }
             }
+        }
+    }
+
+    static void validateOverrideSize(long fileBytes, long totalExpandedBytes) throws IOException {
+        if (fileBytes < 0 || totalExpandedBytes < 0
+                || fileBytes > MAX_OVERRIDE_FILE_BYTES
+                || totalExpandedBytes > MAX_OVERRIDE_TOTAL_BYTES) {
+            throw new IOException("Modpack overrides exceed the permitted expanded size.");
         }
     }
 
@@ -586,7 +640,7 @@ public class MrpackInstaller {
 // SAFE PATH
 // =============================================================
 
-    private static Path resolveSafePath(
+    static Path resolveSafePath(
             Path instanceDirectory,
             String relativePath
     ) throws IOException {
@@ -599,21 +653,38 @@ public class MrpackInstaller {
             );
         }
 
-        String normalized =
-                relativePath.replace(
-                        '\\',
-                        '/'
-                );
+        String normalized = relativePath.replace('\\', '/');
 
         if (normalized.startsWith("/")
-                || normalized.matches(
-                "^[A-Za-z]:.*"
-        )) {
+                || normalized.matches("^[A-Za-z]:.*")
+                || normalized.indexOf(':') >= 0
+                || normalized.indexOf('\0') >= 0) {
 
             throw new IOException(
                     "Unsafe modpack path: "
                             + relativePath
             );
+        }
+
+        String[] segments = normalized.split("/", -1);
+        for (String segment : segments) {
+            if (segment.isBlank() || ".".equals(segment) || "..".equals(segment)
+                    || segment.endsWith(".") || segment.endsWith(" ")
+                    || segment.matches("(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$")) {
+                throw new IOException("Unsafe modpack path: " + relativePath);
+            }
+            if (segment.chars().anyMatch(character -> "<>\\\"|?*".indexOf(character) >= 0)) {
+                throw new IOException("Unsafe modpack path: " + relativePath);
+            }
+        }
+
+        // These files are owned by Vanta, not by an imported Minecraft pack.
+        // Compare case-insensitively because Windows filesystems commonly do.
+        String firstSegment = segments[0];
+        if (firstSegment.equalsIgnoreCase("settings.json")
+                || firstSegment.equalsIgnoreCase("instance.json")
+                || firstSegment.equalsIgnoreCase(".installing")) {
+            throw new IOException("Modpack cannot replace Vanta-managed instance metadata: " + relativePath);
         }
 
         Path base =
