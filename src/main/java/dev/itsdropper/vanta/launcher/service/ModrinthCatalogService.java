@@ -193,7 +193,9 @@ private List<ModrinthProject> resolveProjects(
                 if (project != null) {
                     // /project/{id} supplies the full project metadata, while the
                     // search hit is the source of the featured gallery URL.
-                    project.setBannerUrl(hit.getBannerUrl());
+                    if (hit.getBannerUrl() != null && !hit.getBannerUrl().isBlank()) {
+                        project.setBannerUrl(hit.getBannerUrl());
+                    }
                     projects.add(project);
                 }
 
