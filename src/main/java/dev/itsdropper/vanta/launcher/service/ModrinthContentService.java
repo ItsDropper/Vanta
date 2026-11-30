@@ -79,6 +79,7 @@ public class ModrinthContentService {
                     );
 
             if (project != null) {
+                project.setBannerUrl(hit.getBannerUrl());
                 projects.add(project);
             }
         }
