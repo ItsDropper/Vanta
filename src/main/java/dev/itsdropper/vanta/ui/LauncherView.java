@@ -302,7 +302,10 @@ public class LauncherView {
                         launchService,
                         this::showRepairView,
                         this::launchFromHome,
-                        this::showCreateInstanceView
+                        selectedPreset -> selectedPreset.ifPresentOrElse(
+                                this::showPresetConfigurationView,
+                                this::showCreateInstanceView
+                        )
                 );
 
         accountsView =
