@@ -79,7 +79,9 @@ public class ModrinthContentService {
                     );
 
             if (project != null) {
-                project.setBannerUrl(hit.getBannerUrl());
+                if (hit.getBannerUrl() != null && !hit.getBannerUrl().isBlank()) {
+                        project.setBannerUrl(hit.getBannerUrl());
+                    }
                 projects.add(project);
             }
         }
