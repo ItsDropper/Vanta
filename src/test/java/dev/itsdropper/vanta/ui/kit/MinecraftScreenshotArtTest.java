@@ -11,6 +11,9 @@ class MinecraftScreenshotArtTest {
     @Test
     void everyBuiltInPresetHasARealMinecraftScreenshotSource() {
         for (var preset : InstancePresets.getBuiltInPresets()) {
+            if ("pvp".equalsIgnoreCase(preset.getId())) {
+                continue;
+            }
             assertTrue(MinecraftScreenshotArt.hasScreenshot(preset.getId()),
                     preset.getId() + " must have an explicit screenshot mapping");
             String url = MinecraftScreenshotArt.imageUrlFor(preset.getId());
@@ -26,5 +29,10 @@ class MinecraftScreenshotArtTest {
                     preset.getId() + " must expose its specific attribution page"
             );
         }
+    }
+
+    @Test
+    void doesNotAddCombatPlaystylesToFirstRunScreenshotSuggestions() {
+        assertTrue(!MinecraftScreenshotArt.hasScreenshot("pvp"));
     }
 }
