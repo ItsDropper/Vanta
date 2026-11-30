@@ -231,18 +231,33 @@ public class MrpackInstaller {
         ) {
 
             ZipEntry entry;
+            int entryCount = 0;
+            long skippedExpandedBytes = 0L;
+            byte[] buffer = new byte[32 * 1024];
 
             while ((entry = zip.getNextEntry()) != null) {
-
-                if (entry.isDirectory() || !INDEX_FILE.equals(entry.getName())) {
-                    continue;
+                if (++entryCount > MAX_ARCHIVE_ENTRIES) {
+                    throw new IOException("Modpack archive contains too many entries.");
                 }
 
-                byte[] indexBytes = zip.readNBytes(MAX_INDEX_BYTES + 1);
-                if (indexBytes.length > MAX_INDEX_BYTES) {
-                    throw new IOException("Modrinth modpack index exceeds the maximum permitted size.");
+                if (!entry.isDirectory() && INDEX_FILE.equals(entry.getName())) {
+                    byte[] indexBytes = zip.readNBytes(MAX_INDEX_BYTES + 1);
+                    if (indexBytes.length > MAX_INDEX_BYTES) {
+                        throw new IOException("Modrinth modpack index exceeds the maximum permitted size.");
+                    }
+                    return MAPPER.readTree(new ByteArrayInputStream(indexBytes));
                 }
-                return MAPPER.readTree(new ByteArrayInputStream(indexBytes));
+
+                // ZipInputStream drains the previous entry when advancing to
+                // the next one. Drain explicitly under limits so an attacker
+                // cannot hide a decompression bomb before the index entry.
+                long entryBytes = 0L;
+                int read;
+                while ((read = zip.read(buffer)) != -1) {
+                    entryBytes += read;
+                    skippedExpandedBytes += read;
+                    validateOverrideSize(entryBytes, skippedExpandedBytes);
+                }
             }
         }
 
