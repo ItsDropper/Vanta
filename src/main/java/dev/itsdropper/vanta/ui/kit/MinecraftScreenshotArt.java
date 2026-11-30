@@ -66,7 +66,12 @@ public final class MinecraftScreenshotArt extends StackPane {
         getChildren().setAll(fallback, screenshot);
 
         image.progressProperty().addListener((observable, oldValue, newValue) -> refreshImage());
-        image.errorProperty().addListener((observable, oldValue, newValue) -> refreshImage());
+        image.errorProperty().addListener((observable, oldValue, newValue) -> {
+            if (Boolean.TRUE.equals(newValue)) {
+                IMAGE_CACHE.remove(url, image);
+            }
+            refreshImage();
+        });
         widthProperty().addListener((observable, oldValue, newValue) -> updateViewport());
         heightProperty().addListener((observable, oldValue, newValue) -> updateViewport());
 
@@ -79,6 +84,12 @@ public final class MinecraftScreenshotArt extends StackPane {
         setMinSize(0, 0);
 
         refreshImage();
+    }
+
+    /** True only when this profile has its own deliberate screenshot mapping. */
+    public static boolean hasScreenshot(String profileId) {
+        String key = profileId == null ? "" : profileId.toLowerCase(java.util.Locale.ROOT);
+        return SCREENSHOTS.containsKey(key);
     }
 
     /** Returns the verified Wikimedia original-file URL for a profile. */
