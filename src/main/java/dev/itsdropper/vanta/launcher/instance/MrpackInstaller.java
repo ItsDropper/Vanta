@@ -564,10 +564,17 @@ public class MrpackInstaller {
                 String entryName =
                         entry.getName();
 
-                if (!entryName.startsWith(
-                        "overrides/"
-                )) {
-
+                if (!entryName.startsWith("overrides/")) {
+                    // Drain non-override entries explicitly under the same
+                    // expansion limits; getNextEntry() otherwise drains them
+                    // implicitly without giving this importer a byte budget.
+                    long skippedEntryBytes = 0L;
+                    int skippedRead;
+                    while ((skippedRead = zip.read(buffer)) != -1) {
+                        skippedEntryBytes += skippedRead;
+                        totalExpandedBytes += skippedRead;
+                        validateOverrideSize(skippedEntryBytes, totalExpandedBytes);
+                    }
                     continue;
                 }
 
