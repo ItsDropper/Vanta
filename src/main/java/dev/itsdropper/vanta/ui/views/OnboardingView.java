@@ -279,6 +279,10 @@ public class OnboardingView extends BorderPane {
 
         int index = 0;
         for (InstancePreset preset : InstancePresets.getBuiltInPresets()) {
+            // Keep the first-run recommendations focused on non-combat playstyles.
+            if ("pvp".equalsIgnoreCase(preset.getId())) {
+                continue;
+            }
             Button card = createPlaystyleCard(preset, grid, selection);
             int column = index % 2;
             int row = index / 2;
