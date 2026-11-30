@@ -19,7 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class MinecraftScreenshotArt extends StackPane {
 
     private static final Map<String, String> SCREENSHOTS = Map.of(
-            "pvp", "https://upload.wikimedia.org/wikipedia/commons/3/37/Minecraft_-_Jungle.jpg",
             "fps-optimized", "https://upload.wikimedia.org/wikipedia/commons/9/9a/Minecraft_-_1.18_mountains.jpg",
             "performance", "https://upload.wikimedia.org/wikipedia/commons/d/dc/Minecraft_-_Frozen_ocean.jpg",
             "vanilla-plus", "https://upload.wikimedia.org/wikipedia/commons/c/ca/Minecraft_-_Taiga.jpg",
@@ -29,7 +28,6 @@ public final class MinecraftScreenshotArt extends StackPane {
     );
 
     private static final Map<String, String> SOURCE_PAGES = Map.of(
-            "pvp", "https://commons.wikimedia.org/wiki/File:Minecraft_-_Jungle.jpg",
             "fps-optimized", "https://commons.wikimedia.org/wiki/File:Minecraft_-_1.18_mountains.jpg",
             "performance", "https://commons.wikimedia.org/wiki/File:Minecraft_-_Frozen_ocean.jpg",
             "vanilla-plus", "https://commons.wikimedia.org/wiki/File:Minecraft_-_Taiga.jpg",
