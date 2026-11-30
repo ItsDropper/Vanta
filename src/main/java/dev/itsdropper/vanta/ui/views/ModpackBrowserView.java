@@ -370,7 +370,7 @@ public class ModpackBrowserView extends VBox {
         importButton.setOnAction(event -> importModpack(project, importButton, onInstanceImported));
         importButton.getStyleClass().add("browse-card-install");
         return new dev.itsdropper.vanta.ui.components.ModrinthProjectCard(
-                project.getIconUrl(), null, title, author, descriptionLabel,
+                project.getIconUrl(), project.getBannerUrl(), title, author, descriptionLabel,
                 LauncherSettings.isShowModrinthDownloadsEnabled() ? project.getDownloads() : 0,
                 menu, importButton, () -> { });
     }
