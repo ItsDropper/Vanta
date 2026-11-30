@@ -502,7 +502,10 @@ public class LauncherView {
                         () -> root.getChildren().removeIf(
                                 node -> node.getStyleClass().contains("onboarding-overlay")
                         ),
-                        this::showCreateInstanceView
+                        selectedPreset -> selectedPreset.ifPresentOrElse(
+                                this::showPresetConfigurationView,
+                                this::showCreateInstanceView
+                        )
                 );
 
         StackPane overlay = new StackPane(onboardingView);
