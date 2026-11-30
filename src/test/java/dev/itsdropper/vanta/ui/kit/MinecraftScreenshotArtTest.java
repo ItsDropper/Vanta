@@ -3,13 +3,14 @@ package dev.itsdropper.vanta.ui.kit;
 import dev.itsdropper.vanta.launcher.instance.InstancePresets;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MinecraftScreenshotArtTest {
 
     @Test
-    void everyBuiltInPresetHasARealMinecraftScreenshotSource() {
+    void everySuggestedPresetHasARealMinecraftScreenshotSource() {
         for (var preset : InstancePresets.getBuiltInPresets()) {
             if ("pvp".equalsIgnoreCase(preset.getId())) {
                 continue;
@@ -33,6 +34,6 @@ class MinecraftScreenshotArtTest {
 
     @Test
     void doesNotAddCombatPlaystylesToFirstRunScreenshotSuggestions() {
-        assertTrue(!MinecraftScreenshotArt.hasScreenshot("pvp"));
+        assertFalse(MinecraftScreenshotArt.hasScreenshot("pvp"));
     }
 }
