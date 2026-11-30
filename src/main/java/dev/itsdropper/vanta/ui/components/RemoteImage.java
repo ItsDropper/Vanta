@@ -49,7 +49,9 @@ public final class RemoteImage {
             return size() > MAX_CACHED;
         }
     };
-    private static final Map<String, List<Consumer<Image>>> PENDING = new java.util.HashMap<>();
+    private record Listener(Consumer<Image> success, Runnable failure) {}
+
+    private static final Map<String, List<Listener>> PENDING = new java.util.HashMap<>();
 
     private RemoteImage() {
     }
@@ -60,9 +62,31 @@ public final class RemoteImage {
      */
     public static void load(String url, int width, int height, double radius, Shape shape,
                             Consumer<Image> target) {
-        if (url == null || url.isBlank() || target == null) {
+        load(url, width, height, radius, shape, target, null);
+    }
+
+    /** Loads an image and reports an unsuccessful fetch on the UI thread. */
+    public static void load(String url, int width, int height, double radius, Shape shape,
+                            Consumer<Image> target, Runnable onFailure) {
+        if (target == null) return;
+        if (url == null || url.isBlank()) {
+            dispatchFailure(onFailure);
             return;
         }
+        final URI uri;
+        try {
+            uri = URI.create(url);
+            String scheme = uri.getScheme();
+            if (scheme == null || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))
+                    || uri.getHost() == null) {
+                dispatchFailure(onFailure);
+                return;
+            }
+        } catch (IllegalArgumentException invalidUrl) {
+            dispatchFailure(onFailure);
+            return;
+        }
+
         String key = width + "x" + height + "r" + radius + shape + "|" + url;
         synchronized (CACHE) {
             Image cached = CACHE.get(key);
@@ -70,28 +94,41 @@ public final class RemoteImage {
                 target.accept(cached);
                 return;
             }
-            List<Consumer<Image>> waiting = PENDING.get(key);
+            List<Listener> waiting = PENDING.get(key);
             if (waiting != null) {
-                waiting.add(target);
+                waiting.add(new Listener(target, onFailure));
                 return;
             }
             waiting = new ArrayList<>();
-            waiting.add(target);
+            waiting.add(new Listener(target, onFailure));
             PENDING.put(key, waiting);
         }
         try {
-            UiExecutor.shared().execute(() -> fetch(key, url, width, height, radius, shape));
+            UiExecutor.shared().execute(() -> fetch(key, uri, width, height, radius, shape));
         } catch (RuntimeException rejected) {
+            List<Listener> waiting;
             synchronized (CACHE) {
-                PENDING.remove(key);
+                waiting = PENDING.remove(key);
             }
+            dispatchFailures(waiting);
         }
     }
 
-    private static void fetch(String key, String url, int width, int height, double radius, Shape shape) {
+    private static void dispatchFailure(Runnable failure) {
+        if (failure != null) UiExecutor.shared().dispatchToUi(failure);
+    }
+
+    private static void dispatchFailures(List<Listener> listeners) {
+        if (listeners == null || listeners.isEmpty()) return;
+        UiExecutor.shared().dispatchToUi(() -> listeners.forEach(listener -> {
+            if (listener.failure() != null) listener.failure().run();
+        }));
+    }
+
+    private static void fetch(String key, URI uri, int width, int height, double radius, Shape shape) {
         Image result = null;
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+            HttpRequest request = HttpRequest.newBuilder(uri)
                     .timeout(Duration.ofSeconds(15))
                     .header("User-Agent", "VantaLauncher/1.0")
                     .GET().build();
@@ -110,15 +147,17 @@ public final class RemoteImage {
             // The placeholder stays.
         }
         Image finished = result;
-        List<Consumer<Image>> waiting;
+        List<Listener> waiting;
         synchronized (CACHE) {
             waiting = PENDING.remove(key);
-            if (finished != null) {
-                CACHE.put(key, finished);
-            }
+            if (finished != null) CACHE.put(key, finished);
         }
-        if (finished != null && waiting != null) {
-            UiExecutor.shared().dispatchToUi(() -> waiting.forEach(consumer -> consumer.accept(finished)));
+        if (waiting != null) {
+            if (finished != null) {
+                UiExecutor.shared().dispatchToUi(() -> waiting.forEach(listener -> listener.success().accept(finished)));
+            } else {
+                dispatchFailures(waiting);
+            }
         }
     }
 
@@ -147,25 +186,8 @@ public final class RemoteImage {
             if (source.getWidth() <= 64 && source.getHeight() <= 64) {
                 g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
             }
-            BufferedImage drawn = source;
-            if (shape == Shape.BANNER) {
-                // A soft, out-of-focus backdrop: shrink hard, then scale back up smoothly.
-                int sw = Math.max(8, w / 14);
-                int sh = Math.max(4, h / 14);
-                BufferedImage small = new BufferedImage(sw, sh, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D sg = small.createGraphics();
-                sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                double sScale = Math.max(sw / (double) source.getWidth(), sh / (double) source.getHeight());
-                double sdw = source.getWidth() * sScale;
-                double sdh = source.getHeight() * sScale;
-                sg.drawImage(source, (int) Math.round((sw - sdw) / 2), (int) Math.round((sh - sdh) / 2),
-                        (int) Math.round(sdw), (int) Math.round(sdh), null);
-                sg.dispose();
-                drawn = small;
-                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-                g.drawImage(drawn, 0, 0, w, h, null);
-                return out;
-            }
+            // Use the original artwork and crop to cover. Do not downsample it
+            // to a tiny thumbnail and enlarge it again: that destroys detail.
             g.drawImage(source, (int) Math.round((w - dw) / 2), (int) Math.round((h - dh) / 2),
                     (int) Math.round(dw), (int) Math.round(dh), null);
         } finally {

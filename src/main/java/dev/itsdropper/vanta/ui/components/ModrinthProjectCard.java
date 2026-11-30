@@ -72,11 +72,18 @@ public final class ModrinthProjectCard extends VBox {
         banner.setMinHeight(BANNER_HEIGHT);
         banner.setPrefHeight(BANNER_HEIGHT);
         banner.setMaxHeight(BANNER_HEIGHT);
-        String source = bannerUrl != null && !bannerUrl.isBlank() ? bannerUrl : iconUrl;
-        RemoteImage.load(source, 420, (int) BANNER_HEIGHT, 11, RemoteImage.Shape.BANNER, image ->
+        java.util.function.Consumer<javafx.scene.image.Image> applyBanner = image ->
                 banner.setBackground(new Background(new BackgroundImage(image,
                         BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT, BackgroundPosition.CENTER,
-                        new BackgroundSize(1, 1, true, true, false, true)))));
+                        new BackgroundSize(1, 1, true, true, false, true))));
+        if (bannerUrl != null && !bannerUrl.isBlank()) {
+            // A failed gallery image must not leave the card banner empty.
+            RemoteImage.load(bannerUrl, 420, (int) BANNER_HEIGHT, 11, RemoteImage.Shape.BANNER,
+                    applyBanner, () -> RemoteImage.load(iconUrl, 420, (int) BANNER_HEIGHT, 11,
+                            RemoteImage.Shape.BANNER, applyBanner));
+        } else {
+            RemoteImage.load(iconUrl, 420, (int) BANNER_HEIGHT, 11, RemoteImage.Shape.BANNER, applyBanner);
+        }
         Region fade = new Region();
         fade.getStyleClass().add("modrinth-banner-fade");
         fade.setMouseTransparent(true);
