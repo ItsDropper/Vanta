@@ -49,9 +49,8 @@ public final class ModrinthProjectCard extends VBox {
     }
 
     /**
-     * Grid card with a soft banner behind the icon, like a store tile. The banner
-     * is the project's own gallery picture when it has one, otherwise a blurred
-     * copy of its icon, so every card carries the project's colours.
+     * Grid card with a crisp project-gallery banner behind the icon. If the gallery
+     * artwork is unavailable, the project icon is used as a resilient fallback.
      */
     public ModrinthProjectCard(
             String iconUrl,

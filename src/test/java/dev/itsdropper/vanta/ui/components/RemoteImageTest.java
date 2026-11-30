@@ -18,8 +18,8 @@ class RemoteImageTest {
         }
         BufferedImage fitted = RemoteImage.fit(source, 420, 92, 11, RemoteImage.Shape.BANNER);
         int transitions = 0;
-        int previous = luminance(fitted.getRGB(420, fitted.getHeight() / 2));
-        for (int x = 421; x < fitted.getWidth(); x++) {
+        int previous = luminance(fitted.getRGB(0, fitted.getHeight() / 2));
+        for (int x = 1; x < fitted.getWidth(); x++) {
             int current = luminance(fitted.getRGB(x, fitted.getHeight() / 2));
             if (Math.abs(current - previous) > 80) transitions++;
             previous = current;
