@@ -677,7 +677,7 @@ public class ContentBrowserView extends VBox {
         });
         installButton.getStyleClass().add("browse-card-install");
         return new dev.itsdropper.vanta.ui.components.ModrinthProjectCard(
-                project.getIconUrl(), null, title, author, description,
+                project.getIconUrl(), project.getBannerUrl(), title, author, description,
                 project.getDownloads(), menu, installButton,
                 () -> onProjectSelected.accept(project));
     }
