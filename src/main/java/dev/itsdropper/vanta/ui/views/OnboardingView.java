@@ -13,6 +13,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
@@ -291,7 +292,22 @@ public class OnboardingView extends BorderPane {
         }
 
         box.setMaxWidth(700);
-        box.getChildren().addAll(grid, selection);
+        Label attribution = new Label("Screenshots by Xbox México ·");
+        attribution.getStyleClass().add("onboarding-hint");
+        Hyperlink sourceLink = new Hyperlink("source");
+        sourceLink.setOnAction(event -> openExternalUrl(
+                MinecraftScreenshotArt.sourcePageFor(
+                        selectedPreset == null ? null : selectedPreset.getId()
+                )
+        ));
+        Hyperlink licenseLink = new Hyperlink("CC BY 3.0");
+        licenseLink.setOnAction(event -> openExternalUrl(
+                "https://creativecommons.org/licenses/by/3.0/"
+        ));
+        HBox credits = new HBox(5, attribution, sourceLink, new Label("·"), licenseLink);
+        credits.setAlignment(Pos.CENTER_LEFT);
+
+        box.getChildren().addAll(grid, selection, credits);
         return box;
     }
 
@@ -524,6 +540,18 @@ public class OnboardingView extends BorderPane {
         saveTelemetryConsent();
         OnboardingManager.markCompleted();
         onFinished.run();
+    }
+
+    private static void openExternalUrl(String url) {
+        try {
+            if (java.awt.Desktop.isDesktopSupported()
+                    && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+                java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
+            }
+        } catch (Exception failure) {
+            System.err.println("[Vanta Onboarding] Could not open screenshot attribution link: "
+                    + failure.getMessage());
+        }
     }
 
     private void saveTelemetryConsent() {
