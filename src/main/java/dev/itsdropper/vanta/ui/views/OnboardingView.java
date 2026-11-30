@@ -1,17 +1,23 @@
 package dev.itsdropper.vanta.ui.views;
 
 import dev.itsdropper.vanta.ui.Localization;
+import dev.itsdropper.vanta.launcher.instance.InstancePresets;
+import dev.itsdropper.vanta.launcher.model.InstancePreset;
+import dev.itsdropper.vanta.ui.kit.MinecraftScreenshotArt;
 import dev.itsdropper.vanta.ui.async.UiExecutor;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -27,11 +33,15 @@ import dev.itsdropper.vanta.ui.kit.VantaLogo;
 import dev.itsdropper.vanta.ui.OnboardingManager;
 import dev.itsdropper.vanta.ui.LauncherSettings;
 
+import java.util.Optional;
+import java.util.function.Consumer;
+
 public class OnboardingView extends BorderPane {
 
     private final AccountService accountService;
     private final Runnable onFinished;
-    private final Runnable onCreateInstance;
+    private final Consumer<Optional<InstancePreset>> onCreateInstance;
+    private InstancePreset selectedPreset;
 
     private final StackPane pageContainer = new StackPane();
     private final Label stepLabel = new Label();
@@ -44,14 +54,15 @@ public class OnboardingView extends BorderPane {
 
     private final dev.itsdropper.vanta.ui.legal.LegalPane legalPane = new dev.itsdropper.vanta.ui.legal.LegalPane(270);
     private final VBox stepList = new VBox();
-    private static final int TERMS_STEP = 2;
-    private static final int LAST_STEP = 4;
+    private static final int PLAYSTYLE_STEP = 2;
+    private static final int TERMS_STEP = 3;
+    private static final int LAST_STEP = 5;
     private int step = 0;
 
     public OnboardingView(
             AccountService accountService,
             Runnable onFinished,
-            Runnable onCreateInstance
+            Consumer<Optional<InstancePreset>> onCreateInstance
     ) {
         this.accountService = accountService;
         this.onFinished = onFinished;
@@ -154,8 +165,9 @@ public class OnboardingView extends BorderPane {
         Node page = switch (step) {
             case 0 -> welcomePage();
             case 1 -> howItWorksPage();
+            case PLAYSTYLE_STEP -> playstylePage();
             case TERMS_STEP -> termsPage();
-            case 3 -> accountPage();
+            case 4 -> accountPage();
             default -> readyPage();
         };
 
@@ -168,6 +180,7 @@ public class OnboardingView extends BorderPane {
         String[] names = {
                 Localization.text("onboarding.rail.welcome"),
                 Localization.text("onboarding.rail.how"),
+                Localization.text("onboarding.rail.playstyle"),
                 Localization.text("onboarding.rail.terms"),
                 Localization.text("onboarding.rail.account"),
                 Localization.text("onboarding.rail.ready")
@@ -231,6 +244,109 @@ public class OnboardingView extends BorderPane {
         box.getChildren().add(path);
 
         return box;
+    }
+
+    private Node playstylePage() {
+        VBox box = page(
+                Localization.text("onboarding.playstyleTitle"),
+                Localization.text("onboarding.playstyleSubtitle")
+        );
+
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(12);
+        grid.setMaxWidth(Double.MAX_VALUE);
+        grid.getStyleClass().add("onboarding-profile-grid");
+
+        ColumnConstraints firstColumn = new ColumnConstraints();
+        firstColumn.setPercentWidth(50);
+        firstColumn.setHgrow(Priority.ALWAYS);
+        firstColumn.setFillWidth(true);
+        ColumnConstraints secondColumn = new ColumnConstraints();
+        secondColumn.setPercentWidth(50);
+        secondColumn.setHgrow(Priority.ALWAYS);
+        secondColumn.setFillWidth(true);
+        grid.getColumnConstraints().setAll(firstColumn, secondColumn);
+
+        Label selection = new Label(
+                selectedPreset == null
+                        ? Localization.text("onboarding.playstyleNoSelection")
+                        : Localization.text("onboarding.playstyleSelectedPrefix") + selectedPreset.getName()
+        );
+        selection.getStyleClass().add("onboarding-hint");
+        selection.setWrapText(true);
+
+        int index = 0;
+        for (InstancePreset preset : InstancePresets.getBuiltInPresets()) {
+            Button card = createPlaystyleCard(preset, grid, selection);
+            int column = index % 2;
+            int row = index / 2;
+            grid.add(card, column, row);
+            GridPane.setHgrow(card, Priority.ALWAYS);
+            GridPane.setFillWidth(card, true);
+            if (selectedPreset != null && selectedPreset.getId().equals(preset.getId())) {
+                card.getStyleClass().add("selected");
+            }
+            index++;
+        }
+
+        box.setMaxWidth(700);
+        box.getChildren().addAll(grid, selection);
+        return box;
+    }
+
+    private Button createPlaystyleCard(
+            InstancePreset preset,
+            GridPane grid,
+            Label selection
+    ) {
+        Button card = new Button();
+        card.getStyleClass().add("onboarding-profile-card");
+        card.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        card.setMaxWidth(Double.MAX_VALUE);
+        card.setPrefWidth(270);
+        card.setMinHeight(170);
+        card.setAccessibleText(preset.getName() + ". " + preset.getDescription());
+        card.getProperties().put("presetId", preset.getId());
+
+        MinecraftScreenshotArt art = new MinecraftScreenshotArt(preset.getId());
+        art.setMinHeight(92);
+        art.setPrefHeight(92);
+        art.setMaxHeight(92);
+
+        Label title = new Label(preset.getName());
+        title.getStyleClass().add("onboarding-profile-title");
+        title.setWrapText(true);
+
+        Label description = new Label(preset.getDescription());
+        description.getStyleClass().add("onboarding-profile-description");
+        description.setWrapText(true);
+        description.setMaxHeight(42);
+
+        VBox content = new VBox(7, art, title, description);
+        content.setAlignment(Pos.TOP_LEFT);
+        content.setMinWidth(0);
+        content.setMaxWidth(Double.MAX_VALUE);
+        content.prefWidthProperty().bind(card.widthProperty().subtract(24));
+        art.prefWidthProperty().bind(content.widthProperty());
+        card.setGraphic(content);
+
+        card.setOnAction(event -> {
+            selectedPreset = preset;
+            for (Node node : grid.getChildren()) {
+                if (node instanceof Button candidate) {
+                    candidate.getStyleClass().remove("selected");
+                    Object presetId = candidate.getProperties().get("presetId");
+                    if (preset.getId().equals(presetId)) {
+                        candidate.getStyleClass().add("selected");
+                    }
+                }
+            }
+            selection.setText(
+                    Localization.text("onboarding.playstyleSelectedPrefix") + preset.getName()
+            );
+        });
+        return card;
     }
 
     private Node termsPage() {
@@ -329,7 +445,7 @@ public class OnboardingView extends BorderPane {
             saveTelemetryConsent();
             OnboardingManager.markCompleted();
             onFinished.run();
-            onCreateInstance.run();
+            onCreateInstance.accept(Optional.ofNullable(selectedPreset));
         });
 
         Button finish = new Button(Localization.text("onboarding.explore"));
@@ -358,7 +474,7 @@ public class OnboardingView extends BorderPane {
         VBox box = new VBox(16, titleLabel, subtitleLabel);
         box.setPadding(new Insets(36, 40, 12, 40));
         box.setAlignment(Pos.CENTER_LEFT);
-        box.setMaxWidth(620);
+        box.setMaxWidth(700);
         return box;
     }
 
