@@ -11,6 +11,8 @@ class MinecraftScreenshotArtTest {
     @Test
     void everyBuiltInPresetHasARealMinecraftScreenshotSource() {
         for (var preset : InstancePresets.getBuiltInPresets()) {
+            assertTrue(MinecraftScreenshotArt.hasScreenshot(preset.getId()),
+                    preset.getId() + " must have an explicit screenshot mapping");
             String url = MinecraftScreenshotArt.imageUrlFor(preset.getId());
 
             assertNotNull(url, preset.getId() + " must have a screenshot URL");
