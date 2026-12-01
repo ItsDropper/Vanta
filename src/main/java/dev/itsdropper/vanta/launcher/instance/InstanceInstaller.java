@@ -741,6 +741,19 @@ public class InstanceInstaller {
             Instance instance,
             String minecraftVersion
     ) throws Exception {
+        return updateMinecraftVersion(instance, minecraftVersion, null);
+    }
+
+    /**
+     * Rebuilds the instance for a target Minecraft release and an already
+     * resolved loader release. The explicit loader version is resolved against
+     * the target Minecraft version before any instance files are changed.
+     */
+    public static Instance updateMinecraftVersion(
+            Instance instance,
+            String minecraftVersion,
+            String requestedLoaderVersion
+    ) throws Exception {
 
         if (instance == null) {
             throw new IllegalArgumentException(
@@ -786,8 +799,16 @@ public class InstanceInstaller {
         // Preserve user-managed content before the first instance mutation.
         InstanceRecoveryService.createRecoveryPoint(
                 instance,
-                "Automatic snapshot before Minecraft version update"
+                "Recovery point before changing Minecraft version"
         );
+
+        String loader = instance.getLoader();
+        String loaderVersion = requestedLoaderVersion == null || requestedLoaderVersion.isBlank()
+                ? instance.getLoaderVersion() : requestedLoaderVersion;
+        // Loader installers such as Forge and NeoForge validate against the
+        // Minecraft version stored on the Instance object, not just metadata.
+        instance = new Instance(instance.getId(), instance.getName(), minecraftVersion,
+                loader, loaderVersion, instance.getDirectory(), instance.getIcon());
 
         /*
          * ---------------------------------------------------------
@@ -825,12 +846,6 @@ public class InstanceInstaller {
 
         JsonNode finalMetadata =
                 vanillaMetadata;
-
-        String loader =
-                instance.getLoader();
-
-        String loaderVersion =
-                instance.getLoaderVersion();
 
         if ("Fabric".equalsIgnoreCase(loader)) {
 
@@ -1016,6 +1031,12 @@ public class InstanceInstaller {
 
         if (!"LiteLoader".equalsIgnoreCase(loader) && !"Rift".equalsIgnoreCase(loader)) {
             dev.itsdropper.vanta.launcher.loader.LoaderStackManager.refreshBaseAndApply(instance);
+        }
+
+        if ("VantaLoader".equalsIgnoreCase(loader)) {
+            InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER,
+                    "Installing the VantaLoader agent for the selected Minecraft version.");
+            VantaLoaderInstaller.install(instance, loaderVersion);
         }
 
         /*
