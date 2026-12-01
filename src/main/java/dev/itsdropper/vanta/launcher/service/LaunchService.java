@@ -805,7 +805,7 @@ public class LaunchService {
                         try {
                             if (AutomaticModCrashRecovery.isActive(exitedInstance)) {
                                 recoveryResult = AutomaticModCrashRecovery.recordExit(
-                                        exitedInstance, exitCode, intentionalClose);
+                                        exitedInstance, exitCode, intentionalClose, diagnosticContext);
                             } else if (!intentionalClose && exitCode != 0
                                     && AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
                                 // The original crash triggered a managed-only search.
@@ -885,6 +885,9 @@ public class LaunchService {
                 } else if (recoveryResult == AutomaticModCrashRecovery.Result.NOT_A_MOD) {
                     System.out.println("[Vanta Auto Repair] The crash also occurred without the managed mods; "
                             + "all managed mods were restored.");
+                } else if (recoveryResult == AutomaticModCrashRecovery.Result.INCONCLUSIVE) {
+                    System.out.println("[Vanta Auto Repair] A test ended with a different or unclassified failure; "
+                            + "the search was stopped and all managed mods were restored.");
                 }
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
