@@ -92,6 +92,14 @@ public class MinecraftFileInstaller {
             return false;
         }
 
+        try {
+            if (Files.isRegularFile(target) && expectedSha1.equalsIgnoreCase(calculateSha1(target))) {
+                return true;
+            }
+        } catch (Exception ignored) {
+            // A damaged current copy can still be recovered from another instance.
+        }
+
         Path instancesRoot = MinecraftLocator.getInstancesDirectory();
         if (instancesRoot == null || Files.isSymbolicLink(instancesRoot)
                 || !Files.isDirectory(instancesRoot)) {
@@ -99,14 +107,17 @@ public class MinecraftFileInstaller {
         }
 
         try (var directories = Files.list(instancesRoot)) {
-            for (Path directory : directories.filter(Files::isDirectory).toList()) {
+            for (Path directory : directories
+                    .filter(path -> !Files.isSymbolicLink(path) && Files.isDirectory(path)).toList()) {
                 if (directory.toAbsolutePath().normalize()
                         .equals(instance.getDirectory().toAbsolutePath().normalize())) {
                     continue;
                 }
 
-                Path candidate = directory.resolve("minecraft").resolve("client.jar");
-                if (Files.isSymbolicLink(candidate) || !Files.isRegularFile(candidate)) {
+                Path minecraftDirectory = directory.resolve("minecraft");
+                Path candidate = minecraftDirectory.resolve("client.jar");
+                if (Files.isSymbolicLink(minecraftDirectory)
+                        || Files.isSymbolicLink(candidate) || !Files.isRegularFile(candidate)) {
                     continue;
                 }
 
