@@ -883,12 +883,15 @@ public class LaunchService {
                             : exitCode == 0
                             ? LaunchHistoryRepository.Outcome.SUCCEEDED
                             : LaunchHistoryRepository.Outcome.FAILED;
-                    finishHistory(outcome,
-                            outcome == LaunchHistoryRepository.Outcome.FAILED
-                                    ? (lastFailure == null ? "Minecraft exited unexpectedly" : lastFailure.title())
-                                    : outcome == LaunchHistoryRepository.Outcome.STOPPED
-                                    ? "Minecraft was closed by the user." : "Minecraft exited normally.",
-                            diagnosticContext, exitCode);
+                    String historyMessage = automaticTest
+                            ? exitCode == 0
+                            ? "Automatic mod isolation test completed without reproducing the crash."
+                            : "Automatic mod isolation test reproduced the diagnosed crash."
+                            : outcome == LaunchHistoryRepository.Outcome.FAILED
+                            ? (lastFailure == null ? "Minecraft exited unexpectedly" : lastFailure.title())
+                            : outcome == LaunchHistoryRepository.Outcome.STOPPED
+                            ? "Minecraft was closed by the user." : "Minecraft exited normally.";
+                    finishHistory(outcome, historyMessage, diagnosticContext, exitCode);
                 }
 
                 if (exitCode != 0 && !intentionalClose && exitedInstance != null && !automaticTest) {
