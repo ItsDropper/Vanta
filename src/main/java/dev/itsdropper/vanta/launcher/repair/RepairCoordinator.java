@@ -88,6 +88,8 @@ public final class RepairCoordinator {
 
         Map<String, RepairView.RepairIssue> versionTargets = new LinkedHashMap<>();
         Map<String, RepairView.RepairIssue> dependencies = new LinkedHashMap<>();
+        Map<String, String> dependencyConstraints = new LinkedHashMap<>();
+        java.util.Set<String> conflictingProjects = new java.util.HashSet<>();
 
         for (RepairView.RepairIssue issue : issues) {
             if (issue == null) continue;
@@ -104,13 +106,24 @@ public final class RepairCoordinator {
                 issue.repairVersions().stream().filter(value -> value != null && !value.isBlank())
                         .map(String::trim).forEach(versions::add);
             }
-            String key = projectId.trim().toLowerCase(Locale.ROOT) + "|" + String.join(",", versions);
-            dependencies.putIfAbsent(key, issue);
+            String projectKey = projectId.trim().toLowerCase(Locale.ROOT);
+            String constraint = String.join(",", versions);
+            String previousConstraint = dependencyConstraints.putIfAbsent(projectKey, constraint);
+            if (previousConstraint != null && !previousConstraint.equals(constraint)) {
+                conflictingProjects.add(projectKey);
+            } else {
+                dependencies.putIfAbsent(projectKey, issue);
+            }
         }
 
         // A crash report that asks for multiple different Minecraft versions is
         // contradictory evidence. Do not partially mutate the instance.
         if (versionTargets.size() > 1) return List.of();
+
+        // Multiple incompatible constraints for the same project cannot safely
+        // be applied one after another: the last install would silently undo the
+        // first. Leave that project for diagnosis rather than guessing.
+        conflictingProjects.forEach(dependencies::remove);
 
         List<RepairView.RepairIssue> plan = new ArrayList<>();
         plan.addAll(versionTargets.values());
