@@ -132,6 +132,20 @@ public final class CrashCaseRepository {
     }
 
     /**
+     * Finds a manually confirmed case for this exact sanitized crash fingerprint.
+     * The confirmed label can strengthen diagnosis; free-text fix notes remain advisory.
+     */
+    public CrashCase findConfirmedCase(String log) throws IOException {
+        String sanitized = sanitize(log);
+        if (sanitized.isBlank()) return null;
+        String fingerprint = fingerprint(sanitized);
+        return listCases().stream()
+                .filter(item -> item.status() == ReviewStatus.CONFIRMED
+                        && item.fingerprint().equals(fingerprint))
+                .findFirst().orElse(null);
+    }
+
+    /**
      * Returns manually confirmed fix notes for the requested failure family.
      * Results are references only; callers must not execute them automatically.
      */

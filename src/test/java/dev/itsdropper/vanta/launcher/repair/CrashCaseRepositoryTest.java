@@ -91,6 +91,23 @@ class CrashCaseRepositoryTest {
     }
 
     @Test
+    void confirmedCasesMatchOnlyTheSameSanitizedCrashFingerprint() throws Exception {
+        CrashCaseRepository repository = new CrashCaseRepository(temporaryDirectory.resolve("cases.json"));
+        String log = "java.lang.IllegalStateException: renderer initialization failed";
+        var pending = repository.recordForReview(log, FailureCategory.UNKNOWN);
+
+        assertNull(repository.findConfirmedCase(log));
+        repository.confirm(pending.id(), FailureCategory.GRAPHICS,
+                "Update the graphics driver and verify the selected renderer.");
+
+        var matched = repository.findConfirmedCase(log);
+        assertNotNull(matched);
+        assertEquals(FailureCategory.GRAPHICS, matched.confirmedCategory());
+        assertEquals("Update the graphics driver and verify the selected renderer.", matched.verifiedFix());
+        assertNull(repository.findConfirmedCase(log + "\nCaused by: different root cause"));
+    }
+
+    @Test
     void verifiedFixLookupIsCategoryScopedAndBounded() throws Exception {
         CrashCaseRepository repository = new CrashCaseRepository(temporaryDirectory.resolve("cases.json"));
         var modCrash = repository.recordForReview("java.lang.IllegalStateException: mod startup crash", null);

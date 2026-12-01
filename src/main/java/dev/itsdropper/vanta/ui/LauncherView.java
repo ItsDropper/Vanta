@@ -1869,6 +1869,16 @@ public class LauncherView {
         viewHost.show(new CrashCaseReviewView(() -> showPage(Sidebar.Page.CRASH_LAB)));
     }
 
+    private CrashCaseRepository.CrashCase findConfirmedCrashCase(String log) {
+        try {
+            return new CrashCaseRepository().findConfirmedCase(log);
+        } catch (IOException failure) {
+            System.err.println("[Vanta Crash Review] Could not match a confirmed case: "
+                    + failure.getClass().getSimpleName());
+            return null;
+        }
+    }
+
     private List<CrashCaseRepository.VerifiedFix> findLocalFixReferences(
             List<RepairView.RepairIssue> issues
     ) {
@@ -1969,6 +1979,26 @@ public class LauncherView {
                         "GENERAL DIAGNOSTIC",
                         failure.title(),
                         failure.description()
+                ));
+            }
+        }
+
+        // A manually confirmed match for this exact sanitized report is stronger
+        // evidence than a generic classifier label. Feed its category into the
+        // existing coordinator and expose its reviewed fix references in RepairView.
+        CrashCaseRepository.CrashCase confirmedCase = findConfirmedCrashCase(failure.details());
+        if (confirmedCase != null) {
+            FailureCategory confirmedCategory = confirmedCase.confirmedCategory();
+            boolean alreadyRepresented = issues.stream().anyMatch(issue -> issue != null
+                    && FailureCategory.fromRepairType(issue.type()) == confirmedCategory);
+            if (!alreadyRepresented) {
+                issues.add(0, new RepairView.RepairIssue(
+                        confirmedCategory.name(),
+                        "Previously confirmed cause: " + confirmedCategory.name().replace('_', ' '),
+                        "This exact sanitized crash fingerprint matches a manually confirmed case "
+                                + "(" + confirmedCase.occurrences() + " observations). "
+                                + "Its category is included in repair selection. Verified fix notes "
+                                + "are shown below; free-text notes are not executed automatically."
                 ));
             }
         }
