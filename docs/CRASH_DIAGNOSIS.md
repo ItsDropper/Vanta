@@ -21,7 +21,7 @@ A running Minecraft process is never terminated or marked crashed because a log 
 
 The queue is stored at `%AppData%/Vanta/crash-case-review/cases.json` on Windows, and under the platform-specific Vanta data directory on macOS/Linux.
 
-Cases enter the queue only after a user explicitly saves the current failure or imports a crash log from Experimental → Local crash-case review. The repository:
+Cases enter the queue automatically after a Minecraft child process exits with a non-zero code, except when the user intentionally closed the game. Users can also import a crash log manually from Experimental → Local crash-case review. Launch preparation failures that occur before a Minecraft process exists are not treated as game crashes. The repository:
 - never modifies or deletes the source log;
 - bounds imports to 2 MiB and stored log text to 96 KiB;
 - redacts common credentials, usernames, UUIDs, email addresses, IP/MAC addresses and home-directory paths before persistence;
@@ -36,7 +36,13 @@ Redaction is best-effort, not a guarantee of anonymity. Inspect the sanitized ev
 
 A proposed model category is only a suggestion. A reviewer must explicitly confirm a category or reject the case. Confirmed labels and fix notes can be corrected later; rejected cases can be reopened for another review. Confirmed cases may include a short, sanitized note describing the fix that actually resolved the failure.
 
-Previously confirmed notes can appear in repair diagnostics for the same failure category. They are references only: Vanta does not run them, assume they apply to every mod/loader version, or perform destructive actions based on them.
+Previously confirmed notes can appear in repair diagnostics for the same failure category. They are references only: Vanta does not execute free-text notes or assume they apply to every mod/loader version.
+
+## Automatic repair and retry
+
+When automatic repair on launch is enabled, Vanta first uses an existing exact repair action when the failure parser can identify a supported Modrinth dependency or Minecraft-version correction. If there is no exact action, RepairCoordinator can authorize the existing InstanceRepairService managed-file rebuild for installation damage or an unclassified failure. It does not use that rebuild for known authentication, graphics, network, disk, permission, or mod-runtime failures.
+
+Each instance/failure fingerprint is automatically attempted at most once per launcher session. This prevents a failed repair followed by a failed relaunch from creating an endless repair loop. If an automatic repair fails or the same failure persists, Crash Lab's existing repair view remains available with the diagnosis, local reviewed-fix references, and manual repair/restore actions. After a repair, Vanta relaunches the instance to verify whether the failure was resolved; a successful process start is not treated as proof that the world or every mod is healthy.
 
 ## Export and CI process
 
