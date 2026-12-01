@@ -44,8 +44,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -84,7 +86,8 @@ public class LauncherView {
     private final CrashLabView crashLabView;
 
     private final AtomicBoolean updateInProgress = new AtomicBoolean();
-    private final Set<String> automaticRepairAttempts = new HashSet<>();
+    private static final int MAX_AUTOMATIC_REPAIR_ATTEMPTS = 2;
+    private final Map<String, Integer> automaticRepairAttempts = new HashMap<>();
 
     private final NotificationManager notifications;
     private final CommandPalette commandPalette;
@@ -2068,7 +2071,14 @@ public class LauncherView {
                 ? failure.title() + "\n" + failure.description()
                 : failure.details();
         String fingerprint = CrashCaseRepository.fingerprint(CrashCaseRepository.sanitize(evidence));
-        return automaticRepairAttempts.add(instance.getId() + ":" + fingerprint);
+        String key = instance.getId() + ":" + fingerprint;
+        int attempts = automaticRepairAttempts.getOrDefault(key, 0);
+        if (attempts >= MAX_AUTOMATIC_REPAIR_ATTEMPTS) {
+            System.out.println("[Vanta Repair] Automatic repair retry budget exhausted for " + fingerprint);
+            return false;
+        }
+        automaticRepairAttempts.put(key, attempts + 1);
+        return true;
     }
 
     private void attemptManagedInstallationRepair(Instance instance, LaunchFailure failure) {
