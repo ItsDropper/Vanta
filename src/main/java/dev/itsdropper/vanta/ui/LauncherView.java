@@ -2096,213 +2096,88 @@ public class LauncherView {
             List<RepairView.RepairIssue> issues,
             LaunchFailure failure
     ) {
-
-        RepairView.RepairIssue repairIssue = null;
-
-        for (RepairView.RepairIssue issue : issues) {
-
-            if (issue == null) {
-                continue;
-            }
-
-            if (issue.canRepair()) {
-                repairIssue = issue;
-                break;
-            }
-        }
-
-        if (repairIssue == null) {
-
-            System.out.println(
-                    "[Vanta Repair] No deterministic automatic repair found."
-            );
-
-            UiExecutor.shared().dispatchToUi(() ->
-                    showPage(
-                            Sidebar.Page.HOME
-                    )
-            );
-
-            return;
-        }
-
-        RepairView.RepairIssue selectedIssue =
-                repairIssue;
-
-        // =========================================================
-        // MINECRAFT VERSION REPAIR
-        // =========================================================
-
-        if (selectedIssue.canRepairMinecraftVersion()) {
-
-            String targetVersion =
-                    selectedIssue.repairMinecraftVersion();
-
-            notifications.showProgress(
-                    "Repairing Minecraft",
-                    "Installing Minecraft "
-                            + targetVersion
-                            + "..."
-            );
-
-            UiExecutor.shared().execute(() -> {
-
-                        try {
-
-                            System.out.println(
-                                    "[Vanta Repair] Minecraft version repair started."
-                            );
-
-                            System.out.println(
-                                    "[Vanta Repair] Current version: "
-                                            + instance.getMinecraftVersion()
-                            );
-
-                            System.out.println(
-                                    "[Vanta Repair] Target version: "
-                                            + targetVersion
-                            );
-
-                            Instance updatedInstance =
-                                    InstanceInstaller.updateMinecraftVersion(
-                                            instance,
-                                            targetVersion
-                                    );
-
-                            System.out.println(
-                                    "[Vanta Repair] Minecraft version repair completed."
-                            );
-
-                            notifications.success(
-                                    "Repair complete",
-                                    "Minecraft was updated to "
-                                            + targetVersion
-                            );
-
-                            launchAfterRepairAsync(updatedInstance);
-
-                        } catch (Throwable ex) {
-
-                            ex.printStackTrace();
-
-                            System.out.println(
-                                    "[Vanta Repair] Minecraft version repair failed."
-                            );
-
-                            notifications.error(
-                                    "Automatic repair failed",
-                                    getErrorMessage(ex)
-                            );
-
-                            UiExecutor.shared().dispatchToUi(() -> showRepairView(failure));
-                        }
-
-            });
-
-
-
-            return;
-        }
-
-        // =========================================================
-        // MOD DEPENDENCY REPAIR
-        // =========================================================
-
-        if (selectedIssue.repairProjectId() == null
-                || selectedIssue.repairProjectId().isBlank()) {
-
-            System.out.println(
-                    "[Vanta Repair] Repair issue had no valid Modrinth project."
-            );
-
-            UiExecutor.shared().dispatchToUi(() ->
-                    showPage(
-                            Sidebar.Page.HOME
-                    )
-            );
-
+        List<RepairView.RepairIssue> repairPlan =
+                RepairCoordinator.planAutomaticRepairs(issues);
+        if (repairPlan.isEmpty()) {
+            UiExecutor.shared().dispatchToUi(() -> showRepairView(failure));
             return;
         }
 
         notifications.showProgress(
                 "Repairing Minecraft",
-                "Resolving "
-                        + selectedIssue.repairProjectId()
-                        + "..."
+                "Applying " + repairPlan.size() + " verified repair action"
+                        + (repairPlan.size() == 1 ? "..." : "s...")
         );
 
         UiExecutor.shared().execute(() -> {
+            try {
+                Instance repairedInstance = instance;
+                ModrinthService modrinthService = new ModrinthService();
 
-                    try {
+                for (RepairView.RepairIssue issue : repairPlan) {
+                    if (issue.canRepairMinecraftVersion()) {
+                        String targetVersion = issue.repairMinecraftVersion();
+                        if (!targetVersion.equalsIgnoreCase(repairedInstance.getMinecraftVersion())) {
+                            System.out.println("[Vanta Repair] Updating Minecraft to " + targetVersion);
+                            repairedInstance = InstanceInstaller.updateMinecraftVersion(
+                                    repairedInstance, targetVersion);
 
-                        ModrinthService modrinthService =
-                                new ModrinthService();
-
-                        System.out.println(
-                                "[Vanta Repair] Automatic dependency repair started."
-                        );
-
-                        System.out.println(
-                                "[Vanta Repair] Project: "
-                                        + selectedIssue.repairProjectId()
-                        );
-
-                        System.out.println(
-                                "[Vanta Repair] Required versions: "
-                                        + selectedIssue.repairVersions()
-                        );
-
-                        ModrinthProject project =
-                                modrinthService.getProjectBySlug(
-                                        selectedIssue.repairProjectId()
+                            // Reconcile only Vanta-tracked Modrinth mods. Compatible
+                            // releases are updated and unavailable ones are disabled
+                            // through the existing reconciliation implementation.
+                            ModrinthService.ModReconciliationResult reconciliation =
+                                    modrinthService.reconcileManagedModsForCurrentVersion(
+                                            repairedInstance,
+                                            progress -> System.out.println("[Vanta Repair] " + progress)
+                                    );
+                            if (!reconciliation.failures().isEmpty()) {
+                                throw new IOException(
+                                        "Minecraft was updated, but some Vanta-managed mods could not be reconciled: "
+                                                + String.join(", ", reconciliation.failures())
                                 );
-
-                        if (project == null) {
-
-                            throw new IOException(
-                                    "Could not find Modrinth project: "
-                                            + selectedIssue.repairProjectId()
-                            );
+                            }
+                            System.out.println("[Vanta Repair] Managed mods updated: "
+                                    + reconciliation.updated() + ", disabled: " + reconciliation.disabled());
                         }
-
-                        modrinthService.repairModDependency(
-                                instance,
-                                project.getProjectId(),
-                                selectedIssue.repairVersions()
-                        );
-
-                        System.out.println(
-                                "[Vanta Repair] Automatic dependency repair completed."
-                        );
-
-                        notifications.success(
-                                "Repair complete",
-                                "Vanta repaired the Minecraft dependency."
-                        );
-
-                        launchAfterRepairAsync(instance);
-
-                    } catch (Throwable ex) {
-
-                        ex.printStackTrace();
-
-                        System.out.println(
-                                "[Vanta Repair] Automatic dependency repair failed."
-                        );
-
-                        notifications.error(
-                                "Automatic repair failed",
-                                getErrorMessage(ex)
-                        );
-
-                        UiExecutor.shared().dispatchToUi(() -> showRepairView(failure));
+                        continue;
                     }
 
+                    String projectSlug = issue.repairProjectId();
+                    if (projectSlug == null || projectSlug.isBlank()) {
+                        throw new IOException("An automatic repair action did not contain a Modrinth project.");
+                    }
+
+                    System.out.println("[Vanta Repair] Resolving Modrinth project " + projectSlug
+                            + " with required versions " + issue.repairVersions());
+                    ModrinthProject project = modrinthService.getProjectBySlug(projectSlug);
+                    if (project == null || project.getProjectId() == null
+                            || project.getProjectId().isBlank()) {
+                        throw new IOException("Could not resolve Modrinth project: " + projectSlug);
+                    }
+
+                    modrinthService.repairModDependency(
+                            repairedInstance,
+                            project.getProjectId(),
+                            issue.repairVersions()
+                    );
+                    System.out.println("[Vanta Repair] Repaired Modrinth project " + projectSlug);
+                }
+
+                notifications.success(
+                        "Repair complete",
+                        "Vanta applied all identified repairs and is checking the instance again."
+                );
+                launchAfterRepairAsync(repairedInstance);
+            } catch (Exception ex) {
+                if (ex instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                ex.printStackTrace();
+                notifications.error("Automatic repair could not finish", getErrorMessage(ex));
+                UiExecutor.shared().dispatchToUi(() -> showRepairView(failure));
+            }
         });
-
-
     }
-
 
 
     /**
