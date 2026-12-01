@@ -1034,6 +1034,12 @@ public class InstanceInstaller {
         }
 
         if ("VantaLoader".equalsIgnoreCase(loader)) {
+            if ("nightly".equals(loaderVersion)
+                    || (loaderVersion != null && loaderVersion.matches("nightly-[0-9a-f]{40}"))) {
+                loaderVersion = VantaLoaderInstaller.findLatestLoaderVersion();
+                instance = new Instance(instance.getId(), instance.getName(), minecraftVersion,
+                        loader, loaderVersion, instance.getDirectory(), instance.getIcon());
+            }
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER,
                     "Updating Mojang client mappings for VantaLoader.");
             MinecraftMappingsInstaller.install(instance, vanillaMetadata);
