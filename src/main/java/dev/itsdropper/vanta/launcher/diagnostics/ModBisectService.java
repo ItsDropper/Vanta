@@ -82,6 +82,31 @@ public final class ModBisectService {
         return result;
     }
 
+    /**
+     * Starts a search over enabled mods that Vanta can prove it manages.
+     * Manually installed jars are deliberately excluded and remain enabled
+     * throughout the search.
+     */
+    public Optional<ModBisectSession> startManaged(Instance instance) throws IOException {
+        if (instance == null || instance.getDirectory() == null) {
+            throw new IllegalArgumentException("A valid instance is required.");
+        }
+        Set<String> managedFilenames = InstalledModManager.load(instance).stream()
+                .map(dev.itsdropper.vanta.launcher.instance.InstalledModRecord::getFilename)
+                .filter(filename -> filename != null && filename.toLowerCase(Locale.ROOT).endsWith(".jar"))
+                .collect(java.util.stream.Collectors.toSet());
+        if (managedFilenames.size() < 2) {
+            return Optional.empty();
+        }
+        List<ModInfo> candidates = inspect(instance).stream()
+                .filter(mod -> managedFilenames.contains(mod.filename()))
+                .toList();
+        if (candidates.size() < 2) {
+            return Optional.empty();
+        }
+        return Optional.of(ModBisectSession.create(modsDirectory(instance), candidates, renamerFor(instance)));
+    }
+
     private static ModBisectSession.Renamer renamerFor(Instance instance) {
         return (from, to) -> InstalledModManager.renameByFilename(instance, from, to);
     }
