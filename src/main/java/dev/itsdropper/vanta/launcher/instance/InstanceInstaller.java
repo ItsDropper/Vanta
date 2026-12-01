@@ -1035,6 +1035,9 @@ public class InstanceInstaller {
 
         if ("VantaLoader".equalsIgnoreCase(loader)) {
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER,
+                    "Updating Mojang client mappings for VantaLoader.");
+            MinecraftMappingsInstaller.install(instance, vanillaMetadata);
+            InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER,
                     "Installing the VantaLoader agent for the selected Minecraft version.");
             VantaLoaderInstaller.install(instance, loaderVersion);
         }
