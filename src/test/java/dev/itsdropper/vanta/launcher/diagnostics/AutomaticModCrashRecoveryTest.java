@@ -68,6 +68,39 @@ class AutomaticModCrashRecoveryTest {
         }
     }
 
+    @Test
+    void unrelatedFailureAbortsTheSearchAndRestoresEveryManagedMod() throws IOException {
+        boolean previousSetting = LauncherSettings.isAutoRepairOnLaunchEnabled();
+        LauncherSettings.setAutoRepairOnLaunchEnabled(true);
+        try {
+            Path directory = Files.createDirectories(temporaryDirectory.resolve("unrelated-failure"));
+            Instance instance = new Instance(
+                    "unrelated-recovery-test", "Unrelated recovery test", "1.21.1",
+                    "Fabric", "0.16.0", directory);
+            Path mods = Files.createDirectories(directory.resolve("mods"));
+            createMod(mods.resolve("managed-a.jar"), "managed_a");
+            createMod(mods.resolve("managed-b.jar"), "managed_b");
+            InstalledModManager.save(instance, List.of(
+                    new InstalledModRecord("project-a", "v1", "managed_a", "1", "managed-a.jar"),
+                    new InstalledModRecord("project-b", "v1", "managed_b", "1", "managed-b.jar")
+            ));
+
+            assertTrue(AutomaticModCrashRecovery.startForCrash(
+                    instance, "Mod managed_a failed to initialize during startup"));
+            AutomaticModCrashRecovery.Result result = AutomaticModCrashRecovery.recordExit(
+                    instance, 1, false, "Could not find or load main class net.minecraft.client.main.Main");
+
+            assertEquals(AutomaticModCrashRecovery.Result.INCONCLUSIVE, result);
+            assertFalse(AutomaticModCrashRecovery.isActive(instance));
+            assertTrue(Files.exists(mods.resolve("managed-a.jar")));
+            assertTrue(Files.exists(mods.resolve("managed-b.jar")));
+            assertFalse(Files.exists(mods.resolve("managed-a.jar.disabled")));
+            assertFalse(Files.exists(mods.resolve("managed-b.jar.disabled")));
+        } finally {
+            LauncherSettings.setAutoRepairOnLaunchEnabled(previousSetting);
+        }
+    }
+
     private static void createMod(Path file, String id) throws IOException {
         try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(file))) {
             jar.putNextEntry(new JarEntry("fabric.mod.json"));
