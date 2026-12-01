@@ -96,6 +96,20 @@ public class InstanceCard extends StackPane {
             Runnable onIcon,
             Layout layout
     ) {
+        this(instance, onPlay, onSettings, onDelete, onRename, onDuplicate, onIcon, layout, null);
+    }
+
+    public InstanceCard(
+            Instance instance,
+            Runnable onPlay,
+            Runnable onSettings,
+            Runnable onDelete,
+            Runnable onRename,
+            Runnable onDuplicate,
+            Runnable onIcon,
+            Layout layout,
+            Runnable onVersionChange
+    ) {
         this.instance = instance;
         this.layout = layout;
 
@@ -160,7 +174,7 @@ public class InstanceCard extends StackPane {
         menuButton.setTooltip(new Tooltip(Localization.text("instanceCard.moreActions")));
         menuButton.setOnAction(event -> {
             event.consume();
-            showMenu(menuButton, onDelete, onRename, onDuplicate, onIcon);
+            showMenu(menuButton, onDelete, onRename, onDuplicate, onIcon, onVersionChange);
         });
 
         if (layout == Layout.GRID) {
@@ -356,12 +370,17 @@ public class InstanceCard extends StackPane {
             Runnable onDelete,
             Runnable onRename,
             Runnable onDuplicate,
-            Runnable onIcon
+            Runnable onIcon,
+            Runnable onVersionChange
     ) {
 
         MenuItem renameItem = new MenuItem(Localization.text("instanceCard.rename"));
         MenuItem duplicateItem = new MenuItem(Localization.text("instanceCard.duplicate"));
         MenuItem iconItem = new MenuItem(Localization.text("instanceCard.changeIcon"));
+
+        MenuItem versionItem = new MenuItem(Localization.text("instanceCard.changeVersion"));
+        versionItem.setDisable(onVersionChange == null || "Stein".equalsIgnoreCase(instance.getLoader()));
+        versionItem.setOnAction(event -> onVersionChange.run());
 
         MenuItem exportItem =
                 new MenuItem(
@@ -396,6 +415,7 @@ public class InstanceCard extends StackPane {
                         renameItem,
                         duplicateItem,
                         iconItem,
+                        versionItem,
                         exportItem,
                         deleteItem
                 );
