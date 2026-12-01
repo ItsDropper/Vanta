@@ -5,6 +5,7 @@ import dev.itsdropper.vanta.launcher.LaunchDataBuilder;
 import dev.itsdropper.vanta.launcher.MinecraftLauncher;
 import dev.itsdropper.vanta.launcher.account.Account;
 import dev.itsdropper.vanta.launcher.model.Instance;
+import dev.itsdropper.vanta.launcher.diagnostics.AutomaticModCrashRecovery;
 import dev.itsdropper.vanta.launcher.instance.MinecraftSecurityUpdateService;
 import dev.itsdropper.vanta.launcher.instance.MinecraftSecurityException;
 import dev.itsdropper.vanta.launcher.repair.CrashCaseRepository;
@@ -88,6 +89,7 @@ public class LaunchService {
     private Set<String> crashReportsBeforeLaunch = Set.of();
     private final LaunchHistoryRepository launchHistoryRepository;
     private String launchHistoryId;
+    private volatile long automaticRecoveryGeneration;
 
     public LaunchService(AccountService accountService) {
         this(accountService, new LaunchHistoryRepository());
@@ -528,8 +530,42 @@ public class LaunchService {
      * report. This is read-only and bounded so huge logs cannot stall repair
      * detection or consume unbounded memory.
      */
-    private String collectDiagnosticContext(String processOutput) {
-        return collectLaunchEvidence(processOutput, true);
+    private String collectDiagnosticContext(String processOutput, Set<String> previousCrashReports) {
+        return collectDiagnosticContext(processOutput, previousCrashReports, true);
+    }
+
+    private String collectDiagnosticContext(String processOutput, Set<String> previousCrashReports,
+                                            boolean includeLatestLog) {
+        StringBuilder combined = new StringBuilder();
+        appendDiagnosticText(combined, "PROCESS OUTPUT", processOutput, 120_000);
+
+        Instance instance = runningInstance;
+        if (instance == null || instance.getDirectory() == null) {
+            return combined.toString();
+        }
+
+        Path directory = instance.getDirectory();
+        if (includeLatestLog) {
+            appendDiagnosticFile(combined, "LATEST LOG", directory.resolve("logs").resolve("latest.log"), 180_000);
+        }
+        Path crashDirectory = directory.resolve("crash-reports");
+        if (!Files.isSymbolicLink(crashDirectory)
+                && Files.isDirectory(crashDirectory, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            try (Stream<Path> files = Files.list(crashDirectory)) {
+                files.filter(path -> !Files.isSymbolicLink(path)
+                                && Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                        .filter(path -> path.getFileName().toString().endsWith(".txt"))
+                        .filter(path -> previousCrashReports == null
+                                || !previousCrashReports.contains(path.getFileName().toString()))
+                        .sorted(Comparator.comparingLong(this::lastModified).reversed())
+                        .limit(2)
+                        .forEach(path -> appendDiagnosticFile(combined, "NEW CRASH REPORT", path, 100_000));
+            } catch (IOException failure) {
+                System.err.println("[Vanta Repair] Could not inspect new crash reports: "
+                        + failure.getClass().getSimpleName());
+            }
+        }
+        return combined.toString();
     }
 
     private String collectSuccessfulLaunchEvidence(String processOutput) {
@@ -766,98 +802,164 @@ public class LaunchService {
             Process process
     ) {
 
-        Thread monitor =
-                new Thread(() -> {
+        Thread monitor = new Thread(() -> {
+            try {
+                int exitCode = process.waitFor();
 
-                    try {
+                Instance exitedInstance;
+                String processOutput;
+                long startedAt;
+                boolean intentionalClose;
+                Set<String> previousCrashReports;
+                String diagnosticContext;
+                String currentTestEvidence;
+                AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
+                boolean automaticTest = false;
 
-                        int exitCode =
-                                process.waitFor();
+                synchronized (this) {
+                    if (minecraftProcess != process) {
+                        return;
+                    }
 
-                        Instance exitedInstance;
-                        String processOutput;
-                        long startedAt;
-                        boolean intentionalClose;
-                        Set<String> previousCrashReports;
-                        String diagnosticContext;
+                    exitedInstance = runningInstance;
+                    processOutput = getRecentOutput();
+                    startedAt = launchStartedAtMillis;
+                    previousCrashReports = crashReportsBeforeLaunch;
+                    intentionalClose = state == LaunchState.CLOSING;
+                    if (!intentionalClose && exitCode != 0) {
+                        currentTestEvidence = collectDiagnosticContext(
+                                processOutput, previousCrashReports, false);
+                        diagnosticContext = collectDiagnosticContext(processOutput, previousCrashReports);
+                    } else {
+                        currentTestEvidence = processOutput;
+                        diagnosticContext = collectSuccessfulLaunchEvidence(processOutput);
+                    }
 
-                        synchronized (this) {
+                    if (failedInstance == null) {
+                        failedInstance = runningInstance;
+                    }
 
-                            if (minecraftProcess != process) {
+                    minecraftProcess = null;
+                    runningInstance = null;
+                    runningServerTarget = null;
+
+                    if (exitedInstance != null) {
+                        try {
+                            automaticTest = AutomaticModCrashRecovery.isActive(exitedInstance);
+                            if (automaticTest) {
+                                recoveryResult = AutomaticModCrashRecovery.recordExit(
+                                        exitedInstance, exitCode, intentionalClose, currentTestEvidence);
+                            } else if (!intentionalClose && exitCode != 0
+                                    && AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
+                                // The original crash triggered a managed-only search.
+                                // Its first test is the no-mod baseline.
+                                recoveryResult = AutomaticModCrashRecovery.Result.NEXT_TEST;
+                            }
+                        } catch (IOException | RuntimeException recoveryFailure) {
+                            System.err.println("[Vanta Auto Repair] Mod crash isolation stopped safely: "
+                                    + recoveryFailure.getClass().getSimpleName());
+                            try {
+                                AutomaticModCrashRecovery.cancel(exitedInstance);
+                            } catch (IOException rollbackFailure) {
+                                recoveryFailure.addSuppressed(rollbackFailure);
+                                System.err.println("[Vanta Auto Repair] Could not restore every managed mod: "
+                                        + rollbackFailure.getClass().getSimpleName());
+                            }
+                            recoveryResult = AutomaticModCrashRecovery.Result.NONE;
+                        }
+                    }
+
+                    boolean continuingRecovery = recoveryResult == AutomaticModCrashRecovery.Result.NEXT_TEST
+                            || recoveryResult == AutomaticModCrashRecovery.Result.FIXED;
+                    if (exitCode != 0 && !intentionalClose) {
+                        lastFailure = classifyExitedFailure(exitCode, processOutput, diagnosticContext);
+                        setState(continuingRecovery ? LaunchState.IDLE : LaunchState.ERROR);
+                    } else {
+                        setState(LaunchState.IDLE);
+                    }
+
+                    LaunchHistoryRepository.Outcome outcome = intentionalClose
+                            ? LaunchHistoryRepository.Outcome.STOPPED
+                            : exitCode == 0
+                            ? LaunchHistoryRepository.Outcome.SUCCEEDED
+                            : LaunchHistoryRepository.Outcome.FAILED;
+                    String historyMessage;
+                    if (automaticTest && intentionalClose) {
+                        historyMessage = "Automatic mod isolation was cancelled by the user.";
+                    } else if (recoveryResult == AutomaticModCrashRecovery.Result.INCONCLUSIVE) {
+                        historyMessage = "Automatic mod isolation stopped because the test failure did not match the original crash.";
+                    } else if (recoveryResult == AutomaticModCrashRecovery.Result.NOT_A_MOD) {
+                        historyMessage = "The original crash reproduced without Vanta-managed mods enabled.";
+                    } else if (automaticTest && recoveryResult == AutomaticModCrashRecovery.Result.NONE) {
+                        historyMessage = "Automatic mod isolation stopped after a recovery error.";
+                    } else if (automaticTest) {
+                        historyMessage = exitCode == 0
+                                ? "Automatic mod isolation test completed without reproducing the crash."
+                                : "Automatic mod isolation test reproduced the diagnosed crash.";
+                    } else {
+                        historyMessage = outcome == LaunchHistoryRepository.Outcome.FAILED
+                                ? (lastFailure == null ? "Minecraft exited unexpectedly" : lastFailure.title())
+                                : outcome == LaunchHistoryRepository.Outcome.STOPPED
+                                ? "Minecraft was closed by the user." : "Minecraft exited normally.";
+                    }
+                    finishHistory(outcome, historyMessage, diagnosticContext, exitCode);
+                }
+
+                if (exitCode != 0 && !intentionalClose && exitedInstance != null && !automaticTest) {
+                    // The initial crash is a user-visible case. Intermediate
+                    // bisection crashes are controlled experiments, not new cases
+                    // and should not produce repeated telemetry submissions.
+                    recordCrashCase(diagnosticContext);
+                    TelemetryService.reportMinecraftCrash(
+                            exitedInstance.getDirectory(),
+                            processOutput,
+                            startedAt,
+                            previousCrashReports
+                    ).exceptionally(ignored -> null);
+                }
+
+                if ((recoveryResult == AutomaticModCrashRecovery.Result.NEXT_TEST
+                        || recoveryResult == AutomaticModCrashRecovery.Result.FIXED)
+                        && exitedInstance != null) {
+                    System.out.println(recoveryResult == AutomaticModCrashRecovery.Result.FIXED
+                            ? "[Vanta Auto Repair] Isolated the managed mod set responsible for the crash; relaunching."
+                            : "[Vanta Auto Repair] Testing the next managed-mod combination.");
+                    long recoveryGeneration = automaticRecoveryGeneration;
+                    Thread nextTest = new Thread(() -> {
+                        try {
+                            Thread.sleep(250L);
+                            if (recoveryGeneration != automaticRecoveryGeneration) {
                                 return;
                             }
-
-                            exitedInstance = runningInstance;
-                            processOutput = getRecentOutput();
-                            startedAt = launchStartedAtMillis;
-                            previousCrashReports = crashReportsBeforeLaunch;
-                            intentionalClose = state == LaunchState.CLOSING;
-                            diagnosticContext = !intentionalClose && exitCode != 0
-                                    ? collectDiagnosticContext(processOutput)
-                                    : collectSuccessfulLaunchEvidence(processOutput);
-
-                            if (failedInstance == null) {
-                                failedInstance = runningInstance;
+                            launch(exitedInstance);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                        } catch (Exception launchFailure) {
+                            System.err.println("[Vanta Auto Repair] Could not launch the next mod test: "
+                                    + launchFailure.getClass().getSimpleName());
+                            try {
+                                AutomaticModCrashRecovery.cancel(exitedInstance);
+                            } catch (IOException rollbackFailure) {
+                                launchFailure.addSuppressed(rollbackFailure);
                             }
-
-                            minecraftProcess = null;
-                            runningInstance = null;
-                            runningServerTarget = null;
-
-                            // Logs are evidence, never a reason to terminate a live game.
-                            // Classification is permitted only after waitFor() and a non-zero exit.
-                            if (exitCode != 0 && !intentionalClose) {
-                                lastFailure = classifyExitedFailure(exitCode, processOutput, diagnosticContext);
-                                setState(LaunchState.ERROR);
-                            } else {
-                                setState(LaunchState.IDLE);
-                            }
-                            LaunchHistoryRepository.Outcome outcome = intentionalClose
-                                    ? LaunchHistoryRepository.Outcome.STOPPED
-                                    : exitCode == 0
-                                    ? LaunchHistoryRepository.Outcome.SUCCEEDED
-                                    : LaunchHistoryRepository.Outcome.FAILED;
-                            finishHistory(outcome,
-                                    outcome == LaunchHistoryRepository.Outcome.FAILED
-                                            ? (lastFailure == null ? "Minecraft exited unexpectedly" : lastFailure.title())
-                                            : outcome == LaunchHistoryRepository.Outcome.STOPPED
-                                            ? "Minecraft was closed by the user." : "Minecraft exited normally.",
-                                    diagnosticContext, exitCode);
                         }
+                    }, "Vanta-Automatic-Mod-Crash-Recovery");
+                    nextTest.setDaemon(true);
+                    nextTest.start();
+                } else if (recoveryResult == AutomaticModCrashRecovery.Result.NOT_A_MOD) {
+                    System.out.println("[Vanta Auto Repair] The crash also occurred without the managed mods; "
+                            + "all managed mods were restored.");
+                } else if (recoveryResult == AutomaticModCrashRecovery.Result.INCONCLUSIVE) {
+                    System.out.println("[Vanta Auto Repair] A test ended with a different or unclassified failure; "
+                            + "the search was stopped and all managed mods were restored.");
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
 
-                        // Only a non-zero, non-user-initiated exit is eligible.
-                        // Save a sanitized local case before the user opens Crash Lab.
-                        // This queue is independent of optional crash telemetry.
-                        if (exitCode != 0 && !intentionalClose && exitedInstance != null) {
-                            recordCrashCase(diagnosticContext);
-                        }
-
-                        // TelemetryService uploads only a newly-created crash report
-                        // or a throwable-shaped stack excerpt, never raw latest.log.
-                        if (exitCode != 0 && !intentionalClose && exitedInstance != null) {
-                            TelemetryService.reportMinecraftCrash(
-                                    exitedInstance.getDirectory(),
-                                    processOutput,
-                                    startedAt,
-                                    previousCrashReports
-                            ).exceptionally(ignored -> null);
-                        }
-
-                    } catch (InterruptedException e) {
-
-                        Thread.currentThread()
-                                .interrupt();
-                    }
-                });
-
-        monitor.setDaemon(
-                true
-        );
-
-        monitor.setName(
-                "Vanta-Minecraft-Monitor"
-        );
-
+        monitor.setDaemon(true);
+        monitor.setName("Vanta-Minecraft-Monitor");
         monitor.start();
     }
 
@@ -906,7 +1008,18 @@ public class LaunchService {
 
     public synchronized void close() {
 
+        automaticRecoveryGeneration++;
+
         if (!isRunning()) {
+            Instance recoveryInstance = runningInstance != null ? runningInstance : failedInstance;
+            if (recoveryInstance != null && AutomaticModCrashRecovery.isActive(recoveryInstance)) {
+                try {
+                    AutomaticModCrashRecovery.cancel(recoveryInstance);
+                } catch (IOException recoveryFailure) {
+                    System.err.println("[Vanta Auto Repair] Could not restore mods while closing: "
+                            + recoveryFailure.getClass().getSimpleName());
+                }
+            }
             Process finishedProcess = minecraftProcess;
             Integer exitCode = null;
             if (finishedProcess != null) {
@@ -972,6 +1085,17 @@ public class LaunchService {
 
                             if (minecraftProcess ==
                                     process) {
+
+                                Instance closingInstance = runningInstance;
+                                if (closingInstance != null
+                                        && AutomaticModCrashRecovery.isActive(closingInstance)) {
+                                    try {
+                                        AutomaticModCrashRecovery.cancel(closingInstance);
+                                    } catch (IOException recoveryFailure) {
+                                        System.err.println("[Vanta Auto Repair] Could not restore mods after shutdown: "
+                                                + recoveryFailure.getClass().getSimpleName());
+                                    }
+                                }
 
                                 finishHistory(LaunchHistoryRepository.Outcome.STOPPED,
                                         "Minecraft was closed by the user.", getRecentOutput(), null);

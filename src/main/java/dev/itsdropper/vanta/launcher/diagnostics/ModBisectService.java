@@ -11,9 +11,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -80,6 +82,51 @@ public final class ModBisectService {
             result.add(new ModInfo(jar.getFileName().toString(), modId, provides, requires));
         }
         return result;
+    }
+
+    /**
+     * Starts a search over enabled mods that Vanta can prove it manages.
+     * Manually installed jars are deliberately excluded and remain enabled
+     * throughout the search.
+     */
+    public Optional<ModBisectSession> startManaged(Instance instance) throws IOException {
+        if (instance == null || instance.getDirectory() == null) {
+            throw new IllegalArgumentException("A valid instance is required.");
+        }
+        Map<String, dev.itsdropper.vanta.launcher.instance.InstalledModRecord> managedRecords = new HashMap<>();
+        for (dev.itsdropper.vanta.launcher.instance.InstalledModRecord record
+                : InstalledModManager.load(instance)) {
+            String filename = record.getFilename();
+            if (filename != null && filename.toLowerCase(Locale.ROOT).endsWith(".jar")) {
+                managedRecords.put(filename, record);
+            }
+        }
+        if (managedRecords.size() < 2) {
+            return Optional.empty();
+        }
+
+        List<ModInfo> candidates = new ArrayList<>();
+        Path mods = modsDirectory(instance);
+        for (ModInfo mod : inspect(instance)) {
+            dev.itsdropper.vanta.launcher.instance.InstalledModRecord record =
+                    managedRecords.get(mod.filename());
+            if (record == null || record.getModId() == null || record.getVersion() == null) {
+                continue;
+            }
+            InstalledMod metadata = scanner.scanFile(mods.resolve(mod.filename()));
+            // The registry is an ownership boundary, but a user may have replaced
+            // a JAR without changing its filename. Require its embedded identity
+            // and version to still match the recorded Vanta installation.
+            if (metadata != null
+                    && record.getModId().equalsIgnoreCase(metadata.getModId())
+                    && record.getVersion().equals(metadata.getVersion())) {
+                candidates.add(mod);
+            }
+        }
+        if (candidates.size() < 2) {
+            return Optional.empty();
+        }
+        return Optional.of(ModBisectSession.create(modsDirectory(instance), candidates, renamerFor(instance)));
     }
 
     private static ModBisectSession.Renamer renamerFor(Instance instance) {
