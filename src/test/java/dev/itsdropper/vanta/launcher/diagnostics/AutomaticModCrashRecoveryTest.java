@@ -61,6 +61,8 @@ class AutomaticModCrashRecoveryTest {
             assertTrue(Files.exists(mods.resolve("other-managed.jar")));
             assertTrue(Files.exists(mods.resolve("manual.jar")));
             assertTrue(Files.exists(mods.resolve("suspect.jar.disabled")));
+            assertFalse(AutomaticModCrashRecovery.startForCrash(
+                    instance, "Mod suspect failed to initialize during startup"));
         } finally {
             LauncherSettings.setAutoRepairOnLaunchEnabled(previousSetting);
         }
