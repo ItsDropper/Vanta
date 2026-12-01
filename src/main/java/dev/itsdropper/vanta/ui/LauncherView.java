@@ -2088,7 +2088,8 @@ public class LauncherView {
         );
         UiExecutor.shared().execute(() -> {
             try {
-                dev.itsdropper.vanta.launcher.instance.InstanceRepairService.repair(instance);
+                Instance repairedInstance =
+                        dev.itsdropper.vanta.launcher.instance.InstanceRepairService.repair(instance);
                 notifications.success(
                         "Repair complete",
                         "Vanta rebuilt the managed installation while preserving mods, configs and worlds."
