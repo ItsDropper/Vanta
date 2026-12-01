@@ -39,6 +39,22 @@ class RepairCoordinatorTest {
     }
 
     @Test
+    void genericUnknownIssueDoesNotOverrideSpecificNonInstallationCause() {
+        assertFalse(RepairCoordinator.shouldRepairManagedInstallation(List.of(
+                new RepairView.RepairIssue("MOD_CRASH", "Mod crashed", "A mod failed during initialization"),
+                new RepairView.RepairIssue("GENERAL DIAGNOSTIC", "Additional context", "No extra signature matched")
+        )));
+    }
+
+    @Test
+    void installationDamageStillAllowsRepairAlongsideOtherEvidence() {
+        assertTrue(RepairCoordinator.shouldRepairManagedInstallation(List.of(
+                new RepairView.RepairIssue("MOD_CRASH", "Mod crashed", "A mod failed during initialization"),
+                new RepairView.RepairIssue("MISSING_LIBRARY", "Library missing", "A required managed library is absent")
+        )));
+    }
+
+    @Test
     void explicitUserRequestOverridesNonInstallationDiagnosis() {
         List<RepairView.RepairIssue> issues = List.of(
                 new RepairView.RepairIssue("AUTHENTICATION", "Expired session", "Account token expired"),
