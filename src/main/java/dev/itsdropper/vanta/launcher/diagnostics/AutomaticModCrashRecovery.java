@@ -2,6 +2,7 @@ package dev.itsdropper.vanta.launcher.diagnostics;
 
 import dev.itsdropper.vanta.launcher.diagnostics.BisectEngine.Outcome;
 import dev.itsdropper.vanta.launcher.model.Instance;
+import dev.itsdropper.vanta.launcher.repair.CrashCaseRepository;
 import dev.itsdropper.vanta.launcher.repair.FailureCategory;
 import dev.itsdropper.vanta.launcher.repair.RepairDiagnosticEngine;
 import dev.itsdropper.vanta.ui.LauncherSettings;
@@ -26,6 +27,7 @@ public final class AutomaticModCrashRecovery {
     }
 
     private static final String MARKER_NAME = "automatic-mod-crash-recovery";
+    private static final String LAST_ATTEMPT_NAME = "automatic-mod-crash-recovery-last-fingerprint";
     private static final ModBisectService BISECT = new ModBisectService();
 
     private AutomaticModCrashRecovery() {
@@ -41,11 +43,17 @@ public final class AutomaticModCrashRecovery {
                 || evidence == null || evidence.isBlank()) {
             return false;
         }
+        String fingerprint = CrashCaseRepository.fingerprint(CrashCaseRepository.sanitize(evidence));
         boolean modCrash = RepairDiagnosticEngine.diagnose(evidence).stream()
                 .map(diagnosis -> diagnosis.category())
                 .anyMatch(category -> category == FailureCategory.MOD_CRASH
                         || category == FailureCategory.MOD_MIXIN_FAILURE);
-        if (!modCrash || isActive(instance) || ModBisectService.hasSavedSearch(instance)) {
+        Path marker = markerFor(instance);
+        Path lastAttempt = lastAttemptFor(instance);
+        if (!modCrash || isActive(instance) || ModBisectService.hasSavedSearch(instance)
+                || Files.isSymbolicLink(lastAttempt)
+                || (Files.isRegularFile(lastAttempt)
+                && fingerprint.equals(Files.readString(lastAttempt).trim()))) {
             return false;
         }
 
@@ -54,20 +62,28 @@ public final class AutomaticModCrashRecovery {
             return false;
         }
 
-        Path marker = markerFor(instance);
         try {
             Files.createDirectories(marker.getParent());
-            Path temporary = marker.resolveSibling(marker.getFileName() + ".tmp");
-            Files.writeString(temporary, "Vanta-managed mod crash recovery");
+            Path markerTemporary = marker.resolveSibling(marker.getFileName() + ".tmp");
+            Path attemptTemporary = lastAttempt.resolveSibling(lastAttempt.getFileName() + ".tmp");
+            Files.writeString(markerTemporary, "Vanta-managed mod crash recovery");
+            Files.writeString(attemptTemporary, fingerprint);
             try {
-                Files.move(temporary, marker, StandardCopyOption.ATOMIC_MOVE);
+                Files.move(markerTemporary, marker, StandardCopyOption.ATOMIC_MOVE);
             } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
-                Files.move(temporary, marker);
+                Files.move(markerTemporary, marker);
+            }
+            try {
+                Files.move(attemptTemporary, lastAttempt, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(attemptTemporary, lastAttempt, StandardCopyOption.REPLACE_EXISTING);
             }
             return true;
         } catch (IOException failure) {
             try {
                 session.get().stop();
+                Files.deleteIfExists(marker);
             } catch (IOException rollbackFailure) {
                 failure.addSuppressed(rollbackFailure);
             }
@@ -134,5 +150,9 @@ public final class AutomaticModCrashRecovery {
 
     private static Path markerFor(Instance instance) {
         return instance.getDirectory().resolve(".vanta").resolve(MARKER_NAME);
+    }
+
+    private static Path lastAttemptFor(Instance instance) {
+        return instance.getDirectory().resolve(".vanta").resolve(LAST_ATTEMPT_NAME);
     }
 }
