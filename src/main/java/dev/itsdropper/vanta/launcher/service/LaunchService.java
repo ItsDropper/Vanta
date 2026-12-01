@@ -531,6 +531,11 @@ public class LaunchService {
      * detection or consume unbounded memory.
      */
     private String collectDiagnosticContext(String processOutput, Set<String> previousCrashReports) {
+        return collectDiagnosticContext(processOutput, previousCrashReports, true);
+    }
+
+    private String collectDiagnosticContext(String processOutput, Set<String> previousCrashReports,
+                                            boolean includeLatestLog) {
         StringBuilder combined = new StringBuilder();
         appendDiagnosticText(combined, "PROCESS OUTPUT", processOutput, 120_000);
 
@@ -540,7 +545,9 @@ public class LaunchService {
         }
 
         Path directory = instance.getDirectory();
-        appendDiagnosticFile(combined, "LATEST LOG", directory.resolve("logs").resolve("latest.log"), 180_000);
+        if (includeLatestLog) {
+            appendDiagnosticFile(combined, "LATEST LOG", directory.resolve("logs").resolve("latest.log"), 180_000);
+        }
         Path crashDirectory = directory.resolve("crash-reports");
         if (!Files.isSymbolicLink(crashDirectory)
                 && Files.isDirectory(crashDirectory, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
@@ -805,6 +812,7 @@ public class LaunchService {
                 boolean intentionalClose;
                 Set<String> previousCrashReports;
                 String diagnosticContext;
+                String currentTestEvidence;
                 AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
                 boolean automaticTest = false;
 
@@ -818,9 +826,14 @@ public class LaunchService {
                     startedAt = launchStartedAtMillis;
                     previousCrashReports = crashReportsBeforeLaunch;
                     intentionalClose = state == LaunchState.CLOSING;
-                    diagnosticContext = !intentionalClose && exitCode != 0
-                            ? collectDiagnosticContext(processOutput, previousCrashReports)
-                            : collectSuccessfulLaunchEvidence(processOutput);
+                    if (!intentionalClose && exitCode != 0) {
+                        currentTestEvidence = collectDiagnosticContext(
+                                processOutput, previousCrashReports, false);
+                        diagnosticContext = collectDiagnosticContext(processOutput, previousCrashReports);
+                    } else {
+                        currentTestEvidence = processOutput;
+                        diagnosticContext = collectSuccessfulLaunchEvidence(processOutput);
+                    }
 
                     if (failedInstance == null) {
                         failedInstance = runningInstance;
@@ -835,7 +848,7 @@ public class LaunchService {
                             automaticTest = AutomaticModCrashRecovery.isActive(exitedInstance);
                             if (automaticTest) {
                                 recoveryResult = AutomaticModCrashRecovery.recordExit(
-                                        exitedInstance, exitCode, intentionalClose, diagnosticContext);
+                                        exitedInstance, exitCode, intentionalClose, currentTestEvidence);
                             } else if (!intentionalClose && exitCode != 0
                                     && AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
                                 // The original crash triggered a managed-only search.
