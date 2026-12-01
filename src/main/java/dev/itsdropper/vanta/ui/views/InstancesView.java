@@ -1094,6 +1094,14 @@ public class InstancesView extends VBox {
                 : String.format(Locale.ROOT, Localization.text("instances.countMany"), count));
     }
 
+    private boolean isVersionUpdateRunning(Instance instance) {
+        if (instance != null && versionUpdatesInProgress.contains(instance.getId())) {
+            statusLabel.setText("Wait for the Minecraft version update to finish before changing this instance.");
+            return true;
+        }
+        return false;
+    }
+
     private void changeMinecraftVersion(Instance instance) {
         if (instance == null) return;
         if ("Stein".equalsIgnoreCase(instance.getLoader())) {
@@ -1345,6 +1353,7 @@ public class InstancesView extends VBox {
     }
 
     private void showNamePopup(Instance instance, boolean duplicate) {
+        if (isVersionUpdateRunning(instance)) return;
         Popup popup = new Popup();
         popup.setAutoHide(true);
         VBox root = new VBox(VantaUI.spacing(3));
@@ -1366,6 +1375,10 @@ public class InstancesView extends VBox {
         apply.getStyleClass().add("vanta-button-primary");
         cancel.setOnAction(e -> popup.hide());
         apply.setOnAction(e -> {
+            if (isVersionUpdateRunning(instance)) {
+                popup.hide();
+                return;
+            }
             String name = field.getText() == null ? "" : field.getText().trim();
             if (name.isBlank()) return;
             popup.hide();
@@ -1458,6 +1471,7 @@ public class InstancesView extends VBox {
             Instance instance
     ) {
 
+        if (isVersionUpdateRunning(instance)) return;
         if (instance == null) {
             return;
         }
