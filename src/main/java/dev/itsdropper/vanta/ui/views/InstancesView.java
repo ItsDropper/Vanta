@@ -1403,6 +1403,7 @@ public class InstancesView extends VBox {
     }
 
     private void showIconPopup(Instance instance) {
+        if (isVersionUpdateRunning(instance)) return;
         Popup popup = new Popup();
         popup.setAutoHide(true);
         VBox root = new VBox(VantaUI.spacing(3));
@@ -1422,6 +1423,10 @@ public class InstancesView extends VBox {
             button.getStyleClass().add("instance-icon-choice");
             button.setTooltip(new javafx.scene.control.Tooltip(icon[0]));
             button.setOnAction(e -> {
+                if (isVersionUpdateRunning(instance)) {
+                    popup.hide();
+                    return;
+                }
                 popup.hide();
                 UiExecutor.shared().execute(() -> {
                     try { InstanceManager.setInstanceIcon(instance, icon[0]); UiExecutor.shared().dispatchToUi(this::refresh); }
@@ -1433,6 +1438,10 @@ public class InstancesView extends VBox {
         Button upload = new Button(Localization.text("instances.uploadPng"));
         upload.getStyleClass().add("vanta-button-secondary");
         upload.setOnAction(e -> {
+            if (isVersionUpdateRunning(instance)) {
+                popup.hide();
+                return;
+            }
             FileChooser chooser = new FileChooser();
             chooser.setTitle(Localization.text("instances.chooseIcon"));
             chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PNG images", "*.png"));
