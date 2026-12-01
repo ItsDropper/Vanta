@@ -5,6 +5,7 @@ import dev.itsdropper.vanta.launcher.LaunchDataBuilder;
 import dev.itsdropper.vanta.launcher.MinecraftLauncher;
 import dev.itsdropper.vanta.launcher.account.Account;
 import dev.itsdropper.vanta.launcher.model.Instance;
+import dev.itsdropper.vanta.launcher.diagnostics.AutomaticModCrashRecovery;
 import dev.itsdropper.vanta.launcher.instance.MinecraftSecurityUpdateService;
 import dev.itsdropper.vanta.launcher.instance.MinecraftSecurityException;
 import dev.itsdropper.vanta.launcher.repair.CrashCaseRepository;
@@ -766,98 +767,132 @@ public class LaunchService {
             Process process
     ) {
 
-        Thread monitor =
-                new Thread(() -> {
+        Thread monitor = new Thread(() -> {
+            try {
+                int exitCode = process.waitFor();
 
-                    try {
+                Instance exitedInstance;
+                String processOutput;
+                long startedAt;
+                boolean intentionalClose;
+                Set<String> previousCrashReports;
+                String diagnosticContext;
+                AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
 
-                        int exitCode =
-                                process.waitFor();
-
-                        Instance exitedInstance;
-                        String processOutput;
-                        long startedAt;
-                        boolean intentionalClose;
-                        Set<String> previousCrashReports;
-                        String diagnosticContext;
-
-                        synchronized (this) {
-
-                            if (minecraftProcess != process) {
-                                return;
-                            }
-
-                            exitedInstance = runningInstance;
-                            processOutput = getRecentOutput();
-                            startedAt = launchStartedAtMillis;
-                            previousCrashReports = crashReportsBeforeLaunch;
-                            intentionalClose = state == LaunchState.CLOSING;
-                            diagnosticContext = !intentionalClose && exitCode != 0
-                                    ? collectDiagnosticContext(processOutput)
-                                    : collectSuccessfulLaunchEvidence(processOutput);
-
-                            if (failedInstance == null) {
-                                failedInstance = runningInstance;
-                            }
-
-                            minecraftProcess = null;
-                            runningInstance = null;
-                            runningServerTarget = null;
-
-                            // Logs are evidence, never a reason to terminate a live game.
-                            // Classification is permitted only after waitFor() and a non-zero exit.
-                            if (exitCode != 0 && !intentionalClose) {
-                                lastFailure = classifyExitedFailure(exitCode, processOutput, diagnosticContext);
-                                setState(LaunchState.ERROR);
-                            } else {
-                                setState(LaunchState.IDLE);
-                            }
-                            LaunchHistoryRepository.Outcome outcome = intentionalClose
-                                    ? LaunchHistoryRepository.Outcome.STOPPED
-                                    : exitCode == 0
-                                    ? LaunchHistoryRepository.Outcome.SUCCEEDED
-                                    : LaunchHistoryRepository.Outcome.FAILED;
-                            finishHistory(outcome,
-                                    outcome == LaunchHistoryRepository.Outcome.FAILED
-                                            ? (lastFailure == null ? "Minecraft exited unexpectedly" : lastFailure.title())
-                                            : outcome == LaunchHistoryRepository.Outcome.STOPPED
-                                            ? "Minecraft was closed by the user." : "Minecraft exited normally.",
-                                    diagnosticContext, exitCode);
-                        }
-
-                        // Only a non-zero, non-user-initiated exit is eligible.
-                        // Save a sanitized local case before the user opens Crash Lab.
-                        // This queue is independent of optional crash telemetry.
-                        if (exitCode != 0 && !intentionalClose && exitedInstance != null) {
-                            recordCrashCase(diagnosticContext);
-                        }
-
-                        // TelemetryService uploads only a newly-created crash report
-                        // or a throwable-shaped stack excerpt, never raw latest.log.
-                        if (exitCode != 0 && !intentionalClose && exitedInstance != null) {
-                            TelemetryService.reportMinecraftCrash(
-                                    exitedInstance.getDirectory(),
-                                    processOutput,
-                                    startedAt,
-                                    previousCrashReports
-                            ).exceptionally(ignored -> null);
-                        }
-
-                    } catch (InterruptedException e) {
-
-                        Thread.currentThread()
-                                .interrupt();
+                synchronized (this) {
+                    if (minecraftProcess != process) {
+                        return;
                     }
-                });
 
-        monitor.setDaemon(
-                true
-        );
+                    exitedInstance = runningInstance;
+                    processOutput = getRecentOutput();
+                    startedAt = launchStartedAtMillis;
+                    previousCrashReports = crashReportsBeforeLaunch;
+                    intentionalClose = state == LaunchState.CLOSING;
+                    diagnosticContext = !intentionalClose && exitCode != 0
+                            ? collectDiagnosticContext(processOutput)
+                            : collectSuccessfulLaunchEvidence(processOutput);
 
-        monitor.setName(
-                "Vanta-Minecraft-Monitor"
-        );
+                    if (failedInstance == null) {
+                        failedInstance = runningInstance;
+                    }
 
+                    minecraftProcess = null;
+                    runningInstance = null;
+                    runningServerTarget = null;
+
+                    if (exitedInstance != null) {
+                        try {
+                            if (AutomaticModCrashRecovery.isActive(exitedInstance)) {
+                                recoveryResult = AutomaticModCrashRecovery.recordExit(
+                                        exitedInstance, exitCode, intentionalClose);
+                            } else if (!intentionalClose && exitCode != 0
+                                    && AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
+                                // The original crash triggered a managed-only search.
+                                // Its first test is the no-mod baseline.
+                                recoveryResult = AutomaticModCrashRecovery.Result.NEXT_TEST;
+                            }
+                        } catch (IOException | RuntimeException recoveryFailure) {
+                            System.err.println("[Vanta Auto Repair] Mod crash isolation stopped safely: "
+                                    + recoveryFailure.getClass().getSimpleName());
+                            try {
+                                AutomaticModCrashRecovery.cancel(exitedInstance);
+                            } catch (IOException rollbackFailure) {
+                                recoveryFailure.addSuppressed(rollbackFailure);
+                                System.err.println("[Vanta Auto Repair] Could not restore every managed mod: "
+                                        + rollbackFailure.getClass().getSimpleName());
+                            }
+                            recoveryResult = AutomaticModCrashRecovery.Result.NONE;
+                        }
+                    }
+
+                    boolean continuingRecovery = recoveryResult == AutomaticModCrashRecovery.Result.NEXT_TEST
+                            || recoveryResult == AutomaticModCrashRecovery.Result.FIXED;
+                    if (exitCode != 0 && !intentionalClose) {
+                        lastFailure = classifyExitedFailure(exitCode, processOutput, diagnosticContext);
+                        setState(continuingRecovery ? LaunchState.IDLE : LaunchState.ERROR);
+                    } else {
+                        setState(LaunchState.IDLE);
+                    }
+
+                    LaunchHistoryRepository.Outcome outcome = intentionalClose
+                            ? LaunchHistoryRepository.Outcome.STOPPED
+                            : exitCode == 0
+                            ? LaunchHistoryRepository.Outcome.SUCCEEDED
+                            : LaunchHistoryRepository.Outcome.FAILED;
+                    finishHistory(outcome,
+                            outcome == LaunchHistoryRepository.Outcome.FAILED
+                                    ? (lastFailure == null ? "Minecraft exited unexpectedly" : lastFailure.title())
+                                    : outcome == LaunchHistoryRepository.Outcome.STOPPED
+                                    ? "Minecraft was closed by the user." : "Minecraft exited normally.",
+                            diagnosticContext, exitCode);
+                }
+
+                if (exitCode != 0 && !intentionalClose && exitedInstance != null) {
+                    recordCrashCase(diagnosticContext);
+                    TelemetryService.reportMinecraftCrash(
+                            exitedInstance.getDirectory(),
+                            processOutput,
+                            startedAt,
+                            previousCrashReports
+                    ).exceptionally(ignored -> null);
+                }
+
+                if ((recoveryResult == AutomaticModCrashRecovery.Result.NEXT_TEST
+                        || recoveryResult == AutomaticModCrashRecovery.Result.FIXED)
+                        && exitedInstance != null) {
+                    System.out.println(recoveryResult == AutomaticModCrashRecovery.Result.FIXED
+                            ? "[Vanta Auto Repair] Isolated the managed mod set responsible for the crash; relaunching."
+                            : "[Vanta Auto Repair] Testing the next managed-mod combination.");
+                    Thread nextTest = new Thread(() -> {
+                        try {
+                            Thread.sleep(250L);
+                            launch(exitedInstance);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                        } catch (Exception launchFailure) {
+                            System.err.println("[Vanta Auto Repair] Could not launch the next mod test: "
+                                    + launchFailure.getClass().getSimpleName());
+                            try {
+                                AutomaticModCrashRecovery.cancel(exitedInstance);
+                            } catch (IOException rollbackFailure) {
+                                launchFailure.addSuppressed(rollbackFailure);
+                            }
+                        }
+                    }, "Vanta-Automatic-Mod-Crash-Recovery");
+                    nextTest.setDaemon(true);
+                    nextTest.start();
+                } else if (recoveryResult == AutomaticModCrashRecovery.Result.NOT_A_MOD) {
+                    System.out.println("[Vanta Auto Repair] The crash also occurred without the managed mods; "
+                            + "all managed mods were restored.");
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        monitor.setDaemon(true);
+        monitor.setName("Vanta-Minecraft-Monitor");
         monitor.start();
     }
 
