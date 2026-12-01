@@ -1196,6 +1196,8 @@ public class InstancesView extends VBox {
                         .findLatestLoaderVersion();
             }
 
+            // Block launch while the runtime and managed mod set are being rebuilt.
+            InstanceManager.markInstallationStarted(instance);
             java.util.concurrent.atomic.AtomicReference<Instance> updatedReference =
                     new java.util.concurrent.atomic.AtomicReference<>();
             final String resolvedLoaderVersion = loaderVersion;
@@ -1214,6 +1216,7 @@ public class InstancesView extends VBox {
             ModrinthService.ModReconciliationResult mods =
                     new ModrinthService().reconcileManagedModsForCurrentVersion(updated,
                             detail -> UiExecutor.shared().dispatchToUi(() -> statusLabel.setText(detail)));
+            InstanceManager.markInstallationComplete(updated);
 
             UiExecutor.shared().dispatchToUi(() -> {
                 versionUpdatesInProgress.remove(instance.getId());
