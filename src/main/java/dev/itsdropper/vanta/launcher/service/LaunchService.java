@@ -89,6 +89,7 @@ public class LaunchService {
     private Set<String> crashReportsBeforeLaunch = Set.of();
     private final LaunchHistoryRepository launchHistoryRepository;
     private String launchHistoryId;
+    private volatile long automaticRecoveryGeneration;
 
     public LaunchService(AccountService accountService) {
         this(accountService, new LaunchHistoryRepository());
@@ -864,9 +865,13 @@ public class LaunchService {
                     System.out.println(recoveryResult == AutomaticModCrashRecovery.Result.FIXED
                             ? "[Vanta Auto Repair] Isolated the managed mod set responsible for the crash; relaunching."
                             : "[Vanta Auto Repair] Testing the next managed-mod combination.");
+                    long recoveryGeneration = automaticRecoveryGeneration;
                     Thread nextTest = new Thread(() -> {
                         try {
                             Thread.sleep(250L);
+                            if (recoveryGeneration != automaticRecoveryGeneration) {
+                                return;
+                            }
                             launch(exitedInstance);
                         } catch (InterruptedException interrupted) {
                             Thread.currentThread().interrupt();
@@ -943,6 +948,17 @@ public class LaunchService {
     // =============================================================
 
     public synchronized void close() {
+
+        automaticRecoveryGeneration++;
+        Instance recoveryInstance = runningInstance != null ? runningInstance : failedInstance;
+        if (recoveryInstance != null && AutomaticModCrashRecovery.isActive(recoveryInstance)) {
+            try {
+                AutomaticModCrashRecovery.cancel(recoveryInstance);
+            } catch (IOException recoveryFailure) {
+                System.err.println("[Vanta Auto Repair] Could not restore mods while closing: "
+                        + recoveryFailure.getClass().getSimpleName());
+            }
+        }
 
         if (!isRunning()) {
             Process finishedProcess = minecraftProcess;
