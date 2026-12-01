@@ -55,6 +55,54 @@ class RepairCoordinatorTest {
     }
 
     @Test
+    void automaticRepairPlanRunsMinecraftVersionFirstAndDeduplicatesDependencies() {
+        var version = new RepairView.RepairIssue(
+                "MINECRAFT_VERSION_CONFLICT", "Minecraft version conflict", "Requires 1.21.1",
+                null, List.of(), "1.21.1");
+        var dependency = new RepairView.RepairIssue(
+                "MISSING DEPENDENCY", "Requires Fabric API", "Requires a compatible version",
+                "fabric-api", List.of("0.116.0"));
+        var duplicate = new RepairView.RepairIssue(
+                "MISSING DEPENDENCY", "Requires Fabric API", "Same required version",
+                "fabric-api", List.of("0.116.0"));
+
+        List<RepairView.RepairIssue> plan =
+                RepairCoordinator.planAutomaticRepairs(List.of(dependency, version, duplicate));
+
+        assertEquals(2, plan.size());
+        assertTrue(plan.get(0).canRepairMinecraftVersion());
+        assertEquals("fabric-api", plan.get(1).repairProjectId());
+    }
+
+    @Test
+    void automaticRepairPlanRejectsConflictingMinecraftTargets() {
+        var first = new RepairView.RepairIssue(
+                "MINECRAFT_VERSION_CONFLICT", "Requires 1.21.1", "",
+                null, List.of(), "1.21.1");
+        var second = new RepairView.RepairIssue(
+                "MINECRAFT_VERSION_CONFLICT", "Requires 1.21.4", "",
+                null, List.of(), "1.21.4");
+
+        assertTrue(RepairCoordinator.planAutomaticRepairs(List.of(first, second)).isEmpty());
+    }
+
+    @Test
+    void automaticRepairPlanDoesNotApplyConflictingConstraintsToSameProject() {
+        var first = new RepairView.RepairIssue(
+                "MISSING DEPENDENCY", "Requires API", "", "fabric-api", List.of("0.116.0"));
+        var second = new RepairView.RepairIssue(
+                "MISSING DEPENDENCY", "Requires API", "", "fabric-api", List.of("0.117.0"));
+        var independent = new RepairView.RepairIssue(
+                "MISSING DEPENDENCY", "Requires Sodium", "", "sodium", List.of("0.6.0"));
+
+        List<RepairView.RepairIssue> plan =
+                RepairCoordinator.planAutomaticRepairs(List.of(first, second, independent));
+
+        assertEquals(1, plan.size());
+        assertEquals("sodium", plan.getFirst().repairProjectId());
+    }
+
+    @Test
     void explicitUserRequestOverridesNonInstallationDiagnosis() {
         List<RepairView.RepairIssue> issues = List.of(
                 new RepairView.RepairIssue("AUTHENTICATION", "Expired session", "Account token expired"),
