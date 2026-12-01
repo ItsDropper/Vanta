@@ -305,14 +305,14 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                             }
                         });
 
-                        InstanceRepairService.repair(instance);
+                        Instance repairedInstance = InstanceRepairService.repair(instance);
 
-                        state = InstanceStateEngine.inspect(instance, workers);
+                        state = InstanceStateEngine.inspect(repairedInstance, workers);
 
                         final InstanceState repairedState = state;
                         UiExecutor.shared().dispatchToUi(() -> {
                             if (generation != scanGeneration) return;
-                            replaceInstanceCard(instance, repairedState);
+                            replaceInstanceCard(repairedInstance, repairedState);
                         });
                     } catch (Throwable repairFailure) {
                         repairFailure.printStackTrace();
@@ -744,17 +744,19 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                 instances = List.of();
             }
 
+            List<Instance> refreshedInstances = new java.util.ArrayList<>();
             for (Instance instance : instances) {
                 try {
-                    InstanceRepairService.repair(instance);
+                    refreshedInstances.add(InstanceRepairService.repair(instance));
                     repaired++;
                 } catch (Throwable failure) {
+                    refreshedInstances.add(instance);
                     failures.add(safe(instance.getName(), "Instance") + ": " + describeFailure(failure));
                 }
             }
 
             try {
-                SharedResourceRepairService.repair(instances, true, true);
+                SharedResourceRepairService.repair(refreshedInstances, true, true);
             } catch (Throwable failure) {
                 failures.add("Shared libraries/assets: " + describeFailure(failure));
             }
@@ -848,11 +850,11 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
 
         UiExecutor.shared().execute(() -> {
             try {
-                InstanceRepairService.repair(instance);
-                InstanceState repaired = InstanceStateEngine.inspect(instance);
+                Instance repairedInstance = InstanceRepairService.repair(instance);
+                InstanceState repaired = InstanceStateEngine.inspect(repairedInstance);
 
                 UiExecutor.shared().dispatchToUi(() -> {
-                    replaceInstanceCard(instance, repaired);
+                    replaceInstanceCard(repairedInstance, repaired);
                     NotificationManager manager = NotificationManager.getGlobal();
                     if (manager != null) {
                         manager.success(
