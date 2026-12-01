@@ -98,26 +98,27 @@ public final class InstanceRepairService {
         if (instance != null && instance.getId() != null) ACTIVE_REPAIRS.remove(instance.getId());
     }
 
-    public static void repair(Instance instance) throws Exception {
+    public static Instance repair(Instance instance) throws Exception {
         if (!beginRepair(instance)) {
             throw new IllegalStateException("This instance is already being repaired or has an invalid identity.");
         }
         try {
-            repairInternal(instance);
+            Instance repairedInstance = repairInternal(instance);
             try {
-                new LaunchHistoryRepository().recordActivity(instance,
+                new LaunchHistoryRepository().recordActivity(repairedInstance,
                         LaunchHistoryRepository.Outcome.REPAIRED,
                         "Repaired Vanta-managed Minecraft installation files");
             } catch (java.io.IOException | RuntimeException historyFailure) {
                 System.err.println("[Vanta Timeline] Could not record repair activity: "
                         + historyFailure.getClass().getSimpleName());
             }
+            return repairedInstance;
         } finally {
             endRepair(instance);
         }
     }
 
-    private static void repairInternal(
+    private static Instance repairInternal(
             Instance instance
     ) throws Exception {
 
@@ -172,8 +173,7 @@ public final class InstanceRepairService {
         ensureInstanceDirectories(instance);
 
         if (loaderKey.equals("stein")) {
-            repairStein(instance, vanillaMetadata);
-            return;
+            return repairStein(instance, vanillaMetadata);
         }
 
         /*
@@ -253,9 +253,10 @@ public final class InstanceRepairService {
             MinecraftVersionResolver.saveMetadata(instance, vanillaMetadata);
             String repairedLoaderVersion = LiteLoaderInstaller.install(instance);
             if (!repairedLoaderVersion.equals(instance.getLoaderVersion())) {
-                InstanceManager.saveInstance(new Instance(
+                instance = new Instance(
                         instance.getId(), instance.getName(), instance.getMinecraftVersion(),
-                        instance.getLoader(), repairedLoaderVersion, instance.getDirectory()));
+                        instance.getLoader(), repairedLoaderVersion, instance.getDirectory());
+                InstanceManager.saveInstance(instance);
             }
         } else if (loaderKey.equals("vanilla")) {
             MinecraftVersionResolver.saveMetadata(
@@ -276,9 +277,10 @@ public final class InstanceRepairService {
         InstanceManager.markInstallationComplete(
                 instance
         );
+        return instance;
     }
 
-    private static void repairStein(
+    private static Instance repairStein(
             Instance instance,
             JsonNode vanillaMetadata
     ) throws Exception {
@@ -352,6 +354,7 @@ public final class InstanceRepairService {
                 }
             }
         }
+        return repaired;
     }
 
     static void copyFileIfPresent(Path source, Path destination) throws Exception {
