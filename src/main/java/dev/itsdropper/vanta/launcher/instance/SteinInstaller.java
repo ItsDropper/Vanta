@@ -36,17 +36,17 @@ import java.util.concurrent.TimeUnit;
  * metadata and Stein-owned libraries are moved into Vanta after validation.
  */
 public final class SteinInstaller {
-    public static final String VERSION = "0.1.43";
-    public static final String BRIDGE_VERSION = "0.1.28";
-    public static final String LOADER_VERSION = "0.1.31";
+    public static final String VERSION = "0.1.48";
+    public static final String BRIDGE_VERSION = "0.1.31";
+    public static final String LOADER_VERSION = "0.1.35";
     public static final String MINECRAFT_VERSION = "1.8.9";
 
     private static final String VERSION_ID = "1.8.9-SteinLoader";
     private static final String MAIN_CLASS = "dev.xavier.stein.bridge.launch.Main";
-    private static final String INSTALLER_URL =
-            "https://github.com/stein-project/installer/releases/download/v0.1.43/SteinLoader-Installer.jar";
-    private static final String INSTALLER_SHA256 =
-            "8bb2ce716acf69569bfd374adb278477640ff68b5a11f26ebc38d4c075bc87dc";
+    static final String INSTALLER_URL =
+            "https://github.com/stein-project/installer/releases/download/v0.1.48/SteinLoader-Installer.jar";
+    static final String INSTALLER_SHA256 =
+            "1580a40d9e8e4dd86e022f9a79ad94913d08690dd54a031aa3fcdd23b908abe4";
     private static final String PAULSCODE_PATH =
             "com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar";
     private static final long MAX_INSTALLER_BYTES = 80L * 1024L * 1024L;
@@ -366,7 +366,7 @@ public final class SteinInstaller {
         }
     }
 
-    private static void validateGeneratedMetadata(JsonNode metadata) throws IOException {
+    static void validateGeneratedMetadata(JsonNode metadata) throws IOException {
         if (metadata == null
                 || !VERSION_ID.equals(metadata.path("id").asText())
                 || !MAIN_CLASS.equals(metadata.path("mainClass").asText())
