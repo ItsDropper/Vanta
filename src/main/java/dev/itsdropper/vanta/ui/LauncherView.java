@@ -2094,7 +2094,7 @@ public class LauncherView {
                         "Repair complete",
                         "Vanta rebuilt the managed installation while preserving mods, configs and worlds."
                 );
-                launchAfterRepairAsync(instance);
+                launchAfterRepairAsync(repairedInstance);
             } catch (Throwable ex) {
                 notifications.error("Automatic repair failed", getErrorMessage(ex));
                 UiExecutor.shared().dispatchToUi(() -> showRepairView(failure));
