@@ -200,21 +200,21 @@ public final class InstanceRepairService {
         );
 
         if (loaderKey.equals("fabric")) {
-            repairFabric(
+            instance = repairFabric(
                     instance,
                     vanillaMetadata
             );
         } else if (loaderKey.equals("legacyfabric")) {
-            repairLegacyFabric(
+            instance = repairLegacyFabric(
                     instance,
                     vanillaMetadata
             );
         } else if (loaderKey.equals("forge")) {
-            repairForge(
+            instance = repairForge(
                     instance
             );
         } else if (loaderKey.equals("quilt")) {
-            repairQuilt(
+            instance = repairQuilt(
                     instance,
                     vanillaMetadata
             );
@@ -223,7 +223,7 @@ public final class InstanceRepairService {
         } else if (loaderKey.equals("neoforge")) {
             instance = repairNeoForge(instance);
         } else if (loaderKey.equals("babric")) {
-            repairBabric(instance, vanillaMetadata);
+            instance = repairBabric(instance, vanillaMetadata);
         } else if (loaderKey.equals("nilloader")) {
             NilLoaderInstaller.install(instance);
             MinecraftVersionResolver.saveMetadata(instance, vanillaMetadata);
@@ -458,7 +458,7 @@ public final class InstanceRepairService {
         });
     }
 
-    private static void repairFabric(
+    private static Instance repairFabric(
             Instance instance,
             JsonNode vanillaMetadata
     ) throws Exception {
@@ -513,10 +513,12 @@ public final class InstanceRepairService {
             InstanceManager.saveInstance(
                     repaired
             );
+            return repaired;
         }
+        return instance;
     }
 
-    private static void repairLegacyFabric(
+    private static Instance repairLegacyFabric(
             Instance instance,
             JsonNode vanillaMetadata
     ) throws Exception {
@@ -555,10 +557,12 @@ public final class InstanceRepairService {
                     instance.getDirectory()
             );
             InstanceManager.saveInstance(repaired);
+            return repaired;
         }
+        return instance;
     }
 
-    private static void repairQuilt(
+    private static Instance repairQuilt(
             Instance instance,
             JsonNode vanillaMetadata
     ) throws Exception {
@@ -606,10 +610,12 @@ public final class InstanceRepairService {
             );
 
             InstanceManager.saveInstance(repaired);
+            return repaired;
         }
+        return instance;
     }
 
-    private static void repairBabric(
+    private static Instance repairBabric(
             Instance instance,
             JsonNode vanillaMetadata
     ) throws Exception {
@@ -632,7 +638,9 @@ public final class InstanceRepairService {
                     instance.getId(), instance.getName(), instance.getMinecraftVersion(),
                     instance.getLoader(), loaderVersion, instance.getDirectory());
             InstanceManager.saveInstance(repaired);
+            return repaired;
         }
+        return instance;
     }
 
     private static Instance repairOrnithe(
@@ -677,7 +685,7 @@ public final class InstanceRepairService {
         return instance;
     }
 
-    private static void repairForge(
+    private static Instance repairForge(
             Instance instance
     ) throws Exception {
 
@@ -711,7 +719,9 @@ public final class InstanceRepairService {
             InstanceManager.saveInstance(
                     repaired
             );
+            return repaired;
         }
+        return instance;
     }
 
     private static void ensureInstanceDirectories(
