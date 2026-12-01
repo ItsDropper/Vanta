@@ -396,6 +396,10 @@ public class ModrinthService {
                 listener.accept("Checking " + (installed.getModId() == null
                         ? installed.getProjectId() : installed.getModId()) + "…");
                 List<ModrinthVersion> versions = client.getVersions(installed.getProjectId());
+                if (versions == null || versions.isEmpty()) {
+                    throw new IOException("Modrinth returned no version data for project "
+                            + installed.getProjectId() + "; leaving the installed mod unchanged.");
+                }
                 ModrinthVersion compatible = catalog.findCompatibleVersion(
                         versions, instance.getMinecraftVersion(), instance.getLoader());
 
