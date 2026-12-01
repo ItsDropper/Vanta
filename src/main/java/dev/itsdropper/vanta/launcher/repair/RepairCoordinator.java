@@ -2,8 +2,12 @@ package dev.itsdropper.vanta.launcher.repair;
 
 import dev.itsdropper.vanta.ui.views.RepairView;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeSet;
 
 /**
  * Chooses a conservative repair operation from the available evidence.
@@ -68,6 +72,50 @@ public final class RepairCoordinator {
         // Unknown failures receive a non-destructive integrity pass. Explicitly
         // identified non-installation failures do not trigger a pointless reinstall.
         return sawInstallationIssue || !sawSpecificIssue;
+    }
+
+    /**
+     * Builds a deterministic, de-duplicated repair plan from parser output.
+     * Minecraft version changes run first so managed Modrinth mods can then be
+     * reconciled against the new game/loader combination before dependency fixes.
+     *
+     * Conflicting Minecraft targets are deliberately not guessed.
+     */
+    public static List<RepairView.RepairIssue> planAutomaticRepairs(
+            List<RepairView.RepairIssue> issues
+    ) {
+        if (issues == null || issues.isEmpty()) return List.of();
+
+        Map<String, RepairView.RepairIssue> versionTargets = new LinkedHashMap<>();
+        Map<String, RepairView.RepairIssue> dependencies = new LinkedHashMap<>();
+
+        for (RepairView.RepairIssue issue : issues) {
+            if (issue == null) continue;
+            if (issue.canRepairMinecraftVersion()) {
+                String target = issue.repairMinecraftVersion().trim();
+                if (!target.isBlank()) versionTargets.putIfAbsent(target, issue);
+                continue;
+            }
+
+            String projectId = issue.repairProjectId();
+            if (projectId == null || projectId.isBlank()) continue;
+            TreeSet<String> versions = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            if (issue.repairVersions() != null) {
+                issue.repairVersions().stream().filter(value -> value != null && !value.isBlank())
+                        .map(String::trim).forEach(versions::add);
+            }
+            String key = projectId.trim().toLowerCase(Locale.ROOT) + "|" + String.join(",", versions);
+            dependencies.putIfAbsent(key, issue);
+        }
+
+        // A crash report that asks for multiple different Minecraft versions is
+        // contradictory evidence. Do not partially mutate the instance.
+        if (versionTargets.size() > 1) return List.of();
+
+        List<RepairView.RepairIssue> plan = new ArrayList<>();
+        plan.addAll(versionTargets.values());
+        plan.addAll(dependencies.values());
+        return List.copyOf(plan);
     }
 
     public static String explainNoAutomaticRepair(List<RepairView.RepairIssue> issues) {
