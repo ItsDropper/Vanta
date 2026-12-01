@@ -7,6 +7,7 @@ import dev.itsdropper.vanta.launcher.account.Account;
 import dev.itsdropper.vanta.launcher.model.Instance;
 import dev.itsdropper.vanta.launcher.instance.MinecraftSecurityUpdateService;
 import dev.itsdropper.vanta.launcher.instance.MinecraftSecurityException;
+import dev.itsdropper.vanta.launcher.repair.CrashCaseRepository;
 import dev.itsdropper.vanta.launcher.repair.FailureCategory;
 import dev.itsdropper.vanta.launcher.repair.RepairDiagnosis;
 import dev.itsdropper.vanta.launcher.repair.RepairDiagnosticEngine;
@@ -702,6 +703,26 @@ public class LaunchService {
         }
     }
 
+    private void recordCrashCase(String diagnosticEvidence) {
+        if (diagnosticEvidence == null || diagnosticEvidence.isBlank()) return;
+        try {
+            FailureCategory proposed = LaunchFailureParser.parse(diagnosticEvidence).stream()
+                    .map(issue -> FailureCategory.fromRepairType(issue.type()))
+                    .filter(category -> category != FailureCategory.UNKNOWN)
+                    .findFirst().orElse(null);
+            if (proposed == null) {
+                proposed = RepairDiagnosticEngine.diagnose(diagnosticEvidence).stream()
+                        .map(RepairDiagnosis::category)
+                        .filter(category -> category != FailureCategory.UNKNOWN)
+                        .findFirst().orElse(null);
+            }
+            new CrashCaseRepository().recordForReview(diagnosticEvidence, proposed);
+        } catch (IOException | RuntimeException failure) {
+            System.err.println("[Vanta Crash Review] Could not save sanitized crash case: "
+                    + failure.getClass().getSimpleName());
+        }
+    }
+
     private LaunchFailure classifyExitedFailure(int exitCode, String processOutput, String diagnosticContext) {
         // The process stream often contains only Fabric's short error-screen output.
         // The actionable dependency-resolution details are written to latest.log.
@@ -793,6 +814,12 @@ public class LaunchService {
                         }
 
                         // Only a non-zero, non-user-initiated exit is eligible.
+                        // Save a sanitized local case before the user opens Crash Lab.
+                        // This queue is independent of optional crash telemetry.
+                        if (exitCode != 0 && !intentionalClose && exitedInstance != null) {
+                            recordCrashCase(diagnosticContext);
+                        }
+
                         // TelemetryService uploads only a newly-created crash report
                         // or a throwable-shaped stack excerpt, never raw latest.log.
                         if (exitCode != 0 && !intentionalClose && exitedInstance != null) {
