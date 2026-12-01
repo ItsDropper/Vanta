@@ -19,6 +19,7 @@ import dev.itsdropper.vanta.launcher.instance.EnvironmentGuardianService;
 import dev.itsdropper.vanta.launcher.repair.CrashCaseRepository;
 import dev.itsdropper.vanta.launcher.repair.FailureCategory;
 import dev.itsdropper.vanta.launcher.repair.RepairDiagnosticEngine;
+import dev.itsdropper.vanta.launcher.repair.RepairCoordinator;
 import dev.itsdropper.vanta.launcher.instance.InstancePresets;
 import dev.itsdropper.vanta.launcher.Platform;
 import dev.itsdropper.vanta.launcher.model.Instance;
@@ -83,6 +84,7 @@ public class LauncherView {
     private final CrashLabView crashLabView;
 
     private final AtomicBoolean updateInProgress = new AtomicBoolean();
+    private final Set<String> automaticRepairAttempts = new HashSet<>();
 
     private final NotificationManager notifications;
     private final CommandPalette commandPalette;
@@ -1979,13 +1981,21 @@ public class LauncherView {
                                 RepairView.RepairIssue::canRepair
                         );
 
-        if (hasAutomaticRepair) {
+        if (LauncherSettings.isAutoRepairOnLaunchEnabled()
+                && hasAutomaticRepair
+                && beginAutomaticRepairAttempt(instance, failure)) {
+            attemptAutomaticRepair(instance, repairIssues, failure);
+            return;
+        }
 
-            attemptAutomaticRepair(
-                    instance,
-                    repairIssues
-            );
-
+        // If no exact dependency/version action exists, let the existing repair
+        // coordinator authorize a managed-file integrity rebuild for installation
+        // damage or genuinely unclassified failures. Known external, graphics,
+        // authentication and mod-runtime causes remain outside this repair path.
+        if (LauncherSettings.isAutoRepairOnLaunchEnabled()
+                && RepairCoordinator.shouldRepairManagedInstallation(repairIssues)
+                && beginAutomaticRepairAttempt(instance, failure)) {
+            attemptManagedInstallationRepair(instance, failure);
             return;
         }
 
@@ -2021,9 +2031,40 @@ public class LauncherView {
         );
     }
 
+    private boolean beginAutomaticRepairAttempt(Instance instance, LaunchFailure failure) {
+        if (instance == null || instance.getId() == null || instance.getId().isBlank()
+                || failure == null) return false;
+        String evidence = failure.details() == null || failure.details().isBlank()
+                ? failure.title() + "\n" + failure.description()
+                : failure.details();
+        String fingerprint = CrashCaseRepository.fingerprint(CrashCaseRepository.sanitize(evidence));
+        return automaticRepairAttempts.add(instance.getId() + ":" + fingerprint);
+    }
+
+    private void attemptManagedInstallationRepair(Instance instance, LaunchFailure failure) {
+        notifications.showProgress(
+                "Repairing Minecraft",
+                "Rebuilding Vanta-managed Minecraft files..."
+        );
+        UiExecutor.shared().execute(() -> {
+            try {
+                dev.itsdropper.vanta.launcher.instance.InstanceRepairService.repair(instance);
+                notifications.success(
+                        "Repair complete",
+                        "Vanta rebuilt the managed installation while preserving mods, configs and worlds."
+                );
+                launchAfterRepairAsync(instance);
+            } catch (Throwable ex) {
+                notifications.error("Automatic repair failed", getErrorMessage(ex));
+                UiExecutor.shared().dispatchToUi(() -> showRepairView(failure));
+            }
+        });
+    }
+
     private void attemptAutomaticRepair(
             Instance instance,
-            List<RepairView.RepairIssue> issues
+            List<RepairView.RepairIssue> issues,
+            LaunchFailure failure
     ) {
 
         RepairView.RepairIssue repairIssue = null;
@@ -2123,11 +2164,7 @@ public class LauncherView {
                                     getErrorMessage(ex)
                             );
 
-                            UiExecutor.shared().dispatchToUi(() ->
-                                    showPage(
-                                            Sidebar.Page.HOME
-                                    )
-                            );
+                            UiExecutor.shared().dispatchToUi(() -> showRepairView(failure));
                         }
 
             });
@@ -2228,11 +2265,7 @@ public class LauncherView {
                                 getErrorMessage(ex)
                         );
 
-                        UiExecutor.shared().dispatchToUi(() ->
-                                showPage(
-                                        Sidebar.Page.HOME
-                                )
-                        );
+                        UiExecutor.shared().dispatchToUi(() -> showRepairView(failure));
                     }
 
         });
