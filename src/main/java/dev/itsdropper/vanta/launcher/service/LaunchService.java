@@ -228,7 +228,7 @@ public class LaunchService {
                 // the transactional installer and ignores optional recommendations.
                 // This is controlled by the same auto-repair setting as Crash Lab.
                 if (LauncherSettings.isAutoRepairOnLaunchEnabled()) {
-                    List<dev.itsdropper.vanta.launcher.instance.InstalledModScanner.MissingDependency> repaired =
+                    List<dev.itsdropper.vanta.launcher.modrinth.InstalledModScanner.MissingDependency> repaired =
                             new ModrinthService().repairMissingRequiredDependencies(
                                     instance,
                                     progress -> System.out.println("[Vanta Auto Repair] " + progress)
