@@ -13,6 +13,14 @@ public final class RepairDiagnosticEngine {
                     Pattern.CASE_INSENSITIVE
             );
 
+    private static final Pattern REQUIRED_DEPENDENCY_UNRESOLVED =
+            Pattern.compile(
+                    "(required mod dependency .{1,200} (?:is missing|is still missing)|"
+                            + "required mod dependencies remain unresolved|"
+                            + "could not identify an exact modrinth project)",
+                    Pattern.CASE_INSENSITIVE
+            );
+
     private static final Pattern MISSING_FILE =
             Pattern.compile(
                     "\\[(?:[^\\]]+/)?ERROR\\].*"
@@ -205,6 +213,27 @@ public final class RepairDiagnosticEngine {
                 output.toLowerCase(
                         Locale.ROOT
                 );
+
+        /*
+         * =========================================================
+         * REQUIRED DEPENDENCY COULD NOT BE RESOLVED
+         * =========================================================
+         */
+
+        if (REQUIRED_DEPENDENCY_UNRESOLVED.matcher(text).find()) {
+            diagnoses.add(new RepairDiagnosis(
+                    FailureCategory.MOD_DEPENDENCY,
+                    RepairConfidence.AMBIGUOUS,
+                    "A required mod dependency could not be resolved",
+                    "Vanta detected a missing mandatory dependency but could not identify or install an exact compatible Modrinth project. The installation was not rebuilt because that would not resolve the missing mod.",
+                    findEvidence(output, "required mod dependency", "required mod dependencies", "exact Modrinth project"),
+                    List.of(
+                            "Check the requesting mod's documented dependency and supported loader.",
+                            "Install the exact dependency from its official project source.",
+                            "Keep the original mod files and retry after the dependency is available."
+                    )
+            ));
+        }
 
         /*
          * =========================================================
