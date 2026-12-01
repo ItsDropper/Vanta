@@ -530,8 +530,35 @@ public class LaunchService {
      * report. This is read-only and bounded so huge logs cannot stall repair
      * detection or consume unbounded memory.
      */
-    private String collectDiagnosticContext(String processOutput) {
-        return collectLaunchEvidence(processOutput, true);
+    private String collectDiagnosticContext(String processOutput, Set<String> previousCrashReports) {
+        StringBuilder combined = new StringBuilder();
+        appendDiagnosticText(combined, "PROCESS OUTPUT", processOutput, 120_000);
+
+        Instance instance = runningInstance;
+        if (instance == null || instance.getDirectory() == null) {
+            return combined.toString();
+        }
+
+        Path directory = instance.getDirectory();
+        appendDiagnosticFile(combined, "LATEST LOG", directory.resolve("logs").resolve("latest.log"), 180_000);
+        Path crashDirectory = directory.resolve("crash-reports");
+        if (!Files.isSymbolicLink(crashDirectory)
+                && Files.isDirectory(crashDirectory, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            try (Stream<Path> files = Files.list(crashDirectory)) {
+                files.filter(path -> !Files.isSymbolicLink(path)
+                                && Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                        .filter(path -> path.getFileName().toString().endsWith(".txt"))
+                        .filter(path -> previousCrashReports == null
+                                || !previousCrashReports.contains(path.getFileName().toString()))
+                        .sorted(Comparator.comparingLong(this::lastModified).reversed())
+                        .limit(2)
+                        .forEach(path -> appendDiagnosticFile(combined, "NEW CRASH REPORT", path, 100_000));
+            } catch (IOException failure) {
+                System.err.println("[Vanta Repair] Could not inspect new crash reports: "
+                        + failure.getClass().getSimpleName());
+            }
+        }
+        return combined.toString();
     }
 
     private String collectSuccessfulLaunchEvidence(String processOutput) {
@@ -778,7 +805,6 @@ public class LaunchService {
                 boolean intentionalClose;
                 Set<String> previousCrashReports;
                 String diagnosticContext;
-                String currentTestEvidence;
                 AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
 
                 synchronized (this) {
@@ -791,10 +817,9 @@ public class LaunchService {
                     startedAt = launchStartedAtMillis;
                     previousCrashReports = crashReportsBeforeLaunch;
                     intentionalClose = state == LaunchState.CLOSING;
-                    currentTestEvidence = collectSuccessfulLaunchEvidence(processOutput);
                     diagnosticContext = !intentionalClose && exitCode != 0
-                            ? collectDiagnosticContext(processOutput)
-                            : currentTestEvidence;
+                            ? collectDiagnosticContext(processOutput, previousCrashReports)
+                            : collectSuccessfulLaunchEvidence(processOutput);
 
                     if (failedInstance == null) {
                         failedInstance = runningInstance;
@@ -808,7 +833,7 @@ public class LaunchService {
                         try {
                             if (AutomaticModCrashRecovery.isActive(exitedInstance)) {
                                 recoveryResult = AutomaticModCrashRecovery.recordExit(
-                                        exitedInstance, exitCode, intentionalClose, currentTestEvidence);
+                                        exitedInstance, exitCode, intentionalClose, diagnosticContext);
                             } else if (!intentionalClose && exitCode != 0
                                     && AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
                                 // The original crash triggered a managed-only search.
