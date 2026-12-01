@@ -883,16 +883,25 @@ public class LaunchService {
                             : exitCode == 0
                             ? LaunchHistoryRepository.Outcome.SUCCEEDED
                             : LaunchHistoryRepository.Outcome.FAILED;
-                    String historyMessage = automaticTest && intentionalClose
-                            ? "Automatic mod isolation was cancelled by the user."
-                            : automaticTest
-                            ? exitCode == 0
-                            ? "Automatic mod isolation test completed without reproducing the crash."
-                            : "Automatic mod isolation test reproduced the diagnosed crash."
-                            : outcome == LaunchHistoryRepository.Outcome.FAILED
-                            ? (lastFailure == null ? "Minecraft exited unexpectedly" : lastFailure.title())
-                            : outcome == LaunchHistoryRepository.Outcome.STOPPED
-                            ? "Minecraft was closed by the user." : "Minecraft exited normally.";
+                    String historyMessage;
+                    if (automaticTest && intentionalClose) {
+                        historyMessage = "Automatic mod isolation was cancelled by the user.";
+                    } else if (recoveryResult == AutomaticModCrashRecovery.Result.INCONCLUSIVE) {
+                        historyMessage = "Automatic mod isolation stopped because the test failure did not match the original crash.";
+                    } else if (recoveryResult == AutomaticModCrashRecovery.Result.NOT_A_MOD) {
+                        historyMessage = "The original crash reproduced without Vanta-managed mods enabled.";
+                    } else if (automaticTest && recoveryResult == AutomaticModCrashRecovery.Result.NONE) {
+                        historyMessage = "Automatic mod isolation stopped after a recovery error.";
+                    } else if (automaticTest) {
+                        historyMessage = exitCode == 0
+                                ? "Automatic mod isolation test completed without reproducing the crash."
+                                : "Automatic mod isolation test reproduced the diagnosed crash.";
+                    } else {
+                        historyMessage = outcome == LaunchHistoryRepository.Outcome.FAILED
+                                ? (lastFailure == null ? "Minecraft exited unexpectedly" : lastFailure.title())
+                                : outcome == LaunchHistoryRepository.Outcome.STOPPED
+                                ? "Minecraft was closed by the user." : "Minecraft exited normally.";
+                    }
                     finishHistory(outcome, historyMessage, diagnosticContext, exitCode);
                 }
 
