@@ -778,6 +778,7 @@ public class LaunchService {
                 boolean intentionalClose;
                 Set<String> previousCrashReports;
                 String diagnosticContext;
+                String currentTestEvidence;
                 AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
 
                 synchronized (this) {
@@ -790,9 +791,10 @@ public class LaunchService {
                     startedAt = launchStartedAtMillis;
                     previousCrashReports = crashReportsBeforeLaunch;
                     intentionalClose = state == LaunchState.CLOSING;
+                    currentTestEvidence = collectSuccessfulLaunchEvidence(processOutput);
                     diagnosticContext = !intentionalClose && exitCode != 0
                             ? collectDiagnosticContext(processOutput)
-                            : collectSuccessfulLaunchEvidence(processOutput);
+                            : currentTestEvidence;
 
                     if (failedInstance == null) {
                         failedInstance = runningInstance;
@@ -806,7 +808,7 @@ public class LaunchService {
                         try {
                             if (AutomaticModCrashRecovery.isActive(exitedInstance)) {
                                 recoveryResult = AutomaticModCrashRecovery.recordExit(
-                                        exitedInstance, exitCode, intentionalClose, diagnosticContext);
+                                        exitedInstance, exitCode, intentionalClose, currentTestEvidence);
                             } else if (!intentionalClose && exitCode != 0
                                     && AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
                                 // The original crash triggered a managed-only search.
