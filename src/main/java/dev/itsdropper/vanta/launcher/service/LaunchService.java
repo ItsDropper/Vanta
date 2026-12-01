@@ -806,6 +806,7 @@ public class LaunchService {
                 Set<String> previousCrashReports;
                 String diagnosticContext;
                 AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
+                boolean automaticTest = false;
 
                 synchronized (this) {
                     if (minecraftProcess != process) {
@@ -831,7 +832,8 @@ public class LaunchService {
 
                     if (exitedInstance != null) {
                         try {
-                            if (AutomaticModCrashRecovery.isActive(exitedInstance)) {
+                            automaticTest = AutomaticModCrashRecovery.isActive(exitedInstance);
+                            if (automaticTest) {
                                 recoveryResult = AutomaticModCrashRecovery.recordExit(
                                         exitedInstance, exitCode, intentionalClose, diagnosticContext);
                             } else if (!intentionalClose && exitCode != 0
@@ -876,7 +878,10 @@ public class LaunchService {
                             diagnosticContext, exitCode);
                 }
 
-                if (exitCode != 0 && !intentionalClose && exitedInstance != null) {
+                if (exitCode != 0 && !intentionalClose && exitedInstance != null && !automaticTest) {
+                    // The initial crash is a user-visible case. Intermediate
+                    // bisection crashes are controlled experiments, not new cases
+                    // and should not produce repeated telemetry submissions.
                     recordCrashCase(diagnosticContext);
                     TelemetryService.reportMinecraftCrash(
                             exitedInstance.getDirectory(),
