@@ -883,7 +883,9 @@ public class LaunchService {
                             : exitCode == 0
                             ? LaunchHistoryRepository.Outcome.SUCCEEDED
                             : LaunchHistoryRepository.Outcome.FAILED;
-                    String historyMessage = automaticTest
+                    String historyMessage = automaticTest && intentionalClose
+                            ? "Automatic mod isolation was cancelled by the user."
+                            : automaticTest
                             ? exitCode == 0
                             ? "Automatic mod isolation test completed without reproducing the crash."
                             : "Automatic mod isolation test reproduced the diagnosed crash."
