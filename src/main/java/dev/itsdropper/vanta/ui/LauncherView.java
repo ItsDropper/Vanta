@@ -2132,24 +2132,25 @@ public class LauncherView {
                             System.out.println("[Vanta Repair] Updating Minecraft to " + targetVersion);
                             repairedInstance = InstanceInstaller.updateMinecraftVersion(
                                     repairedInstance, targetVersion);
-
-                            // Reconcile only Vanta-tracked Modrinth mods. Compatible
-                            // releases are updated and unavailable ones are disabled
-                            // through the existing reconciliation implementation.
-                            ModrinthService.ModReconciliationResult reconciliation =
-                                    modrinthService.reconcileManagedModsForCurrentVersion(
-                                            repairedInstance,
-                                            progress -> System.out.println("[Vanta Repair] " + progress)
-                                    );
-                            if (!reconciliation.failures().isEmpty()) {
-                                throw new IOException(
-                                        "Minecraft was updated, but some Vanta-managed mods could not be reconciled: "
-                                                + String.join(", ", reconciliation.failures())
-                                );
-                            }
-                            System.out.println("[Vanta Repair] Managed mods updated: "
-                                    + reconciliation.updated() + ", disabled: " + reconciliation.disabled());
                         }
+
+                        // Reconcile on every attempt, including a retry after a
+                        // previous version update partially reconciled the tracked
+                        // mods. The operation is idempotent and leaves untracked JARs
+                        // and previously disabled projects alone.
+                        ModrinthService.ModReconciliationResult reconciliation =
+                                modrinthService.reconcileManagedModsForCurrentVersion(
+                                        repairedInstance,
+                                        progress -> System.out.println("[Vanta Repair] " + progress)
+                                );
+                        if (!reconciliation.failures().isEmpty()) {
+                            throw new IOException(
+                                    "Some Vanta-managed mods could not be reconciled for Minecraft "
+                                            + targetVersion + ": " + String.join(", ", reconciliation.failures())
+                            );
+                        }
+                        System.out.println("[Vanta Repair] Managed mods updated: "
+                                + reconciliation.updated() + ", disabled: " + reconciliation.disabled());
                         continue;
                     }
 
