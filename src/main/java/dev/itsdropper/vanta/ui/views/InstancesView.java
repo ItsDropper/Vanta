@@ -33,11 +33,16 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import dev.itsdropper.vanta.launcher.instance.InstanceManager;
+import dev.itsdropper.vanta.launcher.instance.InstanceInstaller;
+import dev.itsdropper.vanta.launcher.instance.InstanceInstallationProgress;
+import dev.itsdropper.vanta.launcher.instance.MinecraftVersionResolver;
+import dev.itsdropper.vanta.launcher.instance.LoaderCompatibilityService;
 import dev.itsdropper.vanta.launcher.instance.InstanceBackupService;
 import dev.itsdropper.vanta.launcher.instance.VPackService;
 import dev.itsdropper.vanta.launcher.instance.InstanceRecoveryService;
 import dev.itsdropper.vanta.launcher.model.Instance;
 import dev.itsdropper.vanta.launcher.service.LaunchService;
+import dev.itsdropper.vanta.launcher.service.ModrinthService;
 import dev.itsdropper.vanta.launcher.service.InstanceUsageManager;
 import dev.itsdropper.vanta.launcher.service.MultiLaunchService;
 import dev.itsdropper.vanta.ui.components.IconView;
@@ -60,6 +65,8 @@ import java.util.List;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
@@ -106,6 +113,7 @@ public class InstancesView extends VBox {
 
     // Only the newest scan may replace the visible instance list.
     private long refreshRequestId;
+    private final Set<String> versionUpdatesInProgress = ConcurrentHashMap.newKeySet();
 
     public InstancesView(
             MultiLaunchService launchService,
@@ -1086,6 +1094,160 @@ public class InstancesView extends VBox {
                 : String.format(Locale.ROOT, Localization.text("instances.countMany"), count));
     }
 
+    private void changeMinecraftVersion(Instance instance) {
+        if (instance == null) return;
+        if ("Stein".equalsIgnoreCase(instance.getLoader())) {
+            new Alert(Alert.AlertType.INFORMATION,
+                    "Stein instances are pinned to Minecraft 1.8.9 and cannot change game versions.")
+                    .showAndWait();
+            return;
+        }
+        if (launchService.isRunning(instance)) {
+            new Alert(Alert.AlertType.WARNING,
+                    "Close this Minecraft instance before changing its game version.")
+                    .showAndWait();
+            return;
+        }
+        if (InstanceManager.isInstallationInProgress(instance)) {
+            new Alert(Alert.AlertType.WARNING,
+                    "This instance is already being installed or repaired.")
+                    .showAndWait();
+            return;
+        }
+        if (!versionUpdatesInProgress.add(instance.getId())) return;
+
+        statusLabel.setText("Loading Minecraft versions…");
+        UiExecutor.shared().execute(() -> {
+            try {
+                List<String> versions = MinecraftVersionResolver.getAllVersions();
+                UiExecutor.shared().dispatchToUi(() -> {
+                    if (versions == null || versions.isEmpty()) {
+                        versionUpdatesInProgress.remove(instance.getId());
+                        statusLabel.setText("Could not load Minecraft versions.");
+                        new Alert(Alert.AlertType.ERROR,
+                                "Mojang's version manifest did not contain any Minecraft versions.")
+                                .showAndWait();
+                        return;
+                    }
+
+                    String initial = versions.contains(instance.getMinecraftVersion())
+                            ? instance.getMinecraftVersion() : versions.get(0);
+                    ChoiceDialog<String> chooser = new ChoiceDialog<>(initial, versions);
+                    chooser.setTitle("Change Minecraft version");
+                    chooser.setHeaderText("Update " + instance.getName());
+                    chooser.setContentText("Minecraft version:");
+                    String targetVersion = chooser.showAndWait().orElse(null);
+                    if (targetVersion == null || targetVersion.equals(instance.getMinecraftVersion())) {
+                        versionUpdatesInProgress.remove(instance.getId());
+                        statusLabel.setText("");
+                        return;
+                    }
+
+                    Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                            "Vanta will rebuild the Minecraft runtime and loader for "
+                                    + targetVersion + ". Vanta-managed Modrinth mods will be updated "
+                                    + "when a compatible release exists; otherwise they will be disabled. "
+                                    + "Mods not installed through Vanta's Modrinth browser will be left untouched. "
+                                    + "A recovery point will be created before the change.",
+                            ButtonType.OK, ButtonType.CANCEL);
+                    confirmation.setTitle("Change Minecraft version");
+                    confirmation.setHeaderText("Change " + instance.getName()
+                            + " from " + instance.getMinecraftVersion() + " to " + targetVersion + "?");
+                    if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+                        versionUpdatesInProgress.remove(instance.getId());
+                        statusLabel.setText("");
+                        return;
+                    }
+
+                    statusLabel.setText("Checking loader compatibility for " + targetVersion + "…");
+                    UiExecutor.shared().execute(() -> performMinecraftVersionChange(instance, targetVersion));
+                });
+            } catch (Exception failure) {
+                UiExecutor.shared().dispatchToUi(() -> {
+                    versionUpdatesInProgress.remove(instance.getId());
+                    statusLabel.setText("Could not load Minecraft versions.");
+                    new Alert(Alert.AlertType.ERROR,
+                            "Could not load Minecraft versions: " + errorMessage(failure))
+                            .showAndWait();
+                });
+            }
+        });
+    }
+
+    private void performMinecraftVersionChange(Instance instance, String targetVersion) {
+        try {
+            LoaderCompatibilityService.Report report =
+                    LoaderCompatibilityService.checkMinecraftVersion(targetVersion);
+            LoaderCompatibilityService.Result loaderResult = report.results().get(instance.getLoader());
+            if (loaderResult == null || loaderResult.status() != LoaderCompatibilityService.Status.AVAILABLE) {
+                String reason = loaderResult == null
+                        ? "Vanta does not have a compatibility result for " + instance.getLoader() + "."
+                        : loaderResult.status() == LoaderCompatibilityService.Status.UNSUPPORTED
+                        ? instance.getLoader() + " does not support Minecraft " + targetVersion + "."
+                        : "Could not verify " + instance.getLoader()
+                        + " compatibility. Check your connection and try again.";
+                throw new IllegalStateException(reason);
+            }
+
+            String loaderVersion = "Vanilla".equalsIgnoreCase(instance.getLoader())
+                    ? null : loaderResult.loaderVersion();
+            if ("VantaLoader".equalsIgnoreCase(instance.getLoader())) {
+                loaderVersion = dev.itsdropper.vanta.launcher.instance.VantaLoaderInstaller
+                        .findLatestLoaderVersion();
+            }
+
+            java.util.concurrent.atomic.AtomicReference<Instance> updatedReference =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            final String resolvedLoaderVersion = loaderVersion;
+            InstanceInstallationProgress.withListener(update ->
+                    UiExecutor.shared().dispatchToUi(() ->
+                            statusLabel.setText(update.detail().isBlank()
+                                    ? "Updating Minecraft…" : update.detail())),
+                    () -> updatedReference.set(InstanceInstaller.updateMinecraftVersion(
+                            instance, targetVersion, resolvedLoaderVersion)));
+
+            Instance updated = updatedReference.get();
+            if (updated == null) {
+                throw new IllegalStateException("Minecraft version update completed without updated instance metadata.");
+            }
+
+            ModrinthService.ModReconciliationResult mods =
+                    new ModrinthService().reconcileManagedModsForCurrentVersion(updated,
+                            detail -> UiExecutor.shared().dispatchToUi(() -> statusLabel.setText(detail)));
+
+            UiExecutor.shared().dispatchToUi(() -> {
+                versionUpdatesInProgress.remove(instance.getId());
+                statusLabel.setText("Updated " + instance.getName() + " to Minecraft " + targetVersion
+                        + ". Mods updated: " + mods.updated() + "; disabled: " + mods.disabled() + ".");
+                refresh();
+                if (!mods.failures().isEmpty()) {
+                    new Alert(Alert.AlertType.WARNING,
+                            "Minecraft was updated, but Vanta could not reconcile "
+                                    + mods.failures().size() + " Modrinth-managed mod(s): "
+                                    + String.join(", ", mods.failures())
+                                    + ". Review those mods before launching the instance.")
+                            .showAndWait();
+                }
+            });
+        } catch (Exception failure) {
+            UiExecutor.shared().dispatchToUi(() -> {
+                versionUpdatesInProgress.remove(instance.getId());
+                statusLabel.setText("Minecraft version update failed.");
+                refresh();
+                new Alert(Alert.AlertType.ERROR,
+                        "Could not change Minecraft version: " + errorMessage(failure))
+                        .showAndWait();
+            });
+        }
+    }
+
+    private static String errorMessage(Throwable failure) {
+        String message = failure == null ? null : failure.getMessage();
+        return message == null || message.isBlank()
+                ? failure == null ? "Unknown error." : failure.getClass().getSimpleName()
+                : message;
+    }
+
     private void renderInstances(List<Instance> instances) {
 
         InstanceCard.Layout layout = viewControl.getValue() == null
@@ -1101,7 +1263,8 @@ public class InstancesView extends VBox {
                     () -> showRenamePopup(instance),
                     () -> showDuplicatePopup(instance),
                     () -> showIconPopup(instance),
-                    layout
+                    layout,
+                    () -> changeMinecraftVersion(instance)
             ));
         }
 
