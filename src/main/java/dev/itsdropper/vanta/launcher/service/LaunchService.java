@@ -223,10 +223,22 @@ public class LaunchService {
             LaunchData launchData;
 
             try {
-                // Launching is intentionally read-only with respect to the mods folder.
-                // Dependency resolution can download and replace jars, so it belongs
-                // to explicit install/repair actions rather than the launch hot path.
-                // Fabric remains responsible for reporting invalid mod combinations.
+                // Automatically resolve only mandatory dependencies declared by
+                // installed mod metadata. The existing Modrinth repair service uses
+                // the transactional installer and ignores optional recommendations.
+                // This is controlled by the same auto-repair setting as Crash Lab.
+                if (LauncherSettings.isAutoRepairOnLaunchEnabled()) {
+                    List<dev.itsdropper.vanta.launcher.instance.InstalledModScanner.MissingDependency> repaired =
+                            new ModrinthService().repairMissingRequiredDependencies(
+                                    instance,
+                                    progress -> System.out.println("[Vanta Auto Repair] " + progress)
+                            );
+                    if (!repaired.isEmpty()) {
+                        System.out.println("[Vanta Auto Repair] Installed "
+                                + repaired.size() + " required mod dependencies before launch.");
+                    }
+                }
+
                 // Refresh Mojang's version metadata and security-sensitive LWJGL
                 // artifacts before constructing the classpath or starting Java.
                 MinecraftSecurityUpdateService.refreshBeforeLaunch(instance);
