@@ -45,10 +45,11 @@ public final class AutomaticModCrashRecovery {
             return false;
         }
         String fingerprint = CrashCaseRepository.fingerprint(CrashCaseRepository.sanitize(evidence));
-        boolean modCrash = RepairDiagnosticEngine.diagnose(evidence).stream()
+        FailureCategory primaryCategory = RepairDiagnosticEngine.diagnose(evidence).stream()
                 .map(diagnosis -> diagnosis.category())
-                .anyMatch(category -> category == FailureCategory.MOD_CRASH
-                        || category == FailureCategory.MOD_MIXIN_FAILURE);
+                .findFirst().orElse(FailureCategory.UNKNOWN);
+        boolean modCrash = primaryCategory == FailureCategory.MOD_CRASH
+                || primaryCategory == FailureCategory.MOD_MIXIN_FAILURE;
         Path marker = markerFor(instance);
         Path lastAttempt = lastAttemptFor(instance);
         if (!modCrash || isActive(instance) || ModBisectService.hasSavedSearch(instance)
@@ -122,11 +123,13 @@ public final class AutomaticModCrashRecovery {
         }
 
         if (exitCode != 0) {
-            boolean sameModCrash = diagnosticEvidence != null
-                    && RepairDiagnosticEngine.diagnose(diagnosticEvidence).stream()
+            FailureCategory primaryCategory = diagnosticEvidence == null
+                    ? FailureCategory.UNKNOWN
+                    : RepairDiagnosticEngine.diagnose(diagnosticEvidence).stream()
                     .map(diagnosis -> diagnosis.category())
-                    .anyMatch(category -> category == FailureCategory.MOD_CRASH
-                            || category == FailureCategory.MOD_MIXIN_FAILURE);
+                    .findFirst().orElse(FailureCategory.UNKNOWN);
+            boolean sameModCrash = primaryCategory == FailureCategory.MOD_CRASH
+                    || primaryCategory == FailureCategory.MOD_MIXIN_FAILURE;
             if (!sameModCrash) {
                 session.get().stop();
                 Files.deleteIfExists(markerFor(instance));
