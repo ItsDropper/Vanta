@@ -31,6 +31,7 @@ public final class RepairCoordinator {
         if (userRequested || issues == null || issues.isEmpty()) return true;
 
         boolean sawSpecificIssue = false;
+        boolean sawInstallationIssue = false;
         for (RepairView.RepairIssue issue : issues) {
             if (issue == null) continue;
             String signature = ((issue.type() == null ? "" : issue.type()) + " "
@@ -59,15 +60,14 @@ public final class RepairCoordinator {
             if (signature.contains("missing library") || signature.contains("corrupt library")
                     || signature.contains("missing asset") || signature.contains("native")
                     || signature.contains("classpath") || signature.contains("installation")
-                    || signature.contains("corrupt archive") || signature.contains("loader metadata")
-                    || signature.contains("general diagnostic") || signature.contains("unknown")) {
-                return true;
+                    || signature.contains("corrupt archive") || signature.contains("loader metadata")) {
+                sawInstallationIssue = true;
             }
         }
 
         // Unknown failures receive a non-destructive integrity pass. Explicitly
         // identified non-installation failures do not trigger a pointless reinstall.
-        return !sawSpecificIssue;
+        return sawInstallationIssue || !sawSpecificIssue;
     }
 
     public static String explainNoAutomaticRepair(List<RepairView.RepairIssue> issues) {
