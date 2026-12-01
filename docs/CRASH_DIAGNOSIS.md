@@ -36,7 +36,7 @@ Redaction is best-effort, not a guarantee of anonymity. Inspect the sanitized ev
 
 A proposed model category is only a suggestion. A reviewer must explicitly confirm a category or reject the case. Confirmed labels and fix notes can be corrected later; rejected cases can be reopened for another review. Confirmed cases may include a short, sanitized note describing the fix that actually resolved the failure.
 
-Previously confirmed notes can appear in repair diagnostics for the same failure category. They are references only: Vanta does not execute free-text notes or assume they apply to every mod/loader version.
+When a later crash has the same sanitized fingerprint as a manually confirmed case, the confirmed category is fed back into the existing repair decision and its verified-fix references are shown in RepairView. This is exact-case evidence, not a general claim that every crash in the category has the same cause. Free-text notes remain advisory: Vanta does not execute them or assume they apply to every mod/loader version.
 
 ## Automatic repair and retry
 
