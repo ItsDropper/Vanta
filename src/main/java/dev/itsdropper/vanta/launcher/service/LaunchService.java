@@ -952,17 +952,17 @@ public class LaunchService {
     public synchronized void close() {
 
         automaticRecoveryGeneration++;
-        Instance recoveryInstance = runningInstance != null ? runningInstance : failedInstance;
-        if (recoveryInstance != null && AutomaticModCrashRecovery.isActive(recoveryInstance)) {
-            try {
-                AutomaticModCrashRecovery.cancel(recoveryInstance);
-            } catch (IOException recoveryFailure) {
-                System.err.println("[Vanta Auto Repair] Could not restore mods while closing: "
-                        + recoveryFailure.getClass().getSimpleName());
-            }
-        }
 
         if (!isRunning()) {
+            Instance recoveryInstance = runningInstance != null ? runningInstance : failedInstance;
+            if (recoveryInstance != null && AutomaticModCrashRecovery.isActive(recoveryInstance)) {
+                try {
+                    AutomaticModCrashRecovery.cancel(recoveryInstance);
+                } catch (IOException recoveryFailure) {
+                    System.err.println("[Vanta Auto Repair] Could not restore mods while closing: "
+                            + recoveryFailure.getClass().getSimpleName());
+                }
+            }
             Process finishedProcess = minecraftProcess;
             Integer exitCode = null;
             if (finishedProcess != null) {
@@ -1028,6 +1028,17 @@ public class LaunchService {
 
                             if (minecraftProcess ==
                                     process) {
+
+                                Instance closingInstance = runningInstance;
+                                if (closingInstance != null
+                                        && AutomaticModCrashRecovery.isActive(closingInstance)) {
+                                    try {
+                                        AutomaticModCrashRecovery.cancel(closingInstance);
+                                    } catch (IOException recoveryFailure) {
+                                        System.err.println("[Vanta Auto Repair] Could not restore mods after shutdown: "
+                                                + recoveryFailure.getClass().getSimpleName());
+                                    }
+                                }
 
                                 finishHistory(LaunchHistoryRepository.Outcome.STOPPED,
                                         "Minecraft was closed by the user.", getRecentOutput(), null);
