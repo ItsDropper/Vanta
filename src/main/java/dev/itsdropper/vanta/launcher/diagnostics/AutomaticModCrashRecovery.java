@@ -23,6 +23,7 @@ public final class AutomaticModCrashRecovery {
         NEXT_TEST,
         FIXED,
         NOT_A_MOD,
+        INCONCLUSIVE,
         CANCELLED
     }
 
@@ -103,8 +104,8 @@ public final class AutomaticModCrashRecovery {
      * Records the completed test. A non-zero exit means the crash reproduced;
      * a normal exit means this crash did not reproduce in that test.
      */
-    public static Result recordExit(Instance instance, int exitCode, boolean intentionalClose)
-            throws IOException {
+    public static Result recordExit(Instance instance, int exitCode, boolean intentionalClose,
+                                   String diagnosticEvidence) throws IOException {
         if (!isActive(instance)) {
             return Result.NONE;
         }
@@ -118,6 +119,19 @@ public final class AutomaticModCrashRecovery {
             session.get().stop();
             Files.deleteIfExists(markerFor(instance));
             return Result.CANCELLED;
+        }
+
+        if (exitCode != 0) {
+            boolean sameModCrash = diagnosticEvidence != null
+                    && RepairDiagnosticEngine.diagnose(diagnosticEvidence).stream()
+                    .map(diagnosis -> diagnosis.category())
+                    .anyMatch(category -> category == FailureCategory.MOD_CRASH
+                            || category == FailureCategory.MOD_MIXIN_FAILURE);
+            if (!sameModCrash) {
+                session.get().stop();
+                Files.deleteIfExists(markerFor(instance));
+                return Result.INCONCLUSIVE;
+            }
         }
 
         session.get().answer(exitCode == 0 ? Outcome.FINE : Outcome.PROBLEM);
