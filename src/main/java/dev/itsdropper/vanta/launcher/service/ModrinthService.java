@@ -381,10 +381,17 @@ public class ModrinthService {
 
         for (InstalledModRecord installed : InstalledModManager.load(instance)) {
             if (installed == null || installed.getProjectId() == null
-                    || installed.getProjectId().isBlank()
-                    || installed.getFilename() == null || installed.getFilename().isBlank()) {
+                    || installed.getProjectId().isBlank()) {
                 continue;
             }
+
+            // A previous graph update may already have refreshed this project
+            // as a dependency. Always reconcile the current registry entry.
+            InstalledModRecord current = InstalledModManager.findByProjectId(instance, installed.getProjectId());
+            if (current == null || current.getFilename() == null || current.getFilename().isBlank()) {
+                continue;
+            }
+            installed = current;
 
             Path installedPath = modsDirectory.resolve(installed.getFilename()).normalize();
             if (!installedPath.startsWith(modsDirectory) || Files.isSymbolicLink(installedPath)) {
