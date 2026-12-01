@@ -183,7 +183,7 @@ public class LaunchService {
             // installation transaction here, immediately before using the mods.
             if (dev.itsdropper.vanta.launcher.instance.InstanceManager.isInstallationInProgress(instance)) {
                 System.out.println("[Vanta Repair] Interrupted installation detected; rebuilding managed game files.");
-                dev.itsdropper.vanta.launcher.instance.InstanceRepairService.repair(instance);
+                instance = dev.itsdropper.vanta.launcher.instance.InstanceRepairService.repair(instance);
                 if (dev.itsdropper.vanta.launcher.instance.InstanceManager.isInstallationInProgress(instance)) {
                     throw new java.io.IOException("The interrupted installation could not be completed. Use Instance Repair before launching.");
                 }
@@ -263,7 +263,7 @@ public class LaunchService {
                                 + "Attempting automatic instance repair."
                 );
 
-                dev.itsdropper.vanta.launcher.instance.InstanceRepairService
+                instance = dev.itsdropper.vanta.launcher.instance.InstanceRepairService
                         .repair(instance);
 
                 // Repair can reinstall version metadata and native files. Re-run
