@@ -101,6 +101,36 @@ class AutomaticModCrashRecoveryTest {
         }
     }
 
+    @Test
+    void replacedJarWithTheSameFilenameIsNotTreatedAsVantaManaged() throws IOException {
+        boolean previousSetting = LauncherSettings.isAutoRepairOnLaunchEnabled();
+        LauncherSettings.setAutoRepairOnLaunchEnabled(true);
+        try {
+            Path directory = Files.createDirectories(temporaryDirectory.resolve("replaced-jar"));
+            Instance instance = new Instance(
+                    "replaced-jar-test", "Replaced jar test", "1.21.1",
+                    "Fabric", "0.16.0", directory);
+            Path mods = Files.createDirectories(directory.resolve("mods"));
+            createMod(mods.resolve("managed-a.jar"), "managed_a");
+            createMod(mods.resolve("managed-b.jar"), "managed_b");
+            InstalledModManager.save(instance, List.of(
+                    new InstalledModRecord("project-a", "v1", "managed_a", "1", "managed-a.jar"),
+                    new InstalledModRecord("project-b", "v1", "managed_b", "1", "managed-b.jar")
+            ));
+
+            // The filename is still registered, but its embedded identity has changed.
+            createMod(mods.resolve("managed-b.jar"), "user_replacement");
+
+            assertFalse(AutomaticModCrashRecovery.startForCrash(
+                    instance, "Mod managed_a failed to initialize during startup"));
+            assertFalse(AutomaticModCrashRecovery.isActive(instance));
+            assertTrue(Files.exists(mods.resolve("managed-a.jar")));
+            assertTrue(Files.exists(mods.resolve("managed-b.jar")));
+        } finally {
+            LauncherSettings.setAutoRepairOnLaunchEnabled(previousSetting);
+        }
+    }
+
     private static void createMod(Path file, String id) throws IOException {
         try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(file))) {
             jar.putNextEntry(new JarEntry("fabric.mod.json"));
