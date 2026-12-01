@@ -51,7 +51,8 @@ class AutomaticModCrashRecoveryTest {
             AutomaticModCrashRecovery.Result result;
             do {
                 int exitCode = Files.exists(mods.resolve("suspect.jar")) ? 1 : 0;
-                result = AutomaticModCrashRecovery.recordExit(instance, exitCode, false);
+                result = AutomaticModCrashRecovery.recordExit(instance, exitCode, false,
+                        "Mod suspect failed to initialize during startup");
             } while (result == AutomaticModCrashRecovery.Result.NEXT_TEST);
 
             assertEquals(AutomaticModCrashRecovery.Result.FIXED, result);
