@@ -72,11 +72,88 @@ public class MinecraftFileInstaller {
                         "client.jar"
                 );
 
-        downloadIfNeeded(
-                url,
-                target,
-                sha1
-        );
+        if (!reuseVerifiedClientJar(instance, target, sha1)) {
+            downloadIfNeeded(url, target, sha1);
+        }
+    }
+
+    /**
+     * Reuses an identical Minecraft client JAR from another Vanta instance.
+     * SHA-1 is checked against Mojang's signed version manifest before the
+     * copy is published, so version names or filenames are never trusted.
+     */
+    private static boolean reuseVerifiedClientJar(
+            Instance instance,
+            Path target,
+            String expectedSha1
+    ) {
+        if (instance == null || expectedSha1 == null
+                || !expectedSha1.matches("(?i)[0-9a-f]{40}")) {
+            return false;
+        }
+
+        try {
+            if (Files.isRegularFile(target) && expectedSha1.equalsIgnoreCase(calculateSha1(target))) {
+                return true;
+            }
+        } catch (Exception ignored) {
+            // A damaged current copy can still be recovered from another instance.
+        }
+
+        Path instancesRoot = MinecraftLocator.getInstancesDirectory();
+        if (instancesRoot == null || Files.isSymbolicLink(instancesRoot)
+                || !Files.isDirectory(instancesRoot)) {
+            return false;
+        }
+
+        try (var directories = Files.list(instancesRoot)) {
+            for (Path directory : directories
+                    .filter(path -> !Files.isSymbolicLink(path) && Files.isDirectory(path)).toList()) {
+                if (directory.toAbsolutePath().normalize()
+                        .equals(instance.getDirectory().toAbsolutePath().normalize())) {
+                    continue;
+                }
+
+                Path minecraftDirectory = directory.resolve("minecraft");
+                Path candidate = minecraftDirectory.resolve("client.jar");
+                if (Files.isSymbolicLink(minecraftDirectory)
+                        || Files.isSymbolicLink(candidate) || !Files.isRegularFile(candidate)) {
+                    continue;
+                }
+
+                Path temporary = target.resolveSibling(
+                        target.getFileName() + ".reuse-" + java.util.UUID.randomUUID());
+                try {
+                    if (!expectedSha1.equalsIgnoreCase(calculateSha1(candidate))) {
+                        continue;
+                    }
+                    Files.copy(candidate, temporary);
+                    if (!expectedSha1.equalsIgnoreCase(calculateSha1(temporary))) {
+                        continue;
+                    }
+                    try {
+                        Files.move(temporary, target,
+                                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                        Files.move(temporary, target,
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    System.out.println("[Vanta] Reused verified Minecraft client JAR from "
+                            + directory.getFileName());
+                    return true;
+                } catch (Exception candidateFailure) {
+                    System.err.println("[Vanta] Skipping unusable shared client JAR: "
+                            + candidateFailure.getMessage());
+                } finally {
+                    Files.deleteIfExists(temporary);
+                }
+            }
+        } catch (Exception scanFailure) {
+            System.err.println("[Vanta] Could not scan instances for a reusable client JAR: "
+                    + scanFailure.getMessage());
+        }
+        return false;
     }
 
     // =============================================================

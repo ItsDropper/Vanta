@@ -81,12 +81,14 @@ public final class VantaLoaderInstaller {
     }
 
     public static Path install(Instance instance) throws Exception {
+        return install(instance, instance == null ? null : instance.getLoaderVersion());
+    }
+
+    public static Path install(Instance instance, String selectedVersion) throws Exception {
         if (instance == null) throw new IllegalArgumentException("Instance cannot be null.");
         if (!"VantaLoader".equalsIgnoreCase(instance.getLoader())) {
             throw new IllegalArgumentException("Instance is not configured for VantaLoader.");
         }
-
-        String selectedVersion = instance.getLoaderVersion();
         if (selectedVersion == null || selectedVersion.isBlank()) {
             throw new IOException("VantaLoader instance is missing its pinned release version.");
         }

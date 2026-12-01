@@ -359,6 +359,114 @@ public class ModrinthService {
         }
     }
 
+    /**
+     * Reconciles only mods installed through Vanta's Modrinth browser after a
+     * Minecraft/loader change. Untracked JARs are deliberately untouched.
+     *
+     * A project with no release for the new game/loader is safely disabled;
+     * projects with a compatible release are moved to that release through
+     * the existing transactional Modrinth installer. Previously disabled
+     * projects remain disabled.
+     */
+    public ModReconciliationResult reconcileManagedModsForCurrentVersion(
+            Instance instance,
+            java.util.function.Consumer<String> progress
+    ) throws IOException, InterruptedException {
+        Objects.requireNonNull(instance, "instance");
+        java.util.function.Consumer<String> listener = progress == null ? ignored -> { } : progress;
+        Path modsDirectory = instance.getDirectory().resolve("mods").toAbsolutePath().normalize();
+        int updated = 0;
+        int disabled = 0;
+        List<String> failures = new ArrayList<>();
+
+        for (InstalledModRecord installed : InstalledModManager.load(instance)) {
+            if (installed == null || installed.getProjectId() == null
+                    || installed.getProjectId().isBlank()) {
+                continue;
+            }
+
+            // A previous graph update may already have refreshed this project
+            // as a dependency. Always reconcile the current registry entry.
+            InstalledModRecord current = InstalledModManager.findByProjectId(instance, installed.getProjectId());
+            if (current == null || current.getFilename() == null || current.getFilename().isBlank()) {
+                continue;
+            }
+            installed = current;
+
+            Path installedPath = modsDirectory.resolve(installed.getFilename()).normalize();
+            if (!installedPath.startsWith(modsDirectory) || Files.isSymbolicLink(installedPath)) {
+                failures.add(installed.getModId() == null ? installed.getProjectId() : installed.getModId());
+                continue;
+            }
+
+            try {
+                listener.accept("Checking " + (installed.getModId() == null
+                        ? installed.getProjectId() : installed.getModId()) + "…");
+                List<ModrinthVersion> versions = client.getVersions(installed.getProjectId());
+                if (versions == null || versions.isEmpty()) {
+                    throw new IOException("Modrinth returned no version data for project "
+                            + installed.getProjectId() + "; leaving the installed mod unchanged.");
+                }
+                ModrinthVersion compatible = catalog.findCompatibleVersion(
+                        versions, instance.getMinecraftVersion(), instance.getLoader());
+
+                if (compatible == null || compatible.getId() == null || compatible.getId().isBlank()) {
+                    String filename = installedPath.getFileName().toString();
+                    boolean alreadyDisabled = filename.toLowerCase(Locale.ROOT).endsWith(".jar.disabled");
+                    if (!alreadyDisabled && Files.isRegularFile(installedPath)
+                            && filename.toLowerCase(Locale.ROOT).endsWith(".jar")) {
+                        Path disabledPath = installedPath.resolveSibling(filename + ".disabled");
+                        if (Files.exists(disabledPath)) {
+                            throw new IOException("Cannot disable mod because the target filename already exists: "
+                                    + disabledPath.getFileName());
+                        }
+                        try {
+                            try {
+                                Files.move(installedPath, disabledPath, StandardCopyOption.ATOMIC_MOVE);
+                            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                                Files.move(installedPath, disabledPath);
+                            }
+                            InstalledModManager.add(instance, new InstalledModRecord(
+                                    installed.getProjectId(), installed.getVersionId(), installed.getModId(),
+                                    installed.getVersion(), disabledPath.getFileName().toString()));
+                            disabled++;
+                        } catch (IOException failure) {
+                            if (Files.exists(disabledPath) && !Files.exists(installedPath)) {
+                                try {
+                                    Files.move(disabledPath, installedPath);
+                                } catch (IOException rollbackFailure) {
+                                    failure.addSuppressed(rollbackFailure);
+                                }
+                            }
+                            throw failure;
+                        }
+                    }
+                    continue;
+                }
+
+                boolean artifactMissing = !Files.isRegularFile(installedPath);
+                if (artifactMissing || !compatible.getId().equals(installed.getVersionId())) {
+                    installTrackedModUpdate(instance,
+                            new ModUpdate(installed, compatible, artifactMissing),
+                            listener);
+                    updated++;
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw interrupted;
+            } catch (Exception failure) {
+                failures.add(installed.getModId() == null
+                        ? installed.getProjectId() : installed.getModId());
+                System.err.println("[Vanta Modrinth] Could not reconcile "
+                        + installed.getProjectId() + ": " + failure.getMessage());
+            }
+        }
+
+        return new ModReconciliationResult(updated, disabled, List.copyOf(failures));
+    }
+
+    public record ModReconciliationResult(int updated, int disabled, List<String> failures) { }
+
     public record ModUpdate(InstalledModRecord installed, ModrinthVersion latest, boolean artifactMissing) {}
 
     public record ResolvedMod(String projectId, ModrinthVersion version) {}
