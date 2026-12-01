@@ -9,6 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RepairDiagnosticEngineTest {
 
     @Test
+    void diagnosesUnresolvedMandatoryDependenciesWithoutMisclassifyingInstallationDamage() {
+        String output = "A required mod dependency 'example-api' declared by 'examplemod' "
+                + "is missing, and Vanta could not identify an exact Modrinth project. Minecraft was not started.";
+        assertCategory(output, FailureCategory.MOD_DEPENDENCY);
+    }
+
+    @Test
     void diagnosesMixinCompatibilityFailures() {
         assertCategory("org.spongepowered.asm.mixin.transformer.throwables.MixinApplyError: Mixin apply failed",
                 FailureCategory.MOD_MIXIN_FAILURE);
