@@ -149,7 +149,7 @@ public final class ElyByAuthService {
             throw new IOException("Ely.by authentication requires Minecraft 1.7.2 or newer.");
         }
         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("^(\\\\d+)\\\\.(\\\\d+)(?:\\\\.(\\\\d+))?")
+                .compile("^(\\d+)\\.(\\d+)(?:\\.(\\d+))?")
                 .matcher(minecraftVersion);
         if (!matcher.find()) {
             throw new IOException("Vanta cannot verify authlib-injector compatibility for Minecraft "
