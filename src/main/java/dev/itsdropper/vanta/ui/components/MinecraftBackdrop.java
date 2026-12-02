@@ -13,7 +13,6 @@ import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.util.Duration;
 
-import java.util.List;
 
 /**
  * Locally rendered Minecraft-inspired night landscape used as the launcher's
@@ -91,18 +90,16 @@ public final class MinecraftBackdrop extends StackPane {
         double auroraX = 0.18 + Math.sin(phase * Math.PI * 2.0) * 0.12;
         Color aurora = new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 0.13);
         g.setFill(new RadialGradient(0, 0, 0.5, 0.5, 0.5, true, CycleMethod.NO_CYCLE,
-                List.of(new Stop(0, aurora), new Stop(1, Color.TRANSPARENT))));
+                new Stop(0, aurora), new Stop(1, Color.TRANSPARENT)));
         g.fillOval(w * (auroraX - 0.18), h * 0.02, w * 0.78, h * 0.50);
 
         // Moonlight breathes very slightly; the period is long enough to read
         // as atmosphere rather than a visible pulse.
         double moonAlpha = 0.66 + Math.sin(phase * Math.PI * 2.0) * 0.035;
         g.setFill(new RadialGradient(0, 0, 0.5, 0.5, 0.5, true, CycleMethod.NO_CYCLE,
-                List.of(
-                        new Stop(0, Color.rgb(220, 226, 195, moonAlpha)),
-                        new Stop(0.35, Color.rgb(220, 226, 195, 0.10)),
-                        new Stop(1, Color.TRANSPARENT)
-                )));
+                new Stop(0, Color.rgb(220, 226, 195, moonAlpha)),
+                new Stop(0.35, Color.rgb(220, 226, 195, 0.10)),
+                new Stop(1, Color.TRANSPARENT)));
         g.fillOval(w * 0.78, h * 0.08, h * 0.28, h * 0.28);
         g.setFill(Color.rgb(220, 235, 225, 0.62));
         double[][] stars = {
