@@ -151,11 +151,11 @@ public final class ThemeManager {
 
         int glassStrength = LauncherSettings.getGlassStrength();
         double glass = glassStrength / 100.0;
-        String glassWindow = withAlpha(Color.web(background), 1.0 - glass * 0.42);
-        String glassPage = withAlpha(Color.web(surface), 1.0 - glass * 0.32);
-        String glassCard = withAlpha(Color.web(raised), 1.0 - glass * 0.24);
-        String glassHover = withAlpha(Color.web(hoverSurface), 1.0 - glass * 0.20);
-        String glassInset = withAlpha(Color.web(background), 1.0 - glass * 0.28);
+        String glassWindow = withAlpha(Color.web(background), 1.0 - glass * 0.55);
+        String glassPage = withAlpha(Color.web(surface), 1.0 - glass * 0.45);
+        String glassCard = withAlpha(Color.web(raised), 1.0 - glass * 0.32);
+        String glassHover = withAlpha(Color.web(hoverSurface), 1.0 - glass * 0.27);
+        String glassInset = withAlpha(Color.web(background), 1.0 - glass * 0.40);
 
         node.setStyle(
                 "-fx-vantaaccent: " + effectiveAccent + ";" +
