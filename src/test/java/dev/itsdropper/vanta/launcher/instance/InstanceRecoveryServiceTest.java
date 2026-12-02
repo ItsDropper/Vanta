@@ -147,7 +147,7 @@ class InstanceRecoveryServiceTest {
 
         assertEquals(List.of("config/settings.json", "mods/example.jar"),
                 files.stream().map(InstanceRecoveryService.RecoveryFile::path).toList());
-        assertEquals("mod-content".length(), files.stream()
+        assertEquals((long) "mod-content".length(), files.stream()
                 .filter(file -> file.path().equals("mods/example.jar"))
                 .findFirst().orElseThrow().sizeBytes());
         assertEquals("mod-content", Files.readString(mods.resolve("example.jar")));
