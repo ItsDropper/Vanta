@@ -197,11 +197,13 @@ public final class ThemeManager {
     }
 
     private static String withAlpha(Color color, double alpha) {
-        return String.format("rgba(%d,%d,%d,%.3f)",
-                Math.round(color.getRed() * 255),
-                Math.round(color.getGreen() * 255),
-                Math.round(color.getBlue() * 255),
-                Math.max(0.0, Math.min(1.0, alpha)));
+        // CSS requires a dot decimal separator regardless of the host locale.
+        return "rgba("
+                + Math.round(color.getRed() * 255) + ","
+                + Math.round(color.getGreen() * 255) + ","
+                + Math.round(color.getBlue() * 255) + ","
+                + Double.toString(Math.max(0.0, Math.min(1.0, alpha)))
+                + ")";
     }
 
     /**
