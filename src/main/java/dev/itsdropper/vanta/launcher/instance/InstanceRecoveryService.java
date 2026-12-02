@@ -217,6 +217,7 @@ public final class InstanceRecoveryService {
             throw new IllegalArgumentException("Invalid recovery point identifier.");
         }
         Path recoveryDirectory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(recoveryDirectory, vantaDirectory);
         Path archive = recoveryDirectory.resolve(recoveryPointId + ".zip").normalize();
         if (!archive.startsWith(recoveryDirectory) || Files.isSymbolicLink(archive)
                 || !Files.isRegularFile(archive, LinkOption.NOFOLLOW_LINKS)) {
@@ -264,9 +265,11 @@ public final class InstanceRecoveryService {
             throw new IllegalArgumentException("Invalid recovery point identifier.");
         }
         Path recoveryDirectory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(recoveryDirectory, vantaDirectory);
         Path archive = recoveryDirectory.resolve(recoveryPointId + ".zip").normalize();
-        if (!archive.startsWith(recoveryDirectory) || !Files.isRegularFile(archive)) {
-            throw new IOException("Recovery point no longer exists.");
+        if (!archive.startsWith(recoveryDirectory) || Files.isSymbolicLink(archive)
+                || !Files.isRegularFile(archive, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Recovery point no longer exists or is unsafe.");
         }
         inspectArchive(archive);
 
@@ -681,6 +684,32 @@ public final class InstanceRecoveryService {
         if (vantaDirectory == null) throw new IllegalArgumentException("Vanta data directory is required.");
         return vantaDirectory.toAbsolutePath().normalize()
                 .resolve("recovery-points").resolve(instanceId).normalize();
+    }
+
+    /**
+     * Reject symlinked storage components before reading a recovery archive. Checking
+     * only the final ZIP is insufficient: a symlinked parent could redirect the
+     * restore outside Vanta's recovery-point directory.
+     */
+    private static void validateRecoveryStoragePath(Path recoveryDirectory, Path vantaDirectory)
+            throws IOException {
+        Path root = vantaDirectory.toAbsolutePath().normalize();
+        Path recoveryRoot = root.resolve("recovery-points").normalize();
+        if (Files.isSymbolicLink(root)
+                || (Files.exists(root, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("Vanta data directory is not a safe directory.");
+        }
+        if (Files.isSymbolicLink(recoveryRoot)
+                || (Files.exists(recoveryRoot, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isDirectory(recoveryRoot, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("Recovery-point storage directory is not safe.");
+        }
+        if (Files.isSymbolicLink(recoveryDirectory)
+                || (Files.exists(recoveryDirectory, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isDirectory(recoveryDirectory, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("Instance recovery-point directory is not safe.");
+        }
     }
 
     private static Path requireInstanceDirectory(Instance instance) throws IOException {
