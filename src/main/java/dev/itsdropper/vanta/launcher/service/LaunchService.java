@@ -553,6 +553,14 @@ public class LaunchService {
                 }
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
+            } catch (RuntimeException terminationFailure) {
+                synchronized (this) {
+                    if (automaticModTestCompletionRequestedFor == process) {
+                        automaticModTestCompletionRequestedFor = null;
+                    }
+                }
+                System.err.println("[Vanta Auto Repair] Could not close the temporary mod-test process: "
+                        + terminationFailure.getClass().getSimpleName());
             }
         }, "Vanta-Automatic-Mod-Test-Stability");
         verifier.setDaemon(true);
