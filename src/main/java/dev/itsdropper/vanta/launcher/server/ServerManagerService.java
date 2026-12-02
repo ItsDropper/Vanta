@@ -172,6 +172,30 @@ public final class ServerManagerService implements AutoCloseable {
         return new Snapshot(copy(p), rt.state, rt.exitCode, rt.lastExitReason);
     }
 
+    /**
+     * Runs a filesystem operation while holding the same per-server lock used
+     * by start(). This prevents a server from starting halfway through plugin
+     * installation or removal.
+     */
+    public <T> T withServerStopped(String id, StoppedOperation<T> operation)
+            throws IOException, InterruptedException {
+        Objects.requireNonNull(operation, "operation");
+        RuntimeState rt = runtime.computeIfAbsent(id, ignored -> new RuntimeState());
+        synchronized (rt) {
+            Snapshot current = snapshot(id);
+            if ((rt.process != null && rt.process.isAlive())
+                    || (current.state() != State.STOPPED && current.state() != State.CRASHED)) {
+                throw new IllegalStateException("Stop the server before managing its plugins.");
+            }
+            return operation.run();
+        }
+    }
+
+    @FunctionalInterface
+    public interface StoppedOperation<T> {
+        T run() throws IOException, InterruptedException;
+    }
+
     public void start(String id) throws IOException {
         Profile p = profile(id).orElseThrow(() -> new IllegalArgumentException("Unknown server profile."));
         RuntimeState rt = runtime.computeIfAbsent(id, ignored -> new RuntimeState());

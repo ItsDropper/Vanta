@@ -251,6 +251,9 @@ public final class VantaSocialClient {
     private JsonObject authorized(String method, String path, JsonObject body, Account account)
             throws IOException, InterruptedException {
         if (account == null) throw new IOException("Sign in to a Minecraft account before using Vanta Social.");
+        if (!account.isMicrosoft()) {
+            throw new IOException("Vanta Social requires a Microsoft-authenticated Minecraft account. Offline profiles cannot authenticate online.");
+        }
         String token = ensureSession(account);
         HttpResponse<String> response = send(method, path, body, token);
         if (response.statusCode() == 401) {

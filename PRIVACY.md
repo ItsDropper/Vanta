@@ -8,7 +8,7 @@ This policy describes the intended privacy behavior of Vanta, an independently d
 
 Depending on the features you use, Vanta may process:
 
-- **Minecraft account and authentication data:** account identifiers, profile information returned by authentication services, and session/refresh credentials needed to keep you signed in.
+- **Minecraft account and authentication data:** account identifiers, profile information returned by authentication services, and session/refresh credentials needed to keep you signed in. If you choose Ely.by sign-in, Vanta sends the Ely.by username, password and optional two-factor code directly to Ely.by over HTTPS. The password and two-factor code are used only during that sign-in attempt and are not written to launcher files or the OS credential vault. The returned Ely.by session is stored in the OS credential vault.
 - **Local launcher and game data:** instance settings, installed mods and resource packs, logs, crash reports, screenshots, worlds, and other files you choose to keep in your instances.
 - **Diagnostic information:** local logs and error details created to help investigate failures.
 
@@ -39,7 +39,8 @@ Do not send logs, crash reports, screenshots, or configuration files to anyone w
 
 To provide its features, Vanta may connect to third-party services, including:
 
-- **Microsoft and Xbox/Minecraft services** for account authentication, profile/session validation, and Minecraft entitlement or game-related functionality.
+- **Microsoft and Xbox/Minecraft services** for Microsoft account authentication, profile/session validation, and Minecraft entitlement or game-related functionality.
+- **Ely.by** for optional Yggdrasil account authentication and session refresh. Ely.by receives the credentials you submit when you choose its sign-in provider. For Ely.by accounts, Vanta also downloads the unmodified authlib-injector Java agent from its official GitHub release and verifies its pinned SHA-256 digest before use.
 - **Modrinth** for supported project metadata, search, and downloads.
 - **Loader metadata and artifact hosts** for loader-specific version metadata, installers, Maven libraries, and bootstrap artifacts. Depending on the loader and version, this can include Fabric Meta, Quilt Meta, Ornithe Meta, Legacy Fabric metadata/Maven, NeoForged Maven, Forge installer repositories, LiteLoader's manifest/repository, GitHub release assets (including the official Stein installer and VantaLoader releases), NilLoader's Maven host, and the MCArchive host used for pinned Risugami's ModLoader patches.
 - **Configured Vanta release endpoints** to check for and obtain launcher updates.
@@ -47,7 +48,7 @@ To provide its features, Vanta may connect to third-party services, including:
 
 These requests are feature-dependent. The relevant service receives the information necessary to process each request and operates under its own privacy policy and terms. Vanta does not control third-party data practices. Network requests, service names, and behavior may change as the project evolves.
 
-Vanta does not ask you to give your Microsoft password directly to the launcher. Use only authentic builds and the official sign-in flow.
+Vanta does not ask you to give your Microsoft password directly to the launcher. Ely.by sign-in is a separate, optional provider flow; its password and two-factor code are sent to Ely.by and are not stored by Vanta. Use only authentic builds and the official sign-in flow.
 
 ## 4. Sharing
 

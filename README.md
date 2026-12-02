@@ -28,7 +28,7 @@ The goal is to make the complicated parts work properly, while keeping each Mine
 - **Back up automatically** — schedule full-instance ZIP backups, verify archives and configure retention.
 - **Investigate crashes** — keep local launch history, compare failed launches with earlier successful ones and get rule-based diagnostic suggestions.
 - **Manage servers** — create or import server profiles, run the process, use the console, edit properties, back up and restore.
-- **Manage accounts and skins** — use Microsoft's sign-in flow and the launcher skin tools.
+- **Manage accounts and skins** — use Microsoft or Ely.by authentication, local offline profiles, account switching and the Microsoft skin/cape tools. Ely.by skin textures are supplied by Ely.by in-game.
 - **Update and recover Vanta** — verify downloaded update packages, stage replacements and recover from failed updates.
 
 ## The technically interesting parts

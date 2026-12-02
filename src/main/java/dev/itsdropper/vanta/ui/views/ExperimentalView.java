@@ -236,9 +236,14 @@ public final class ExperimentalView extends VBox implements LauncherViewLifecycl
                     : Localization.text("experimental.social.ready"));
         }
 
-        boolean currentAccountVerified = currentAccount != null
+        if (currentAccount != null && !currentAccount.isMicrosoft()) {
+            socialLoginSucceededAccountId = null;
+            socialStatus.setText(Localization.text("experimental.social.microsoftRequired"));
+        }
+        boolean currentAccountVerified = currentAccount != null && currentAccount.isMicrosoft()
                 && currentAccount.getUuid().equals(socialLoginSucceededAccountId);
-        testSocialLogin.setDisable(currentAccount == null || socialTestInProgress || currentAccountVerified);
+        testSocialLogin.setDisable(currentAccount == null || !currentAccount.isMicrosoft()
+                || socialTestInProgress || currentAccountVerified);
     }
 
     private void refreshStatus() {
@@ -252,6 +257,7 @@ public final class ExperimentalView extends VBox implements LauncherViewLifecycl
                         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
                                 .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(refreshedAt))));
         refreshSession.setDisable(accountService.getCurrentAccount() == null
+                || accountService.getCurrentAccount().isOffline()
                 || health == AccountService.SessionHealth.CLOSED
                 || health == AccountService.SessionHealth.AUTHENTICATING
                 || health == AccountService.SessionHealth.REFRESHING);

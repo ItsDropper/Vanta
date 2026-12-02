@@ -184,6 +184,26 @@ public class InstancesView extends VBox {
         transferButton.setTooltip(new Tooltip("Backup, restore and transfer"));
         transferButton.setOnAction(event -> transferMenu.show(transferButton, Side.BOTTOM, 0, 6));
 
+        Button galleryButton = new Button(Localization.text("screenshots.gallery"));
+        galleryButton.getStyleClass().add("vanta-button-secondary");
+        galleryButton.setAccessibleText(Localization.text("screenshots.galleryAccessible"));
+        galleryButton.setTooltip(new Tooltip(Localization.text("screenshots.galleryHelp")));
+        galleryButton.setOnAction(event -> ScreenshotGalleryDialog.open(
+                getScene() == null ? null : getScene().getWindow(),
+                loadedInstances));
+
+        Button templatesButton = new Button(Localization.text("instances.templates"));
+        templatesButton.setGraphic(IconView.create(IconView.Type.PACKAGE, 16));
+        templatesButton.getStyleClass().add("vanta-button-secondary");
+        templatesButton.setAccessibleText(Localization.text("instances.templatesAccessible"));
+        templatesButton.setTooltip(new Tooltip(Localization.text("instances.templatesHelp")));
+        templatesButton.setOnAction(event -> InstanceTemplatesDialog.open(
+                getScene() == null ? null : getScene().getWindow(),
+                loadedInstances,
+                selectedId,
+                launchService,
+                this::refresh));
+
         Button createButton = new Button(Localization.text("common.createInstance"));
         createButton.setGraphic(IconView.create(IconView.Type.PLUS, 16));
         createButton.getStyleClass().add("vanta-button-primary");
@@ -201,6 +221,8 @@ public class InstancesView extends VBox {
                 "page-subtitle",
                 countLabel,
                 transferButton,
+                galleryButton,
+                templatesButton,
                 createButton
         );
 

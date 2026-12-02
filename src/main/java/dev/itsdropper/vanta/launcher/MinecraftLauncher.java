@@ -1,6 +1,7 @@
 package dev.itsdropper.vanta.launcher;
 
 import dev.itsdropper.vanta.launcher.account.Account;
+import dev.itsdropper.vanta.launcher.service.ElyByAuthService;
 import dev.itsdropper.vanta.launcher.java.JavaLocator;
 import dev.itsdropper.vanta.launcher.instance.RiftModMetadataCompatibility;
 import dev.itsdropper.vanta.security.RuntimeSecurityPolicy;
@@ -28,12 +29,12 @@ public class MinecraftLauncher {
     ) throws Exception {
 
         if (account == null) {
-            throw new IllegalArgumentException("A Microsoft account is required to launch Minecraft.");
+            throw new IllegalArgumentException("A Minecraft account is required to launch Minecraft.");
         }
         if (account.getUsername() == null || account.getUsername().isBlank()
                 || account.getUuid() == null || account.getUuid().isBlank()
-                || account.getAccessToken() == null || account.getAccessToken().isBlank()) {
-            throw new IllegalStateException("The active Microsoft account session is incomplete. Sign in again before launching.");
+                || account.getAccessTokenForLaunch() == null || account.getAccessTokenForLaunch().isBlank()) {
+            throw new IllegalStateException("The active Minecraft account identity is incomplete. Select or add a valid account before launching.");
         }
         if (data == null || data.minecraftDirectory == null) {
             throw new IllegalArgumentException("Minecraft launch data or instance directory is missing.");
@@ -128,6 +129,15 @@ public class MinecraftLauncher {
          * supplied by a mod or the user's JVM arguments.
          */
         command.add("-Djava.net.useSystemProxies=true");
+
+        // Ely.by uses the Yggdrasil protocol. The pinned upstream authlib
+        // injector redirects the game's auth/session endpoints to Ely.by.
+        if (account.isElyBy()) {
+            ElyByAuthService.requireSupportedMinecraftVersion(data.version);
+            Path authlibInjector = ElyByAuthService.ensureAuthlibInjector();
+            command.add("-Dauthlibinjector.noLogFile=true");
+            command.add("-javaagent:" + authlibInjector + "=https://authserver.ely.by");
+        }
 
         if ("VantaLoader".equalsIgnoreCase(data.loader)) {
             command.addAll(vantaLoaderJvmArguments(minecraft, data.version, data.minecraftMappings));
@@ -431,12 +441,12 @@ public class MinecraftLauncher {
             command.add("--accessToken");
     
             command.add(
-                    account.getAccessToken()
+                    account.getAccessTokenForLaunch()
             );
     
             command.add("--userType");
     
-            command.add("msa");
+            command.add(account.getUserType());
     
             // =============================================================
             // USER PROPERTIES
@@ -773,13 +783,13 @@ public class MinecraftLauncher {
             Path assetsDirectory
     ) {
         String uuid = account.getUuid().replace("-", "");
-        String session = "token:" + account.getAccessToken() + ":" + uuid;
+        String session = "token:" + account.getAccessTokenForLaunch() + ":" + uuid;
 
         java.util.Map<String, String> values = java.util.Map.ofEntries(
                 java.util.Map.entry("auth_player_name", account.getUsername()),
                 java.util.Map.entry("auth_session", session),
                 java.util.Map.entry("auth_uuid", uuid),
-                java.util.Map.entry("auth_access_token", account.getAccessToken()),
+                java.util.Map.entry("auth_access_token", account.getAccessTokenForLaunch()),
                 java.util.Map.entry("game_directory", gameDirectory.toString()),
                 java.util.Map.entry("game_assets",
                         assetsDirectory.resolve("virtual").resolve(
@@ -794,7 +804,7 @@ public class MinecraftLauncher {
                 java.util.Map.entry("version_type",
                         data.versionType == null || data.versionType.isBlank()
                                 ? "release" : data.versionType),
-                java.util.Map.entry("user_type", "msa"),
+                java.util.Map.entry("user_type", account.getUserType()),
                 java.util.Map.entry("user_properties", "{}")
         );
 

@@ -263,6 +263,54 @@ public class ModrinthService {
     }
 
     /**
+     * Returns every release compatible with the selected instance. The Modrinth
+     * API returns newest-first; preserve that order for the version picker.
+     */
+    public List<ModrinthVersion> getCompatibleVersions(Instance instance, String projectId)
+            throws IOException, InterruptedException {
+        Objects.requireNonNull(instance, "instance");
+        if (projectId == null || projectId.isBlank()) {
+            throw new IllegalArgumentException("A Modrinth project ID is required.");
+        }
+        List<ModrinthVersion> versions = client.getVersions(projectId);
+        if (versions == null || versions.isEmpty()) return List.of();
+        return versions.stream()
+                .filter(Objects::nonNull)
+                .filter(version -> version.getId() != null && !version.getId().isBlank())
+                .filter(version -> catalog.isCompatible(
+                        version, instance.getMinecraftVersion(), instance.getLoader()))
+                .toList();
+    }
+
+    /**
+     * Installs a user-selected historical or current release for a Vanta-managed
+     * mod. It uses the normal transactional dependency installer and preserves
+     * the mod's enabled/disabled state.
+     */
+    public Path installTrackedModVersion(
+            Instance instance,
+            InstalledModRecord installed,
+            ModrinthVersion selected,
+            java.util.function.Consumer<String> progress
+    ) throws IOException, InterruptedException {
+        Objects.requireNonNull(instance, "instance");
+        if (installed == null || installed.getProjectId() == null || installed.getProjectId().isBlank()) {
+            throw new IOException("The installed mod is not linked to a Modrinth project.");
+        }
+        if (selected == null || selected.getId() == null || selected.getId().isBlank()) {
+            throw new IOException("Select a valid Modrinth version.");
+        }
+        if (selected.getProjectId() != null && !selected.getProjectId().isBlank()
+                && !installed.getProjectId().equals(selected.getProjectId())) {
+            throw new IOException("The selected release belongs to a different Modrinth project.");
+        }
+        if (!catalog.isCompatible(selected, instance.getMinecraftVersion(), instance.getLoader())) {
+            throw new IOException("The selected release is not compatible with this Minecraft version and loader.");
+        }
+        return installTrackedModUpdate(instance, new ModUpdate(installed, selected, false), progress);
+    }
+
+    /**
      * Finds newer Modrinth releases for mods installed through Vanta.
      * Untracked jars are deliberately left alone because Vanta cannot safely
      * identify their upstream project.

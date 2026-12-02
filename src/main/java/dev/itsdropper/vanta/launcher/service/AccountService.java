@@ -18,7 +18,7 @@ public class AccountService implements AutoCloseable {
 
 
     public enum SessionHealth {
-        NO_ACCOUNT, AUTHENTICATING, REFRESHING, READY, RETRY_WAIT, CANCELLED,
+        NO_ACCOUNT, AUTHENTICATING, REFRESHING, READY, OFFLINE_READY, RETRY_WAIT, CANCELLED,
         SIGN_IN_REQUIRED, ERROR, STORAGE_ERROR, CLOSED
     }
 
@@ -125,6 +125,31 @@ public class AccountService implements AutoCloseable {
              * unreachable. Background maintenance can retry without losing UI state.
              */
             setCurrentAccount(activeAccount);
+            if (activeAccount.isOffline()) {
+                maintenancePausedAccountId = null;
+                maintenanceRetryAfterMillis = 0L;
+                lastSuccessfulRefreshAt = 0L;
+                setSessionHealth(SessionHealth.OFFLINE_READY,
+                        "Offline profile is ready. Online-mode servers require an authenticated account.");
+                return activeAccount;
+            }
+            if (activeAccount.isElyBy()) {
+                startSessionMaintenance();
+                try {
+                    Account refreshed = ElyByAuthService.refresh(activeAccount);
+                    AccountManager.saveElyByAccount(refreshed);
+                    replaceAccount(refreshed);
+                    maintenancePausedAccountId = null;
+                    maintenanceRetryAfterMillis = 0L;
+                    setCurrentAccount(refreshed);
+                    lastSuccessfulRefreshAt = System.currentTimeMillis();
+                    setSessionHealth(SessionHealth.READY, "Ely.by session is ready.");
+                    return refreshed;
+                } catch (Exception failure) {
+                    updateElyByHealthForFailure(failure, activeAccount.getUuid());
+                    return activeAccount;
+                }
+            }
             startSessionMaintenance();
             setSessionHealth(SessionHealth.REFRESHING, "Refreshing the saved Microsoft session.");
             Account refreshedAccount;
@@ -206,6 +231,74 @@ public class AccountService implements AutoCloseable {
         }
     }
 
+    /** Authenticates an Ely.by account and persists only its encrypted refreshable session. */
+    public Account loginElyBy(String username, String password, String totp) throws Exception {
+        accountLock.lock();
+        try {
+            setSessionHealth(SessionHealth.AUTHENTICATING, "Signing in to Ely.by.");
+            final Account account;
+            try {
+                account = ElyByAuthService.authenticate(username, password, totp);
+                AccountManager.saveElyByAccount(account);
+            } catch (Exception failure) {
+                updateElyByHealthForFailure(failure, null);
+                throw failure;
+            }
+            replaceAccount(account);
+            try {
+                AccountManager.setActiveAccount(account.getUuid());
+            } catch (IOException failure) {
+                setSessionHealth(SessionHealth.STORAGE_ERROR,
+                        "The Ely.by account was saved, but its active selection could not be persisted.");
+                throw failure;
+            }
+            maintenancePausedAccountId = null;
+            maintenanceRetryAfterMillis = 0L;
+            lastSuccessfulRefreshAt = System.currentTimeMillis();
+            setCurrentAccount(account);
+            setSessionHealth(SessionHealth.READY, "Ely.by session is ready.");
+            startSessionMaintenance();
+            return account;
+        } finally {
+            accountLock.unlock();
+        }
+    }
+
+    /** Adds or selects a local offline profile without contacting an authentication service. */
+    public Account loginOffline(String username) throws IOException {
+        accountLock.lock();
+        try {
+            Account offline = Account.offline(username);
+            String requestedUsername = offline.getUsername();
+            Account existing = accounts.stream()
+                    .filter(Account::isOffline)
+                    .filter(account -> account.getUsername().equalsIgnoreCase(requestedUsername))
+                    .findFirst().orElse(null);
+            if (existing != null) {
+                offline = existing;
+            }
+            AccountManager.saveOfflineAccount(offline);
+            if (existing == null) accounts.add(offline);
+
+            try {
+                AccountManager.setActiveAccount(offline.getUuid());
+            } catch (IOException failure) {
+                setSessionHealth(SessionHealth.STORAGE_ERROR,
+                        "The offline profile was saved, but its active selection could not be persisted.");
+                throw failure;
+            }
+            maintenancePausedAccountId = null;
+            maintenanceRetryAfterMillis = 0L;
+            lastSuccessfulRefreshAt = 0L;
+            setCurrentAccount(offline);
+            setSessionHealth(SessionHealth.OFFLINE_READY,
+                    "Offline profile is ready. It can join only servers that allow offline-mode authentication.");
+            return offline;
+        } finally {
+            accountLock.unlock();
+        }
+    }
+
     // =============================================================
     // SWITCH ACCOUNT
     // =============================================================
@@ -227,6 +320,43 @@ public class AccountService implements AutoCloseable {
                         "Account not found: "
                                 + uuid
                 );
+            }
+
+            if (account.isOffline()) {
+                try {
+                    AccountManager.setActiveAccount(account.getUuid());
+                } catch (IOException failure) {
+                    setSessionHealth(SessionHealth.STORAGE_ERROR,
+                            "The offline profile could not be selected. The previous account remains active.");
+                    throw failure;
+                }
+                maintenancePausedAccountId = null;
+                maintenanceRetryAfterMillis = 0L;
+                lastSuccessfulRefreshAt = 0L;
+                setCurrentAccount(account);
+                setSessionHealth(SessionHealth.OFFLINE_READY,
+                        "Offline profile is ready. Online-mode servers require Microsoft authentication.");
+                return;
+            }
+
+            if (account.isElyBy()) {
+                setSessionHealth(SessionHealth.REFRESHING, "Refreshing the selected Ely.by account.");
+                try {
+                    Account refreshed = ElyByAuthService.refresh(account);
+                    AccountManager.saveElyByAccount(refreshed);
+                    AccountManager.setActiveAccount(refreshed.getUuid());
+                    replaceAccount(refreshed);
+                    maintenancePausedAccountId = null;
+                    maintenanceRetryAfterMillis = 0L;
+                    setCurrentAccount(refreshed);
+                    lastSuccessfulRefreshAt = System.currentTimeMillis();
+                    setSessionHealth(SessionHealth.READY, "Ely.by session is ready.");
+                    startSessionMaintenance();
+                    return;
+                } catch (Exception failure) {
+                    updateElyByHealthForFailure(failure, account.getUuid());
+                    throw failure;
+                }
             }
 
             /*
@@ -314,6 +444,33 @@ public class AccountService implements AutoCloseable {
                         "The active Minecraft account changed while the instance was being prepared. Launch again."
                 );
             }
+            if (account.isOffline()) {
+                setSessionHealth(SessionHealth.OFFLINE_READY,
+                        "Offline profile is ready. Online-mode servers require an authenticated account.");
+                return account;
+            }
+            if (account.isElyBy()) {
+                long tokenExpiry = account.getElyBySession().expiresAtEpochSeconds();
+                if (tokenExpiry > 0 && !account.getElyBySession().expiresWithin(300)) {
+                    setSessionHealth(SessionHealth.READY, "Ely.by session is valid.");
+                    return account;
+                }
+                setSessionHealth(SessionHealth.REFRESHING, "Refreshing Ely.by credentials before launch.");
+                try {
+                    Account refreshed = ElyByAuthService.refresh(account);
+                    AccountManager.saveElyByAccount(refreshed);
+                    replaceAccount(refreshed);
+                    currentAccount = refreshed;
+                    maintenancePausedAccountId = null;
+                    maintenanceRetryAfterMillis = 0L;
+                    lastSuccessfulRefreshAt = System.currentTimeMillis();
+                    setSessionHealth(SessionHealth.READY, "Ely.by session refreshed successfully.");
+                    return refreshed;
+                } catch (Exception failure) {
+                    updateElyByHealthForFailure(failure, account.getUuid());
+                    throw failure;
+                }
+            }
             if (!isSessionRefreshDue(account)) {
                 setSessionHealth(SessionHealth.READY, "Minecraft session is valid.");
                 return account;
@@ -361,7 +518,9 @@ public class AccountService implements AutoCloseable {
             }
             setSessionHealth(SessionHealth.REFRESHING, "Refreshing the active Minecraft session.");
             try {
-                Account refreshed = AuthManager.refresh(account);
+                Account refreshed = account.isElyBy()
+                        ? ElyByAuthService.refresh(account) : AuthManager.refresh(account);
+                if (refreshed.isElyBy()) AccountManager.saveElyByAccount(refreshed);
                 replaceAccount(refreshed);
                 maintenancePausedAccountId = null;
                 maintenanceRetryAfterMillis = 0L;
@@ -374,7 +533,8 @@ public class AccountService implements AutoCloseable {
             } catch (Exception failure) {
                 // Avoid repeated requests after a rejected refresh. A launch
                 // or explicit refresh is the next retry point.
-                updateHealthForFailure(failure);
+                if (account.isElyBy()) updateElyByHealthForFailure(failure, account.getUuid());
+                else updateHealthForFailure(failure);
                 System.err.println("[Vanta Auth] Background refresh failed: "
                         + failure.getClass().getSimpleName());
             }
@@ -384,9 +544,11 @@ public class AccountService implements AutoCloseable {
     }
 
     static boolean isSessionRefreshDue(Account account) {
-        return account != null
-                && account.getSession() != null
-                && account.getSession().isExpired();
+        if (account == null) return false;
+        if (account.isElyBy()) {
+            return account.getElyBySession() != null && account.getElyBySession().expiresWithin(300);
+        }
+        return account.isMicrosoft() && account.getSession() != null && account.getSession().isExpired();
     }
 
     @Override
@@ -431,9 +593,14 @@ public class AccountService implements AutoCloseable {
             if (closed) throw new IllegalStateException("Account service is closed.");
             Account account = currentAccount;
             if (account == null) throw new IllegalStateException("No active Minecraft account is available.");
+            if (account.isOffline()) {
+                throw new IllegalStateException("Offline profiles do not have online credentials to refresh.");
+            }
             setSessionHealth(SessionHealth.REFRESHING, "Refreshing Minecraft credentials on request.");
             try {
-                Account refreshed = AuthManager.refresh(account);
+                Account refreshed = account.isElyBy()
+                        ? ElyByAuthService.refresh(account) : AuthManager.refresh(account);
+                if (refreshed.isElyBy()) AccountManager.saveElyByAccount(refreshed);
                 replaceAccount(refreshed);
                 currentAccount = refreshed;
                 maintenancePausedAccountId = null;
@@ -442,11 +609,35 @@ public class AccountService implements AutoCloseable {
                 setSessionHealth(SessionHealth.READY, "Minecraft session refreshed successfully.");
                 return refreshed;
             } catch (Exception failure) {
-                updateHealthForFailure(failure);
+                if (account.isElyBy()) updateElyByHealthForFailure(failure, account.getUuid());
+                else updateHealthForFailure(failure);
                 throw failure;
             }
         } finally {
             accountLock.unlock();
+        }
+    }
+
+    private void updateElyByHealthForFailure(Throwable failure, String affectedAccountId) {
+        if (closed) {
+            setSessionHealth(SessionHealth.CLOSED, "Authentication maintenance has stopped.");
+            return;
+        }
+        String message = failure == null || failure.getMessage() == null
+                ? "" : failure.getMessage().toLowerCase(java.util.Locale.ROOT);
+        if (message.contains("rejected") || message.contains("expired")
+                || message.contains("invalid credentials") || message.contains("token")) {
+            maintenancePausedAccountId = affectedAccountId;
+            setSessionHealth(SessionHealth.SIGN_IN_REQUIRED,
+                    "Ely.by rejected the saved session. Sign in again to restore this account.");
+        } else if (ElyByAuthService.isTransientFailure(failure)) {
+            maintenanceRetryAfterMillis = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(5);
+            setSessionHealth(SessionHealth.RETRY_WAIT,
+                    "Ely.by is temporarily unavailable. The saved account was preserved.");
+        } else {
+            maintenanceRetryAfterMillis = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(5);
+            setSessionHealth(SessionHealth.ERROR,
+                    "Vanta could not refresh the Ely.by session. The saved account was preserved.");
         }
     }
 
@@ -570,8 +761,10 @@ public class AccountService implements AutoCloseable {
                 );
                 maintenancePausedAccountId = null;
                 maintenanceRetryAfterMillis = 0L;
-                setSessionHealth(SessionHealth.READY,
-                        "Another saved account is selected; freshness is checked before launch.");
+                setSessionHealth(nextAccount.isOffline() ? SessionHealth.OFFLINE_READY : SessionHealth.READY,
+                        nextAccount.isOffline()
+                                ? "Offline profile is ready. Online-mode servers require Microsoft authentication."
+                                : "Another saved account is selected; freshness is checked before launch.");
                 startSessionMaintenance();
 
             } else {
