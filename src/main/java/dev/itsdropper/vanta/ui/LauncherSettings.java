@@ -5,6 +5,9 @@ import dev.itsdropper.vanta.launcher.MinecraftLocator;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.UUID;
 import java.util.Properties;
 
 public final class LauncherSettings {
@@ -381,7 +384,7 @@ public final class LauncherSettings {
     /** Version (the "last updated" date) of the Privacy Policy the user accepted, or empty if none. */
     public static String getAcceptedPrivacyVersion() { return getString("legal.privacyVersion", ""); }
     public static String getLegalAcceptedAt() { return getString("legal.acceptedAt", ""); }
-    public static void recordLegalAcceptance(String termsVersion, String privacyVersion, String acceptedAt) {
+    public static synchronized void recordLegalAcceptance(String termsVersion, String privacyVersion, String acceptedAt) {
         Properties properties = load();
         properties.setProperty("legal.termsVersion", termsVersion);
         properties.setProperty("legal.privacyVersion", privacyVersion);
@@ -416,13 +419,13 @@ public final class LauncherSettings {
         }
     }
 
-    private static void setBoolean(String key, boolean value) {
+    private static synchronized void setBoolean(String key, boolean value) {
         Properties properties = load();
         properties.setProperty(key, Boolean.toString(value));
         save(properties);
     }
 
-    private static void setInt(String key, int value) {
+    private static synchronized void setInt(String key, int value) {
         Properties properties = load();
         properties.setProperty(key, Integer.toString(value));
         save(properties);
@@ -433,7 +436,7 @@ public final class LauncherSettings {
         return properties.getProperty(key, fallback);
     }
 
-    private static void setString(String key, String value) {
+    private static synchronized void setString(String key, String value) {
         Properties properties = load();
         properties.setProperty(key, value);
         save(properties);
@@ -442,11 +445,14 @@ public final class LauncherSettings {
     private static Properties load() {
         Properties properties = new Properties();
 
-        if (!Files.exists(SETTINGS_FILE)) {
+        // Settings are launcher-owned data. Never follow a redirected settings
+        // file into an unrelated location.
+        if (Files.isSymbolicLink(SETTINGS_FILE)
+                || !Files.isRegularFile(SETTINGS_FILE, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             return properties;
         }
 
-        try (var reader = Files.newBufferedReader(SETTINGS_FILE)) {
+        try (var reader = Files.newBufferedReader(SETTINGS_FILE, java.nio.charset.StandardCharsets.UTF_8)) {
             properties.load(reader);
         } catch (IOException ignored) {
         }
@@ -454,14 +460,34 @@ public final class LauncherSettings {
         return properties;
     }
 
-    private static void save(Properties properties) {
+    private static synchronized void save(Properties properties) {
+        Path temporary = null;
         try {
-            Files.createDirectories(SETTINGS_FILE.getParent());
+            Path parent = SETTINGS_FILE.getParent();
+            Files.createDirectories(parent);
+            temporary = parent.resolve(SETTINGS_FILE.getFileName() + "." + UUID.randomUUID() + ".tmp");
 
-            try (var writer = Files.newBufferedWriter(SETTINGS_FILE)) {
+            try (var writer = Files.newBufferedWriter(temporary, java.nio.charset.StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
                 properties.store(writer, "Vanta launcher settings");
             }
+
+            try {
+                Files.move(temporary, SETTINGS_FILE,
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(temporary, SETTINGS_FILE, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException ignored) {
+            // Settings are best-effort preferences; preserve the previous file
+            // rather than exposing a partially written replacement.
+        } finally {
+            if (temporary != null) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException ignored) {
+                }
+            }
         }
     }
 
