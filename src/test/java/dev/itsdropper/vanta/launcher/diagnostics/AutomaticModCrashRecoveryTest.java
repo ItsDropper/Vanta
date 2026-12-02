@@ -154,9 +154,15 @@ class AutomaticModCrashRecoveryTest {
             // The filename is still registered, but its embedded identity has changed.
             createMod(mods.resolve("managed-b.jar"), "user_replacement");
 
-            assertFalse(AutomaticModCrashRecovery.startForCrash(
+            // The replaced JAR is excluded, but the one still-verified managed
+            // candidate can safely be tested against the no-managed-mod baseline.
+            assertTrue(AutomaticModCrashRecovery.startForCrash(
                     instance, "Mod managed_a failed to initialize during startup"));
-            assertFalse(AutomaticModCrashRecovery.isActive(instance));
+            assertTrue(AutomaticModCrashRecovery.isActive(instance));
+            assertFalse(Files.exists(mods.resolve("managed-a.jar")));
+            assertTrue(Files.exists(mods.resolve("managed-a.jar.disabled")));
+            assertTrue(Files.exists(mods.resolve("managed-b.jar")));
+            AutomaticModCrashRecovery.cancel(instance);
             assertTrue(Files.exists(mods.resolve("managed-a.jar")));
             assertTrue(Files.exists(mods.resolve("managed-b.jar")));
         } finally {
