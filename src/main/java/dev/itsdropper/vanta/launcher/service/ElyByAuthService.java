@@ -29,7 +29,11 @@ public final class ElyByAuthService {
     private static final String AGENT_SHA256 =
             "9c7f4343e6c82034958ffb48c14a2cb0c85928be7283103ce17da00c6d5a7b10";
     private static final int AGENT_SIZE = 349_681;
-    private static final HttpClient HTTP = HttpClient.newBuilder()
+    private static final HttpClient AUTH_HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(15))
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build();
+    private static final HttpClient DOWNLOAD_HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
@@ -72,7 +76,7 @@ public final class ElyByAuthService {
                 .header("Content-Type", "application/json; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
                 .build();
-        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = AUTH_HTTP.send(request, HttpResponse.BodyHandlers.ofString());
         String body = response.body() == null ? "" : response.body();
         if (body.length() > 1_048_576) {
             throw new IOException("Ely.by returned an unexpectedly large authentication response.");
@@ -141,7 +145,14 @@ public final class ElyByAuthService {
 
     /** Downloads the pinned upstream Java agent and verifies its release digest before use. */
     public static Path ensureAuthlibInjector() throws IOException, InterruptedException {
-        Path directory = MinecraftLocator.getVantaDirectory().resolve("runtime").resolve("authlib-injector");
+        Path vantaDirectory = MinecraftLocator.getVantaDirectory();
+        Path runtimeDirectory = vantaDirectory.resolve("runtime");
+        Files.createDirectories(runtimeDirectory);
+        if (Files.isSymbolicLink(runtimeDirectory)
+                || !Files.isDirectory(runtimeDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Vanta runtime cache is not a regular directory.");
+        }
+        Path directory = runtimeDirectory.resolve("authlib-injector");
         Files.createDirectories(directory);
         if (Files.isSymbolicLink(directory) || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Authlib-injector cache is not a regular directory.");
@@ -156,7 +167,7 @@ public final class ElyByAuthService {
                 .timeout(Duration.ofSeconds(45))
                 .header("Accept", "application/octet-stream")
                 .GET().build();
-        HttpResponse<byte[]> response = HTTP.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> response = DOWNLOAD_HTTP.send(request, HttpResponse.BodyHandlers.ofByteArray());
         byte[] bytes = response.body();
         if (response.statusCode() != 200 || bytes == null || bytes.length != AGENT_SIZE) {
             throw new IOException("Could not download the pinned authlib-injector 1.2.8 release.");
