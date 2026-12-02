@@ -52,6 +52,9 @@ public class AccountManager {
             Account account
     ) throws IOException {
 
+        if (account == null || !account.isMicrosoft() || account.getSession() == null) {
+            throw new IllegalArgumentException("A Microsoft-authenticated account is required.");
+        }
         ensureAccountsDirectory();
 
         String uuid =
@@ -59,6 +62,12 @@ public class AccountManager {
 
         Path file =
                 getAccountFile(uuid);
+        if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            Account existing = loadAccount(uuid);
+            if (existing != null && existing.isOffline()) {
+                throw new IOException("A local offline profile already uses this account identifier.");
+            }
+        }
 
         System.out.println(
                 "Saving Vanta account: "
@@ -94,10 +103,8 @@ public class AccountManager {
         JsonObject json =
                 new JsonObject();
 
-        json.addProperty(
-                "version",
-                1
-        );
+        json.addProperty("version", 2);
+        json.addProperty("type", "microsoft");
 
         json.addProperty(
                 "encryptedSession",
@@ -112,6 +119,30 @@ public class AccountManager {
         System.out.println(
                 "Account saved successfully."
         );
+    }
+
+    /** Saves a local offline profile without creating or storing credentials. */
+    public static void saveOfflineAccount(Account account) throws IOException {
+        if (account == null || !account.isOffline()) {
+            throw new IllegalArgumentException("A local offline profile is required.");
+        }
+        ensureAccountsDirectory();
+        String uuid = normalizeAccountId(account.getUuid());
+        Path file = getAccountFile(uuid);
+        if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            Account existing = loadAccount(uuid);
+            if (existing == null || !existing.isOffline()
+                    || !account.getUsername().equals(existing.getUsername())) {
+                throw new IOException("Another Minecraft identity already uses this account identifier.");
+            }
+        }
+
+        JsonObject json = new JsonObject();
+        json.addProperty("version", 2);
+        json.addProperty("type", "offline");
+        json.addProperty("username", account.getUsername());
+        json.addProperty("uuid", uuid);
+        atomicWrite(file, json.toString());
     }
 
     // =============================================================
@@ -322,7 +353,10 @@ public class AccountManager {
         try {
             JsonObject stored = JsonParser.parseString(
                     Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
-            if (!stored.has("encryptedSession") || !stored.get("encryptedSession").isJsonPrimitive()
+            String type = stored.has("type") ? stored.get("type").getAsString() : "microsoft";
+            if ("offline".equalsIgnoreCase(type)) return null;
+            if (!"microsoft".equalsIgnoreCase(type)
+                    || !stored.has("encryptedSession") || !stored.get("encryptedSession").isJsonPrimitive()
                     || !stored.getAsJsonPrimitive("encryptedSession").isString()) {
                 throw new IOException("Account file has no valid credential reference: " + file.getFileName());
             }
@@ -442,20 +476,36 @@ public class AccountManager {
                         content
                 ).getAsJsonObject();
 
-        if (!json.has(
-                "encryptedSession"
-        )) {
-
-            throw new IOException(
-                    "Account file is not encrypted: "
-                            + file
-            );
+        String type = json.has("type") ? json.get("type").getAsString() : "microsoft";
+        if ("offline".equalsIgnoreCase(type)) {
+            if (!json.has("username") || !json.has("uuid")) {
+                throw new IOException("Offline account metadata is incomplete: " + file.getFileName());
+            }
+            Account offline;
+            try {
+                offline = Account.offline(json.get("username").getAsString());
+                String storedUuid = normalizeAccountId(json.get("uuid").getAsString());
+                if (!offline.getUuid().equals(storedUuid)) {
+                    throw new IOException("Offline account UUID does not match its username: " + file.getFileName());
+                }
+            } catch (IllegalArgumentException invalid) {
+                throw new IOException("Offline account metadata is invalid: " + file.getFileName(), invalid);
+            }
+            if (file.getParent() != null && file.getParent().equals(ACCOUNTS_DIRECTORY)
+                    && !file.getFileName().toString().equals(offline.getUuid() + ".json")) {
+                throw new IOException("Offline account filename does not match its identity.");
+            }
+            return offline;
+        }
+        if (!"microsoft".equalsIgnoreCase(type)) {
+            throw new IOException("Unsupported Minecraft account type: " + type);
+        }
+        if (!json.has("encryptedSession") || !json.get("encryptedSession").isJsonPrimitive()
+                || !json.getAsJsonPrimitive("encryptedSession").isString()) {
+            throw new IOException("Microsoft account file has no encrypted session: " + file.getFileName());
         }
 
-        String encrypted =
-                json.get(
-                        "encryptedSession"
-                ).getAsString();
+        String encrypted = json.get("encryptedSession").getAsString();
 
         String decrypted;
 
