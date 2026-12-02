@@ -51,7 +51,7 @@ public class AuthManager {
      * profile is revalidated as part of its full-session refresh.
      */
     public static Account refresh(Account account) throws Exception {
-        if (account == null || account.getSession() == null) {
+        if (account == null || !account.isMicrosoft() || account.getSession() == null) {
             throw new IllegalArgumentException("A saved Minecraft session is required to refresh.");
         }
 
@@ -63,6 +63,9 @@ public class AuthManager {
     }
 
     public static Account login(Account savedAccount) throws Exception {
+        if (savedAccount != null && !savedAccount.isMicrosoft()) {
+            throw new IllegalArgumentException("Only Microsoft accounts can use the Microsoft authentication flow.");
+        }
         if (savedAccount != null) {
             StepFullJavaSession.FullJavaSession refreshedSession;
             try {
