@@ -250,7 +250,8 @@ public final class ServerPluginManagerService {
             URI uri = URI.create(value);
             if (!"https".equalsIgnoreCase(uri.getScheme())
                     || !"cdn.modrinth.com".equalsIgnoreCase(uri.getHost())
-                    || uri.getUserInfo() != null) {
+                    || uri.getUserInfo() != null || uri.getPort() != -1
+                    || uri.getRawPath() == null || uri.getRawPath().isBlank()) {
                 throw new IOException("Modrinth returned an untrusted plugin download URL.");
             }
             return uri;
@@ -263,8 +264,10 @@ public final class ServerPluginManagerService {
         if (value == null || value.isBlank() || value.length() > 180) {
             throw new IOException("Modrinth returned an invalid plugin filename.");
         }
-        String filename = Path.of(value).getFileName().toString()
-                .replaceAll("[^A-Za-z0-9._-]", "_");
+        if (value.contains("/") || value.contains("\\\\")) {
+            throw new IOException("Modrinth returned a plugin filename containing a path.");
+        }
+        String filename = value.replaceAll("[^A-Za-z0-9._-]", "_");
         if (filename.equals(".") || filename.equals("..")
                 || !filename.toLowerCase(Locale.ROOT).endsWith(".jar")) {
             throw new IOException("Modrinth release filename is not a safe JAR filename.");
