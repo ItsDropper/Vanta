@@ -117,8 +117,14 @@ public final class ScreenshotGalleryDialog {
                 Path directory = root.resolve("screenshots").normalize();
                 if (!directory.startsWith(root) || Files.isSymbolicLink(directory)
                         || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) continue;
-                Path realRoot = root.toRealPath();
-                Path realDirectory = directory.toRealPath();
+                final Path realRoot;
+                final Path realDirectory;
+                try {
+                    realRoot = root.toRealPath();
+                    realDirectory = directory.toRealPath();
+                } catch (IOException inaccessible) {
+                    continue;
+                }
                 if (!realDirectory.startsWith(realRoot)) continue;
                 try (var files = Files.list(directory)) {
                     for (Path file : files.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
