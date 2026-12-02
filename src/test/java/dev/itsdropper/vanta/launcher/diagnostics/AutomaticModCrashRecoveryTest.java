@@ -131,6 +131,74 @@ class AutomaticModCrashRecoveryTest {
         }
     }
 
+    @Test
+    void stableClientStartupCompletesATestEvenWhenVantaTerminatesTheProcess() throws IOException {
+        boolean previousSetting = LauncherSettings.isAutoRepairOnLaunchEnabled();
+        LauncherSettings.setAutoRepairOnLaunchEnabled(true);
+        try {
+            Path directory = Files.createDirectories(temporaryDirectory.resolve("stable-startup"));
+            Instance instance = new Instance(
+                    "stable-startup-test", "Stable startup test", "1.21.1",
+                    "Fabric", "0.16.0", directory);
+            Path mods = Files.createDirectories(directory.resolve("mods"));
+            createMod(mods.resolve("managed-a.jar"), "managed_a");
+            createMod(mods.resolve("managed-b.jar"), "managed_b");
+            InstalledModManager.save(instance, List.of(
+                    new InstalledModRecord("project-a", "v1", "managed_a", "1", "managed-a.jar"),
+                    new InstalledModRecord("project-b", "v1", "managed_b", "1", "managed-b.jar")
+            ));
+
+            assertTrue(AutomaticModCrashRecovery.startForCrash(
+                    instance, "Mod managed_a failed to initialize during startup"));
+            assertTrue(AutomaticModCrashRecovery.isSuccessfulClientStartupLine(
+                    "[Render thread/INFO]: Sound engine started"));
+            assertFalse(AutomaticModCrashRecovery.isSuccessfulClientStartupLine(
+                    "[main/INFO]: Loading Minecraft"));
+
+            AutomaticModCrashRecovery.Result result = AutomaticModCrashRecovery.recordExit(
+                    instance, 143, false, "Process terminated by Vanta after stable startup", true);
+
+            assertEquals(AutomaticModCrashRecovery.Result.NEXT_TEST, result);
+            assertTrue(AutomaticModCrashRecovery.isActive(instance));
+            AutomaticModCrashRecovery.cancel(instance);
+            assertTrue(Files.exists(mods.resolve("managed-a.jar")));
+            assertTrue(Files.exists(mods.resolve("managed-b.jar")));
+        } finally {
+            LauncherSettings.setAutoRepairOnLaunchEnabled(previousSetting);
+        }
+    }
+
+    @Test
+    void explicitUserCancellationWinsOverAQueuedSuccessfulStartup() throws IOException {
+        boolean previousSetting = LauncherSettings.isAutoRepairOnLaunchEnabled();
+        LauncherSettings.setAutoRepairOnLaunchEnabled(true);
+        try {
+            Path directory = Files.createDirectories(temporaryDirectory.resolve("user-cancel"));
+            Instance instance = new Instance(
+                    "user-cancel-test", "User cancellation test", "1.21.1",
+                    "Fabric", "0.16.0", directory);
+            Path mods = Files.createDirectories(directory.resolve("mods"));
+            createMod(mods.resolve("managed-a.jar"), "managed_a");
+            createMod(mods.resolve("managed-b.jar"), "managed_b");
+            InstalledModManager.save(instance, List.of(
+                    new InstalledModRecord("project-a", "v1", "managed_a", "1", "managed-a.jar"),
+                    new InstalledModRecord("project-b", "v1", "managed_b", "1", "managed-b.jar")
+            ));
+
+            assertTrue(AutomaticModCrashRecovery.startForCrash(
+                    instance, "Mod managed_a failed to initialize during startup"));
+            AutomaticModCrashRecovery.Result result = AutomaticModCrashRecovery.recordExit(
+                    instance, 143, true, "User closed Minecraft", true);
+
+            assertEquals(AutomaticModCrashRecovery.Result.CANCELLED, result);
+            assertFalse(AutomaticModCrashRecovery.isActive(instance));
+            assertTrue(Files.exists(mods.resolve("managed-a.jar")));
+            assertTrue(Files.exists(mods.resolve("managed-b.jar")));
+        } finally {
+            LauncherSettings.setAutoRepairOnLaunchEnabled(previousSetting);
+        }
+    }
+
     private static void createMod(Path file, String id) throws IOException {
         try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(file))) {
             jar.putNextEntry(new JarEntry("fabric.mod.json"));
