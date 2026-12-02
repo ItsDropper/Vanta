@@ -167,10 +167,10 @@ public final class ThemeManager {
                 "-fx-vantaaccent-a18: rgba(" + rgb + ",0.18);" +
                 "-fx-vantaaccent-a30: rgba(" + rgb + ",0.30);" +
                 "-fx-vantaaccent-a55: rgba(" + rgb + ",0.55);" +
-                "-fx-vantabg: " + background + ";" +
-                "-fx-vantasurface: " + surface + ";" +
-                "-fx-vantasurfaceraised: " + raised + ";" +
-                "-fx-vantasurfacehover: " + hoverSurface + ";" +
+                "-fx-vantabg: " + (glassEnabled ? glassWindow : background) + ";" +
+                "-fx-vantasurface: " + (glassEnabled ? glassPage : surface) + ";" +
+                "-fx-vantasurfaceraised: " + (glassEnabled ? glassCard : raised) + ";" +
+                "-fx-vantasurfacehover: " + (glassEnabled ? glassHover : hoverSurface) + ";" +
                 "-fx-vantaborder: " + border + ";" +
                 "-fx-vantatext: " + textColor + ";" +
                 "-fx-vantamuted: " + muted + ";" +
