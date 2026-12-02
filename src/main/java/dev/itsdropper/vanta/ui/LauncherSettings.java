@@ -505,7 +505,7 @@ public final class LauncherSettings {
         }
     }
 
-    private static void writeAtomically(Path destination, Properties properties) throws IOException {
+    static void writeAtomically(Path destination, Properties properties) throws IOException {
         Path parent = destination.toAbsolutePath().normalize().getParent();
         if (parent == null || destination.getFileName() == null) {
             throw new IOException("Settings destination has no parent directory.");
