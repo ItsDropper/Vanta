@@ -1047,16 +1047,13 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         confirm.setHeaderText("Replace current launcher settings");
         if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
 
-        Path settingsFile = MinecraftLocator.getVantaDirectory().resolve("settings.properties");
-        try {
-            Files.createDirectories(settingsFile.getParent());
-            Files.copy(selected.toPath(), settingsFile, StandardCopyOption.REPLACE_EXISTING);
+        if (!LauncherSettings.replaceSettings(parsed)) {
             NotificationManager manager = NotificationManager.getGlobal();
-            if (manager != null) manager.success("Settings imported", "Restart Vanta to apply every imported option consistently.");
-        } catch (IOException ex) {
-            NotificationManager manager = NotificationManager.getGlobal();
-            if (manager != null) manager.error("Import failed", ex.getMessage() == null ? "Could not replace the settings file." : ex.getMessage());
+            if (manager != null) manager.error("Import failed", "Could not safely replace the settings file.");
+            return;
         }
+        NotificationManager manager = NotificationManager.getGlobal();
+        if (manager != null) manager.success("Settings imported", "Restart Vanta to apply every imported option consistently.");
     }
 
     private void loadRollbackVersions(
