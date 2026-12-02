@@ -186,14 +186,6 @@ public final class ThemeManager {
                 // not reliably type custom inline lookup properties as Paint.
                 "-fx-background-color: " + (glassEnabled ? glassWindow : background) + ";"
         );
-        if (node.getStyleClass().contains("launcher") || node.getStyleClass().contains("vanta-ui-root")) {
-            System.out.println("[Vanta glass] " + node.getClass().getSimpleName()
-                    + " enabled=" + glassEnabled
-                    + " strength=" + glassStrength
-                    + " classes=" + node.getStyleClass()
-                    + " background=" + (glassEnabled ? glassWindow : background)
-                    + " inline=" + node.getStyle());
-        }
     }
 
     private static void toggleStyleClass(Node node, String styleClass, boolean enabled) {
