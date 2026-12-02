@@ -124,6 +124,14 @@ public final class ServerManagerView extends BorderPane implements AutoCloseable
         runtimeGrid.getColumnConstraints().addAll(col, col2, col2);
 
         FlowPane tools = new FlowPane(VantaUI.spacing(2), VantaUI.spacing(2));
+        Button plugins = actionButton(Localization.text("serverPlugins.manage"), IconView.Type.PACKAGE, "server-secondary");
+        plugins.setOnAction(event -> {
+            try {
+                ServerPluginManagerDialog.open(getScene() == null ? null : getScene().getWindow(), service, requireSelectedId());
+            } catch (Exception failure) {
+                error(Localization.text("serverPlugins.title"), failure.getMessage());
+            }
+        });
         Button properties = actionButton(Localization.text("serverManager.properties"), IconView.Type.SETTINGS, "server-secondary");
         Button backup = actionButton(Localization.text("serverManager.createBackup"), IconView.Type.PACKAGE, "server-secondary");
         Button restore = actionButton(Localization.text("serverManager.restoreBackup"), IconView.Type.REFRESH, "server-secondary");
@@ -137,7 +145,7 @@ public final class ServerManagerView extends BorderPane implements AutoCloseable
         players.setOnAction(event -> runCommand("list"));
         crashReport.setOnAction(event -> showCrashDiagnostics());
         remove.setOnAction(event -> removeProfile());
-        tools.getChildren().addAll(properties, backup, restore, players, crashReport, remove);
+        tools.getChildren().addAll(plugins, properties, backup, restore, players, crashReport, remove);
 
         console.setEditable(false);
         console.setWrapText(false);
