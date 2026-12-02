@@ -23,7 +23,6 @@ public final class MinecraftBackdrop extends Canvas {
     private double phase;
     private Color accent = Color.web("#7C9CFF");
     private boolean enabled;
-    private boolean reportedLayout;
 
     public MinecraftBackdrop() {
         getStyleClass().add("minecraft-backdrop");
@@ -69,12 +68,6 @@ public final class MinecraftBackdrop extends Canvas {
         if (!enabled) return;
         double w = getWidth(), h = getHeight();
         if (w <= 1 || h <= 1) return;
-        if (!reportedLayout) {
-            System.out.println("[Vanta ambience] canvas layout " + w + "x" + h
-                    + ", enabled=" + enabled + ", visible=" + isVisible());
-            reportedLayout = true;
-        }
-
         GraphicsContext g = getGraphicsContext2D();
         g.clearRect(0, 0, w, h);
         g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
