@@ -124,6 +124,8 @@ public class LauncherView {
         VantaUI.install(root);
 
         backdrop = new MinecraftBackdrop();
+        backdrop.widthProperty().bind(root.widthProperty());
+        backdrop.heightProperty().bind(root.heightProperty());
         backdrop.setAccent(ThemeManager.loadAccent());
         backdrop.setEnabled(
                 LauncherSettings.isAmbientSceneEnabled(),
