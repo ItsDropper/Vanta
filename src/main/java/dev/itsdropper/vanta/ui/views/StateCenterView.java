@@ -24,6 +24,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import dev.itsdropper.vanta.launcher.instance.InstanceManager;
 import dev.itsdropper.vanta.launcher.model.Instance;
+import dev.itsdropper.vanta.launcher.environment.EnvironmentDiagnosticService;
 import dev.itsdropper.vanta.launcher.environment.EnvironmentDriftReport;
 import dev.itsdropper.vanta.launcher.environment.EnvironmentLockfile;
 import dev.itsdropper.vanta.launcher.environment.EnvironmentLockfileService;
@@ -50,6 +51,8 @@ import java.util.Map;
 public final class StateCenterView extends VBox implements dev.itsdropper.vanta.ui.LauncherViewLifecycle {
     private final VBox instanceList = new VBox(VantaUI.spacing(2));
     private final EnvironmentLockfileService environmentLockfileService = new EnvironmentLockfileService();
+    private final EnvironmentDiagnosticService environmentDiagnosticService = new EnvironmentDiagnosticService();
+    private final VBox diagnosticList = new VBox(VantaUI.spacing(2));
     private final VBox sharedList = new VBox(VantaUI.spacing(2));
     private final ScrollPane instanceScroll = new ScrollPane(instanceList);
     private final Label overallTitle = new Label(Localization.text("state.ready"));
@@ -131,12 +134,21 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         Label sharedTitle = new Label(Localization.text("state.sharedResources"));
         sharedTitle.getStyleClass().add("state-section-title");
         VantaUI.styleText(sharedTitle, VantaUI.TextRole.SECTION_TITLE);
+        Label diagnosticsTitle = new Label("Launch diagnostics");
+        diagnosticsTitle.getStyleClass().add("state-section-title");
+        VantaUI.styleText(diagnosticsTitle, VantaUI.TextRole.SECTION_TITLE);
+        diagnosticList.setFillWidth(true);
+        VBox diagnosticsCard = new VBox(VantaUI.spacing(3), diagnosticsTitle, diagnosticList);
+        diagnosticsCard.getStyleClass().add("state-list-card");
+        diagnosticsCard.setPadding(new Insets(VantaUI.spacing(4)));
+        VantaUI.applySurface(diagnosticsCard, VantaUI.SurfaceRole.PANEL);
+
         VBox sharedCard = new VBox(VantaUI.spacing(3), sharedTitle, sharedList);
         sharedCard.getStyleClass().add("state-list-card");
         sharedCard.setPadding(new Insets(VantaUI.spacing(4)));
         VantaUI.applySurface(sharedCard, VantaUI.SurfaceRole.PANEL);
 
-        getChildren().addAll(heading, hero, section, listCard, sharedCard);
+        getChildren().addAll(heading, hero, section, listCard, diagnosticsCard, sharedCard);
 
         if (LauncherSettings.isAnimationsEnabled()) {
             AnimationUtils.slideFadeVertical(heading, 12);
@@ -170,6 +182,9 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                 "Run a scan to inspect installed instances, missing files, configuration drift and repairable issues.",
                 scanAction
         ));
+        diagnosticList.setAlignment(Pos.CENTER);
+        diagnosticList.getChildren().setAll(new EmptyState("⌕", "Launch diagnostics", "No diagnostic results yet",
+                "Read-only checks of Minecraft metadata, runtime files, loader components and Java requirements appear here after a scan."));
         sharedList.setAlignment(Pos.CENTER);
         sharedList.getChildren().setAll(new EmptyState(
                 "◇",
@@ -205,6 +220,7 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         sharedList.setAlignment(Pos.TOP_LEFT);
         instanceList.getChildren().clear();
         sharedList.getChildren().clear();
+        diagnosticList.getChildren().clear();
         liveInstanceCards.clear();
         liveSharedRows.clear();
 
