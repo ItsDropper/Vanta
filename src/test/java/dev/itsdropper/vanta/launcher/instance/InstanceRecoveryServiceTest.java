@@ -176,6 +176,8 @@ class InstanceRecoveryServiceTest {
         }
 
         assertThrows(java.io.IOException.class,
+                () -> InstanceRecoveryService.previewRecoveryPoint(instance, point.id(), temporaryDirectory));
+        assertThrows(java.io.IOException.class,
                 () -> InstanceRecoveryService.restoreRecoveryPoint(instance, point.id(), temporaryDirectory));
         assertEquals("keep-current", Files.readString(mods.resolve("current.jar")));
         assertEquals(0, InstanceRecoveryService.listRecoveryPoints(instance, temporaryDirectory).size(),
