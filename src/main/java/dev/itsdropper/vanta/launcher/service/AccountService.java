@@ -532,7 +532,8 @@ public class AccountService implements AutoCloseable {
             } catch (Exception failure) {
                 // Avoid repeated requests after a rejected refresh. A launch
                 // or explicit refresh is the next retry point.
-                updateHealthForFailure(failure);
+                if (account.isElyBy()) updateElyByHealthForFailure(failure, account.getUuid());
+                else updateHealthForFailure(failure);
                 System.err.println("[Vanta Auth] Background refresh failed: "
                         + failure.getClass().getSimpleName());
             }
