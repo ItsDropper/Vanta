@@ -158,6 +158,8 @@ public final class AnimationUtils {
     private static void restoreEntranceState(Node node) {
         Object scaleX = node.getProperties().remove(ENTRANCE_SCALE_X_KEY);
         Object scaleY = node.getProperties().remove(ENTRANCE_SCALE_Y_KEY);
+        if (scaleX == null && scaleY == null) return;
+
         node.setOpacity(1.0);
         node.setTranslateX(0.0);
         node.setTranslateY(0.0);
