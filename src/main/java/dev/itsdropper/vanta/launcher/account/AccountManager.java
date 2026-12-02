@@ -145,6 +145,31 @@ public class AccountManager {
         atomicWrite(file, json.toString());
     }
 
+    /** Saves an Ely.by Yggdrasil session in the platform credential vault. */
+    public static void saveElyByAccount(Account account) throws IOException {
+        if (account == null || !account.isElyBy() || account.getElyBySession() == null) {
+            throw new IllegalArgumentException("A valid Ely.by account is required.");
+        }
+        ensureAccountsDirectory();
+        String uuid = normalizeAccountId(account.getUuid());
+        Path file = getAccountFile(uuid);
+        if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            Account existing = loadAccount(uuid);
+            if (existing == null || !existing.isElyBy()
+                    || !existing.getUsername().equals(account.getUsername())) {
+                throw new IOException("Another Minecraft identity already uses this account identifier.");
+            }
+        }
+
+        String encrypted = CredentialManager.encrypt(
+                new com.google.gson.Gson().toJson(account.getElyBySession()), uuid);
+        JsonObject json = new JsonObject();
+        json.addProperty("version", 2);
+        json.addProperty("type", "elyby");
+        json.addProperty("encryptedSession", encrypted);
+        atomicWrite(file, json.toString());
+    }
+
     // =============================================================
     // LOAD ONE ACCOUNT
     // =============================================================
@@ -355,7 +380,7 @@ public class AccountManager {
                     Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
             String type = stored.has("type") ? stored.get("type").getAsString() : "microsoft";
             if ("offline".equalsIgnoreCase(type)) return null;
-            if (!"microsoft".equalsIgnoreCase(type)
+            if (!"microsoft".equalsIgnoreCase(type) && !"elyby".equalsIgnoreCase(type)
                     || !stored.has("encryptedSession") || !stored.get("encryptedSession").isJsonPrimitive()
                     || !stored.getAsJsonPrimitive("encryptedSession").isString()) {
                 throw new IOException("Account file has no valid credential reference: " + file.getFileName());
@@ -497,12 +522,12 @@ public class AccountManager {
             }
             return offline;
         }
-        if (!"microsoft".equalsIgnoreCase(type)) {
+        if (!"microsoft".equalsIgnoreCase(type) && !"elyby".equalsIgnoreCase(type)) {
             throw new IOException("Unsupported Minecraft account type: " + type);
         }
         if (!json.has("encryptedSession") || !json.get("encryptedSession").isJsonPrimitive()
                 || !json.getAsJsonPrimitive("encryptedSession").isString()) {
-            throw new IOException("Microsoft account file has no encrypted session: " + file.getFileName());
+            throw new IOException("Account file has no encrypted session: " + file.getFileName());
         }
 
         String encrypted = json.get("encryptedSession").getAsString();
@@ -525,20 +550,26 @@ public class AccountManager {
             );
         }
 
-        JsonObject sessionJson =
-                JsonParser.parseString(
-                        decrypted
-                ).getAsJsonObject();
+        if ("elyby".equalsIgnoreCase(type)) {
+            try {
+                dev.itsdropper.vanta.launcher.account.ElyBySession session =
+                        new com.google.gson.Gson().fromJson(decrypted,
+                                dev.itsdropper.vanta.launcher.account.ElyBySession.class);
+                Account account = Account.elyBy(session);
+                if (!normalizeAccountId(account.getUuid()).equals(normalizeAccountId(
+                        file.getFileName().toString().replaceFirst("(?i)\\\\.json$", "")))) {
+                    throw new IOException("Ely.by account filename does not match its profile UUID.");
+                }
+                return account;
+            } catch (RuntimeException invalid) {
+                throw new IOException("Stored Ely.by session is invalid: " + file.getFileName(), invalid);
+            }
+        }
 
+        JsonObject sessionJson = JsonParser.parseString(decrypted).getAsJsonObject();
         StepFullJavaSession.FullJavaSession session =
-                MinecraftAuth.JAVA_DEVICE_CODE_LOGIN
-                        .fromJson(
-                                sessionJson
-                        );
-
-        return new Account(
-                session
-        );
+                MinecraftAuth.JAVA_DEVICE_CODE_LOGIN.fromJson(sessionJson);
+        return new Account(session);
     }
 
     // =============================================================
