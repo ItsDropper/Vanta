@@ -305,9 +305,18 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                 }
 
                 final InstanceState finalState = state;
+                EnvironmentDiagnosticService.Report diagnosticReport = null;
+                try {
+                    diagnosticReport = environmentDiagnosticService.inspect(instance);
+                } catch (Throwable diagnosticFailure) {
+                    System.err.println("[State Center] Diagnostic inspection failed for "
+                            + safe(instance.getName(), "instance") + ": " + describeFailure(diagnosticFailure));
+                }
+                final EnvironmentDiagnosticService.Report finalDiagnosticReport = diagnosticReport;
                 UiExecutor.shared().dispatchToUi(() -> {
                     if (generation != scanGeneration) return;
                     replaceInstanceCard(instance, finalState);
+                    if (finalDiagnosticReport != null) replaceDiagnosticCard(instance, finalDiagnosticReport);
                     updateLiveSummary(instances.size(), healthy.get(), attention.get(), broken.get(),
                             completed.get(), totalTasks, brokenThings);
                 });
@@ -1029,6 +1038,78 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         right.getChildren().addAll(status, stats, baselineState, environmentActions);
         card.getChildren().addAll(icon, text, right);
         return card;
+    }
+
+    private void replaceDiagnosticCard(Instance instance, EnvironmentDiagnosticService.Report report) {
+        HBox card = new HBox(VantaUI.spacing(3));
+        card.getStyleClass().add("state-card");
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.setPadding(new Insets(VantaUI.spacing(3)));
+        VantaUI.applySurface(card, VantaUI.SurfaceRole.CARD);
+
+        VBox text = new VBox(4);
+        Label name = new Label(safe(instance.getName(), "Unnamed instance"));
+        name.getStyleClass().add("state-instance-name");
+        long errors = report.count(EnvironmentDiagnosticService.Severity.ERROR);
+        long warnings = report.count(EnvironmentDiagnosticService.Severity.WARNING);
+        long info = report.count(EnvironmentDiagnosticService.Severity.INFO);
+        Label summary = new Label(errors + " errors  •  " + warnings + " warnings  •  " + info + " informational");
+        summary.getStyleClass().add("state-instance-summary");
+        Label status = new Label(errors == 0 ? "NO LAUNCH BLOCKERS" : "LAUNCH ISSUES DETECTED");
+        status.getStyleClass().add(errors == 0 ? "state-status-healthy" : "state-status-broken");
+        text.getChildren().addAll(name, summary, status);
+        HBox.setHgrow(text, Priority.ALWAYS);
+
+        Button review = new Button("Review findings");
+        review.getStyleClass().add("state-environment-button");
+        review.setOnAction(event -> showEnvironmentDiagnostics(instance, report));
+        card.getChildren().addAll(text, review);
+        diagnosticList.getChildren().add(card);
+    }
+
+    private void showEnvironmentDiagnostics(Instance instance, EnvironmentDiagnosticService.Report report) {
+        Alert alert = new Alert(report.isHealthy() ? Alert.AlertType.INFORMATION : Alert.AlertType.WARNING);
+        alert.setTitle("Launch diagnostics");
+        alert.setHeaderText(safe(instance.getName(), "Instance") + " • "
+                + report.count(EnvironmentDiagnosticService.Severity.ERROR) + " error(s), "
+                + report.count(EnvironmentDiagnosticService.Severity.WARNING) + " warning(s)");
+        alert.setContentText("Read-only inspection at " + report.checkedAt() + ". No files were modified.");
+        String details = report.diagnostics().stream().map(item ->
+                "[" + item.severity() + "] " + item.code() + "\n" + item.message()
+                        + "\nRepairable by Vanta: " + (item.repairable() ? "yes" : "no")
+        ).collect(java.util.stream.Collectors.joining("\n\n"));
+        TextArea area = new TextArea(details.isBlank() ? "No findings." : details);
+        area.setEditable(false);
+        area.setWrapText(true);
+        area.setPrefColumnCount(76);
+        area.setPrefRowCount(Math.min(20, Math.max(5, report.diagnostics().size() * 3)));
+        alert.getDialogPane().setExpandableContent(area);
+        alert.show();
+    }
+
+    private boolean confirmInstanceRepair(Instance instance) {
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle("Review instance repair");
+        confirmation.setHeaderText("Repair " + safe(instance.getName(), "this instance") + "?");
+        confirmation.setContentText(
+                "Repair reinstalls Vanta-managed Minecraft and loader runtime files (client, libraries, "
+                        + "natives, assets and supported loader metadata). Before writing, Vanta creates "
+                        + "a verified recovery point for mods, configs, resource packs, shader packs and "
+                        + "loader profiles, plus a metadata rollback snapshot. Worlds and screenshots are "
+                        + "not part of that recovery point. User content is not intentionally removed. "
+                        + "This operation may download files and require network access."
+        );
+        return confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+    }
+
+    private boolean confirmSharedRepair(String name) {
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle("Review shared-resource repair");
+        confirmation.setHeaderText("Rebuild " + name + "?");
+        confirmation.setContentText("Vanta will verify and download launcher-managed shared "
+                + name.toLowerCase(java.util.Locale.ROOT) + ". This changes the shared cache used by instances; "
+                + "no instance worlds, mods or configuration files are targeted. Network access may be required.");
+        return confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
     }
 
     private void captureEnvironmentBaseline(
