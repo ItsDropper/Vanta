@@ -677,7 +677,10 @@ public final class InstanceRecoveryService {
         validateRecoveryStoragePath(directory, vantaDirectory);
         if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return;
         try (var files = Files.list(directory)) {
-            List<Path> archives = files.filter(path -> path.getFileName().toString().matches("[0-9]{13}-[a-f0-9]{8}\\.zip"))
+            List<Path> archives = files.filter(path ->
+                            path.getFileName().toString().matches("[0-9]{13}-[a-f0-9]{8}\\.zip")
+                                    && !Files.isSymbolicLink(path)
+                                    && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
                     .sorted(Comparator.comparing((Path path) -> path.getFileName().toString()).reversed())
                     .toList();
             for (int i = retention; i < archives.size(); i++) Files.deleteIfExists(archives.get(i));
