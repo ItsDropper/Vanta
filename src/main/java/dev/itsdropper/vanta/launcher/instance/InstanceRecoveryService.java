@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
@@ -50,6 +51,8 @@ public final class InstanceRecoveryService {
             long expandedBytes,
             int fileCount
     ) { }
+
+    public record RecoveryFile(String path, long sizeBytes) { }
 
     private InstanceRecoveryService() { }
 
@@ -195,6 +198,42 @@ public final class InstanceRecoveryService {
         points.sort(Comparator.comparingLong(RecoveryPoint::createdAtEpochMillis).reversed()
                 .thenComparing(RecoveryPoint::id, Comparator.reverseOrder()));
         return List.copyOf(points);
+    }
+
+    /**
+     * Returns the exact files contained in a recovery point without extracting or
+     * changing the instance. The archive is validated before its entries are exposed.
+     */
+    public static List<RecoveryFile> previewRecoveryPoint(Instance instance, String recoveryPointId)
+            throws IOException {
+        return previewRecoveryPoint(instance, recoveryPointId, MinecraftLocator.getVantaDirectoryPath());
+    }
+
+    static List<RecoveryFile> previewRecoveryPoint(
+            Instance instance, String recoveryPointId, Path vantaDirectory
+    ) throws IOException {
+        String instanceId = safeInstanceId(instance == null ? null : instance.getId());
+        if (recoveryPointId == null || !recoveryPointId.matches("[0-9]{13}-[a-f0-9]{8}")) {
+            throw new IllegalArgumentException("Invalid recovery point identifier.");
+        }
+        Path recoveryDirectory = recoveryDirectory(instanceId, vantaDirectory);
+        Path archive = recoveryDirectory.resolve(recoveryPointId + ".zip").normalize();
+        if (!archive.startsWith(recoveryDirectory) || Files.isSymbolicLink(archive)
+                || !Files.isRegularFile(archive, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Recovery point no longer exists or is unsafe.");
+        }
+        inspectArchive(archive);
+        List<RecoveryFile> files = new ArrayList<>();
+        try (ZipFile zip = new ZipFile(archive.toFile())) {
+            var entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (entry.isDirectory() || "recovery-point.txt".equals(entry.getName())) continue;
+                files.add(new RecoveryFile(entry.getName(), Math.max(0L, entry.getSize())));
+            }
+        }
+        files.sort(Comparator.comparing(RecoveryFile::path, String.CASE_INSENSITIVE_ORDER));
+        return List.copyOf(files);
     }
 
     /**
