@@ -107,6 +107,10 @@ public final class ElyByAuthService {
         if (body.length() > 1_048_576) {
             throw new IOException("Ely.by returned an unexpectedly large authentication response.");
         }
+        if (response.statusCode() == 408 || response.statusCode() == 425
+                || response.statusCode() == 429 || response.statusCode() >= 500) {
+            throw new TransientAuthenticationException(response.statusCode());
+        }
         JsonObject json = null;
         try {
             if (!body.isBlank()) json = JsonParser.parseString(body).getAsJsonObject();
@@ -114,10 +118,6 @@ public final class ElyByAuthService {
             throw new IOException("Ely.by returned an invalid authentication response.", malformed);
         }
         if (response.statusCode() != 200) {
-            if (response.statusCode() == 408 || response.statusCode() == 425
-                    || response.statusCode() == 429 || response.statusCode() >= 500) {
-                throw new TransientAuthenticationException(response.statusCode());
-            }
             String message = json != null && json.has("errorMessage")
                     ? json.get("errorMessage").getAsString() : "HTTP " + response.statusCode();
             if (response.statusCode() == 401 && message.toLowerCase(java.util.Locale.ROOT).contains("two factor")) {
