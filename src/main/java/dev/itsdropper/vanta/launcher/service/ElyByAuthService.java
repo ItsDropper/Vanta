@@ -143,6 +143,32 @@ public final class ElyByAuthService {
         }
     }
 
+    /** authlib-injector supports modern Authlib clients from Minecraft 1.7.2 onward. */
+    public static void requireSupportedMinecraftVersion(String minecraftVersion) throws IOException {
+        if (minecraftVersion == null) {
+            throw new IOException("Ely.by authentication requires Minecraft 1.7.2 or newer.");
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("^(\\\\d+)\\\\.(\\\\d+)(?:\\\\.(\\\\d+))?")
+                .matcher(minecraftVersion);
+        if (!matcher.find()) {
+            throw new IOException("Vanta cannot verify authlib-injector compatibility for Minecraft "
+                    + minecraftVersion + ".");
+        }
+        try {
+            int major = Integer.parseInt(matcher.group(1));
+            int minor = Integer.parseInt(matcher.group(2));
+            int patch = matcher.group(3) == null ? 0 : Integer.parseInt(matcher.group(3));
+            if (major < 1 || (major == 1 && (minor < 7 || (minor == 7 && patch < 2)))) {
+                throw new IOException("Ely.by authentication requires Minecraft 1.7.2 or newer. "
+                        + "This version uses pre-Authlib authentication.");
+            }
+        } catch (NumberFormatException invalid) {
+            throw new IOException("Vanta cannot verify authlib-injector compatibility for Minecraft "
+                    + minecraftVersion + ".", invalid);
+        }
+    }
+
     /** Downloads the pinned upstream Java agent and verifies its release digest before use. */
     public static Path ensureAuthlibInjector() throws IOException, InterruptedException {
         Path vantaDirectory = MinecraftLocator.getVantaDirectory();
