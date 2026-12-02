@@ -15,6 +15,10 @@ public final class LauncherSettings {
     private static final Path SETTINGS_FILE =
             MinecraftLocator.getVantaDirectory().resolve("settings.properties");
     private static volatile boolean animationsEnabledCache = getBoolean("animationsEnabled", true);
+    private static volatile String motionProfileCache = normalizeMotionProfile(getString("motionProfile", "Balanced"));
+    private static volatile boolean glassUiEnabledCache = getBoolean("glassUiEnabled", true);
+    private static volatile int glassStrengthCache = getInt("glassStrength", 62, 0, 100);
+    private static volatile boolean ambientSceneEnabledCache = getBoolean("ambientSceneEnabled", true);
 
     private LauncherSettings() {
     }
@@ -43,40 +47,48 @@ public final class LauncherSettings {
     }
 
     public static String getMotionProfile() {
-        String profile = getString("motionProfile", "Balanced");
-        return switch (profile) {
+        return motionProfileCache;
+    }
+
+    public static void setMotionProfile(String profile) {
+        String normalized = normalizeMotionProfile(profile);
+        if (normalized.equals(profile)) {
+            motionProfileCache = normalized;
+            setString("motionProfile", normalized);
+        }
+    }
+
+    private static String normalizeMotionProfile(String profile) {
+        return switch (profile == null ? "" : profile) {
             case "Subtle", "Balanced", "Expressive" -> profile;
             default -> "Balanced";
         };
     }
 
-    public static void setMotionProfile(String profile) {
-        if ("Subtle".equals(profile) || "Balanced".equals(profile) || "Expressive".equals(profile)) {
-            setString("motionProfile", profile);
-        }
-    }
-
     public static boolean isGlassUiEnabled() {
-        return getBoolean("glassUiEnabled", true);
+        return glassUiEnabledCache;
     }
 
     public static void setGlassUiEnabled(boolean enabled) {
+        glassUiEnabledCache = enabled;
         setBoolean("glassUiEnabled", enabled);
     }
 
     public static int getGlassStrength() {
-        return getInt("glassStrength", 62, 0, 100);
+        return glassStrengthCache;
     }
 
     public static void setGlassStrength(int strength) {
-        setInt("glassStrength", Math.max(0, Math.min(100, strength)));
+        glassStrengthCache = Math.max(0, Math.min(100, strength));
+        setInt("glassStrength", glassStrengthCache);
     }
 
     public static boolean isAmbientSceneEnabled() {
-        return getBoolean("ambientSceneEnabled", true);
+        return ambientSceneEnabledCache;
     }
 
     public static void setAmbientSceneEnabled(boolean enabled) {
+        ambientSceneEnabledCache = enabled;
         setBoolean("ambientSceneEnabled", enabled);
     }
 
@@ -473,6 +485,11 @@ public final class LauncherSettings {
         snapshot.putAll(replacement);
         try {
             writeAtomically(SETTINGS_FILE, snapshot);
+            animationsEnabledCache = Boolean.parseBoolean(snapshot.getProperty("animationsEnabled", "true"));
+            motionProfileCache = normalizeMotionProfile(snapshot.getProperty("motionProfile", "Balanced"));
+            glassUiEnabledCache = Boolean.parseBoolean(snapshot.getProperty("glassUiEnabled", "true"));
+            glassStrengthCache = parseBoundedInt(snapshot.getProperty("glassStrength"), 62, 0, 100);
+            ambientSceneEnabledCache = Boolean.parseBoolean(snapshot.getProperty("ambientSceneEnabled", "true"));
             return true;
         } catch (IOException failure) {
             return false;
@@ -482,6 +499,15 @@ public final class LauncherSettings {
     private static boolean getBoolean(String key, boolean fallback) {
         Properties properties = load();
         return Boolean.parseBoolean(properties.getProperty(key, Boolean.toString(fallback)));
+    }
+
+    private static int parseBoundedInt(String value, int fallback, int min, int max) {
+        if (value == null) return fallback;
+        try {
+            return Math.max(min, Math.min(max, Integer.parseInt(value.trim())));
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 
     private static int getInt(String key, int fallback, int min, int max) {
