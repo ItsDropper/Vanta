@@ -119,7 +119,7 @@ public final class ServerPluginManagerService {
             ModrinthVersion requestedVersion,
             Consumer<String> progress
     ) throws IOException, InterruptedException {
-        if (projectId == null || projectId.isBlank() || requestedVersion == null
+        if (projectId == null || !projectId.matches("[A-Za-z0-9]{1,64}") || requestedVersion == null
                 || requestedVersion.getId() == null || requestedVersion.getId().isBlank()) {
             throw new IllegalArgumentException("A plugin project and release are required.");
         }
@@ -270,6 +270,7 @@ public final class ServerPluginManagerService {
     }
 
     static URI validateDownloadUrl(String value) throws IOException {
+        if (value == null || value.isBlank()) throw new IOException("Modrinth returned an empty plugin download URL.");
         try {
             URI uri = URI.create(value);
             if (!"https".equalsIgnoreCase(uri.getScheme())
