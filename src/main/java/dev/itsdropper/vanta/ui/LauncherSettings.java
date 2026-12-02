@@ -405,6 +405,22 @@ public final class LauncherSettings {
                 reference == null ? "" : reference);
     }
 
+    /**
+     * Shared settings-file access for other UI services. All mutations must go
+     * through this method so read-modify-write operations cannot overwrite one
+     * another across LauncherSettings and ThemeManager.
+     */
+    static synchronized Properties loadSettingsSnapshot() {
+        return load();
+    }
+
+    static synchronized void updateSettings(java.util.function.Consumer<Properties> update) {
+        java.util.Objects.requireNonNull(update, "update");
+        Properties properties = load();
+        update.accept(properties);
+        save(properties);
+    }
+
     private static boolean getBoolean(String key, boolean fallback) {
         Properties properties = load();
         return Boolean.parseBoolean(properties.getProperty(key, Boolean.toString(fallback)));
