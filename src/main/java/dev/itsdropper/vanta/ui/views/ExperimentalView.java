@@ -252,6 +252,7 @@ public final class ExperimentalView extends VBox implements LauncherViewLifecycl
                         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
                                 .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(refreshedAt))));
         refreshSession.setDisable(accountService.getCurrentAccount() == null
+                || accountService.getCurrentAccount().isOffline()
                 || health == AccountService.SessionHealth.CLOSED
                 || health == AccountService.SessionHealth.AUTHENTICATING
                 || health == AccountService.SessionHealth.REFRESHING);
