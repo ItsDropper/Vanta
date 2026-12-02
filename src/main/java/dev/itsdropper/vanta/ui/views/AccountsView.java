@@ -459,7 +459,7 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
         ButtonType choice = providerDialog.showAndWait().orElse(ButtonType.CANCEL);
         if (choice == ButtonType.CANCEL) return;
 
-        if (choice == offline) {
+        if (choice.equals(offline)) {
             TextInputDialog usernameDialog = new TextInputDialog();
             usernameDialog.setTitle(Localization.text("accounts.offline"));
             usernameDialog.setHeaderText(Localization.text("accounts.offlineNameTitle"));
