@@ -321,34 +321,6 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                             completed.get(), totalTasks, brokenThings);
                 });
 
-                if (state.getLevel() == InstanceState.Level.BROKEN
-                        && LauncherSettings.isStateAutoRepairEnabled()) {
-                    try {
-                        UiExecutor.shared().dispatchToUi(() -> {
-                            if (generation == scanGeneration) {
-                                markInstanceRepairing(instance);
-                            }
-                        });
-
-                        Instance repairedInstance = InstanceRepairService.repair(instance);
-
-                        state = InstanceStateEngine.inspect(repairedInstance, workers);
-
-                        final InstanceState repairedState = state;
-                        UiExecutor.shared().dispatchToUi(() -> {
-                            if (generation != scanGeneration) return;
-                            replaceInstanceCard(repairedInstance, repairedState);
-                        });
-                    } catch (Throwable repairFailure) {
-                        repairFailure.printStackTrace();
-                        UiExecutor.shared().dispatchToUi(() -> {
-                            if (generation == scanGeneration) {
-                                showRepairFailure(instance, repairFailure);
-                            }
-                        });
-                    }
-                }
-
                 int done = completed.incrementAndGet();
                 if (state.isHealthy()) healthy.incrementAndGet();
                 else if (state.getLevel() == InstanceState.Level.ATTENTION) attention.incrementAndGet();
@@ -373,21 +345,6 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                     true,
                     workers
             );
-            if (state.getLevel() != SharedState.Level.HEALTHY
-                    && LauncherSettings.isStateAutoRepairEnabled()) {
-                try {
-                    SharedResourceRepairService.repair(instances, true, false);
-                    state = InstanceStateEngine.inspectShared(
-                            "Libraries",
-                            dev.itsdropper.vanta.launcher.MinecraftLocator.getLibrariesDirectory(),
-                            true,
-                            workers
-                    );
-                } catch (Throwable repairFailure) {
-                    repairFailure.printStackTrace();
-                }
-            }
-
             if (state.getLevel() == SharedState.Level.BROKEN) {
                 broken.incrementAndGet();
                 brokenThings.add("Libraries");
@@ -420,21 +377,6 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                     false,
                     workers
             );
-            if (state.getLevel() == SharedState.Level.BROKEN
-                    && LauncherSettings.isStateAutoRepairEnabled()) {
-                try {
-                    SharedResourceRepairService.repair(instances, false, true);
-                    state = InstanceStateEngine.inspectShared(
-                            "Assets",
-                            dev.itsdropper.vanta.launcher.MinecraftLocator.getVantaDirectory().resolve("assets"),
-                            false,
-                            workers
-                    );
-                } catch (Throwable repairFailure) {
-                    repairFailure.printStackTrace();
-                }
-            }
-
             if (state.getLevel() == SharedState.Level.BROKEN) {
                 broken.incrementAndGet();
                 brokenThings.add("Assets");
@@ -819,6 +761,7 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
     }
 
     private void repairSharedResource(String name, Button button) {
+        if (!confirmSharedRepair(name)) return;
         button.setDisable(true);
         button.setText(Localization.text("state.repairing"));
 
@@ -868,6 +811,7 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
     }
 
     private void repairInstanceManually(Instance instance, Button button) {
+        if (!confirmInstanceRepair(instance)) return;
         button.setDisable(true);
         button.setText(Localization.text("state.repairing"));
 
