@@ -69,6 +69,39 @@ class AutomaticModCrashRecoveryTest {
     }
 
     @Test
+    void automaticallyTestsAndDisablesTheOnlyManagedModWithoutTouchingManualMods() throws IOException {
+        boolean previousSetting = LauncherSettings.isAutoRepairOnLaunchEnabled();
+        LauncherSettings.setAutoRepairOnLaunchEnabled(true);
+        try {
+            Path directory = Files.createDirectories(temporaryDirectory.resolve("single-managed"));
+            Instance instance = new Instance(
+                    "single-managed-test", "Single managed mod test", "1.21.1",
+                    "Fabric", "0.16.0", directory);
+            Path mods = Files.createDirectories(directory.resolve("mods"));
+            createMod(mods.resolve("managed.jar"), "managed");
+            createMod(mods.resolve("manual.jar"), "manual");
+            InstalledModManager.save(instance, List.of(
+                    new InstalledModRecord("managed-project", "v1", "managed", "1", "managed.jar")
+            ));
+
+            assertTrue(AutomaticModCrashRecovery.startForCrash(
+                    instance, "Mod managed failed to initialize during startup"));
+            assertFalse(Files.exists(mods.resolve("managed.jar")));
+            assertTrue(Files.exists(mods.resolve("manual.jar")));
+
+            AutomaticModCrashRecovery.Result result = AutomaticModCrashRecovery.recordExit(
+                    instance, 0, false, "Minecraft reached a stable client startup");
+
+            assertEquals(AutomaticModCrashRecovery.Result.FIXED, result);
+            assertFalse(AutomaticModCrashRecovery.isActive(instance));
+            assertTrue(Files.exists(mods.resolve("managed.jar.disabled")));
+            assertTrue(Files.exists(mods.resolve("manual.jar")));
+        } finally {
+            LauncherSettings.setAutoRepairOnLaunchEnabled(previousSetting);
+        }
+    }
+
+    @Test
     void unrelatedFailureAbortsTheSearchAndRestoresEveryManagedMod() throws IOException {
         boolean previousSetting = LauncherSettings.isAutoRepairOnLaunchEnabled();
         LauncherSettings.setAutoRepairOnLaunchEnabled(true);
