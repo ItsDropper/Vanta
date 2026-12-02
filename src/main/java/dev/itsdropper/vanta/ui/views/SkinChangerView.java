@@ -312,25 +312,31 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
             modelPreview.setSkin(null, false);
             fileLabel.setText(account == null
                     ? "Connect a Minecraft account to preview its skin."
-                    : "Loading current account skin...");
-            if (account != null) {
+                    : account.isOffline()
+                            ? "Offline profiles do not have a Mojang skin profile."
+                            : "Loading current account skin...");
+            if (account != null && account.isMicrosoft()) {
                 statusLabel.setText("Fetching the skin currently active on your Minecraft profile...");
                 loadCurrentSkin(account, profileRequestGeneration);
             } else {
-                statusLabel.setText("Connect a Minecraft Java account from Accounts first.");
+                statusLabel.setText(account != null && account.isOffline()
+                        ? "Skin and cape management requires a Microsoft-authenticated account."
+                        : "Connect a Minecraft Java account from Accounts first.");
             }
         }
         updateAccountControls(account);
     }
 
     private void updateAccountControls(Account account) {
-        if (account == null) {
-            accountLabel.setText("No Minecraft account connected. Connect one from Accounts first.");
+        if (account == null || account.isOffline()) {
+            accountLabel.setText(account == null
+                    ? "No Minecraft account connected. Connect one from Accounts first."
+                    : account.getUsername() + " · Offline profile (skin and cape services unavailable)");
             uploadButton.setDisable(true);
             applyCapeButton.setDisable(true);
             hideCapeButton.setDisable(true);
             capeChoice.setDisable(true);
-            chooseButton.setDisable(busy);
+            chooseButton.setDisable(true);
             modelChoice.setDisable(true);
         } else {
             accountLabel.setText(account.getUsername() + " (" + account.getUuid() + ")");
@@ -346,7 +352,7 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
     }
 
     private void loadCurrentSkin(Account account, int generation) {
-        if (!active) {
+        if (!active || account == null || !account.isMicrosoft()) {
             return;
         }
         CompletableFuture.supplyAsync(() -> {
@@ -468,6 +474,11 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
     }
 
     private void chooseSkin() {
+        Account current = accountService.getCurrentAccount();
+        if (current == null || !current.isMicrosoft()) {
+            statusLabel.setText("Skin uploads require a Microsoft-authenticated Minecraft account.");
+            return;
+        }
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Choose Minecraft skin");
         chooser.getExtensionFilters().add(
@@ -518,7 +529,7 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
 
     private void uploadSkin() {
         Account account = accountService.getCurrentAccount();
-        if (busy || account == null || selectedFile == null) return;
+        if (busy || account == null || !account.isMicrosoft() || selectedFile == null) return;
 
         Path file = selectedFile;
         String variant = modelChoice.getValue().startsWith("Slim") ? "slim" : "classic";
@@ -543,17 +554,18 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
     private void applySelectedCape() {
         CapeOption selected = capeChoice.getValue();
         Account account = accountService.getCurrentAccount();
-        if (busy || account == null || selected == null || selected.id().isBlank()) return;
+        if (busy || account == null || !account.isMicrosoft() || selected == null || selected.id().isBlank()) return;
         changeCape(account, selected.id(), false);
     }
 
     private void hideCape() {
         Account account = accountService.getCurrentAccount();
-        if (busy || account == null) return;
+        if (busy || account == null || !account.isMicrosoft()) return;
         changeCape(account, null, true);
     }
 
     private void changeCape(Account account, String capeId, boolean hide) {
+        if (account == null || !account.isMicrosoft()) return;
         setBusy(true, hide ? "Hiding cape on your Minecraft profile..." : "Equipping cape on your Minecraft profile...");
         CompletableFuture.runAsync(() -> {
             try {
