@@ -175,7 +175,16 @@ public final class ServerPluginManagerService {
         Consumer<String> listener = progress == null ? ignored -> { } : progress;
         listener.accept("Downloading " + project.getTitle() + "…");
         String expectedSha1 = artifact.getHashes().get("sha1");
-        DownloadUtil.downloadFile(downloadUri.toString(), target, expectedSha1);
+        try {
+            DownloadUtil.downloadFile(downloadUri.toString(), target, expectedSha1);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
+        } catch (IOException failure) {
+            throw failure;
+        } catch (Exception failure) {
+            throw new IOException("Plugin download failed: " + failure.getMessage(), failure);
+        }
         if (!Files.isRegularFile(target)) throw new IOException("Plugin download did not produce a file.");
         if (artifact.getSize() > 0 && Files.size(target) != artifact.getSize()) {
             Files.deleteIfExists(target);
