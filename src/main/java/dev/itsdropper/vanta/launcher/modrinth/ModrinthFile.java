@@ -3,6 +3,8 @@ package dev.itsdropper.vanta.launcher.modrinth;
 import dev.itsdropper.vanta.json.annotation.JsonIgnoreProperties;
 import dev.itsdropper.vanta.json.annotation.JsonProperty;
 
+import java.util.Map;
+
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ModrinthFile {
 
@@ -18,6 +20,9 @@ public class ModrinthFile {
     @JsonProperty("size")
     private long size;
 
+    @JsonProperty("hashes")
+    private Map<String, String> hashes;
+
     public String getUrl() {
         return url;
     }
@@ -32,5 +37,9 @@ public class ModrinthFile {
 
     public long getSize() {
         return size;
+    }
+
+    public Map<String, String> getHashes() {
+        return hashes == null ? Map.of() : Map.copyOf(hashes);
     }
 }
