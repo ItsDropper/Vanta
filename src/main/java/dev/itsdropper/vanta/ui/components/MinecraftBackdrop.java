@@ -3,7 +3,6 @@ package dev.itsdropper.vanta.ui.components;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
@@ -19,8 +18,7 @@ import javafx.util.Duration;
  * ambient layer. It has no network assets and pauses its redraw loop whenever
  * the layer is hidden or motion is disabled.
  */
-public final class MinecraftBackdrop extends StackPane {
-    private final Canvas canvas = new Canvas();
+public final class MinecraftBackdrop extends Canvas {
     private final Timeline atmosphere;
     private double phase;
     private Color accent = Color.web("#7C9CFF");
@@ -31,15 +29,8 @@ public final class MinecraftBackdrop extends StackPane {
         setMouseTransparent(true);
         setManaged(false);
         setVisible(false);
-        setMinSize(0, 0);
-        setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
-
-        canvas.setMouseTransparent(true);
-        canvas.widthProperty().bind(widthProperty());
-        canvas.heightProperty().bind(heightProperty());
-        canvas.widthProperty().addListener((o, a, b) -> draw());
-        canvas.heightProperty().addListener((o, a, b) -> draw());
-        getChildren().add(canvas);
+        widthProperty().addListener((o, a, b) -> draw());
+        heightProperty().addListener((o, a, b) -> draw());
 
         atmosphere = new Timeline(new KeyFrame(Duration.millis(120), event -> {
             phase = (phase + 0.0025) % 1.0;
@@ -78,7 +69,7 @@ public final class MinecraftBackdrop extends StackPane {
         double w = getWidth(), h = getHeight();
         if (w <= 1 || h <= 1) return;
 
-        GraphicsContext g = canvas.getGraphicsContext2D();
+        GraphicsContext g = getGraphicsContext2D();
         g.clearRect(0, 0, w, h);
         g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.web("#14283a")),
