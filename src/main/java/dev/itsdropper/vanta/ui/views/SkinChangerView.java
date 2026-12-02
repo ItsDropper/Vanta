@@ -314,24 +314,30 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
                     ? "Connect a Minecraft account to preview its skin."
                     : account.isOffline()
                             ? "Offline profiles do not have a Mojang skin profile."
-                            : "Loading current account skin...");
+                            : account.isElyBy()
+                                    ? "Ely.by skin textures are supplied by Ely.by and load in-game."
+                                    : "Loading current account skin...");
             if (account != null && account.isMicrosoft()) {
                 statusLabel.setText("Fetching the skin currently active on your Minecraft profile...");
                 loadCurrentSkin(account, profileRequestGeneration);
             } else {
-                statusLabel.setText(account != null && account.isOffline()
-                        ? "Skin and cape management requires a Microsoft-authenticated account."
-                        : "Connect a Minecraft Java account from Accounts first.");
+                statusLabel.setText(account != null && account.isElyBy()
+                        ? "Ely.by skin textures are handled by Ely.by. The launcher editor currently supports Microsoft profiles only."
+                        : account != null && account.isOffline()
+                                ? "Skin and cape management requires an authenticated online account."
+                                : "Connect a Minecraft Java account from Accounts first.");
             }
         }
         updateAccountControls(account);
     }
 
     private void updateAccountControls(Account account) {
-        if (account == null || account.isOffline()) {
+        if (account == null || !account.isMicrosoft()) {
             accountLabel.setText(account == null
                     ? "No Minecraft account connected. Connect one from Accounts first."
-                    : account.getUsername() + " · Offline profile (skin and cape services unavailable)");
+                    : account.isElyBy()
+                            ? account.getUsername() + " · Ely.by profile (skin textures are provided by Ely.by)"
+                            : account.getUsername() + " · Offline profile (skin and cape services unavailable)");
             uploadButton.setDisable(true);
             applyCapeButton.setDisable(true);
             hideCapeButton.setDisable(true);
