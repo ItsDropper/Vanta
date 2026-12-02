@@ -116,13 +116,10 @@ public final class ThemeManager {
         }
 
         boolean overengineered = LauncherSettings.isOverengineeredUiEnabled();
-        if (overengineered) {
-            if (!node.getStyleClass().contains("overengineered-ui")) {
-                node.getStyleClass().add("overengineered-ui");
-            }
-        } else {
-            node.getStyleClass().remove("overengineered-ui");
-        }
+        toggleStyleClass(node, "overengineered-ui", overengineered);
+        boolean glassEnabled = LauncherSettings.isGlassUiEnabled();
+        toggleStyleClass(node, "glass-ui", glassEnabled);
+        toggleStyleClass(node, "ambient-ui", LauncherSettings.isAmbientSceneEnabled());
 
         // Read appearance settings once. Applying a theme is on the UI path
         // and can happen for many popups; repeated disk reads here add latency.
@@ -150,7 +147,15 @@ public final class ThemeManager {
         String accentHover = toHex(color.brighter());
         String rgb = Math.round(color.getRed() * 255) + "," +
                 Math.round(color.getGreen() * 255) + "," +
-                Math.round(color.getBlue() * 255);
+                Math.round(color.getBlue() * 255) + ",";
+
+        int glassStrength = LauncherSettings.getGlassStrength();
+        double glass = glassStrength / 100.0;
+        String glassWindow = withAlpha(Color.web(background), 1.0 - glass * 0.42);
+        String glassPage = withAlpha(Color.web(surface), 1.0 - glass * 0.32);
+        String glassCard = withAlpha(Color.web(raised), 1.0 - glass * 0.24);
+        String glassHover = withAlpha(Color.web(hoverSurface), 1.0 - glass * 0.20);
+        String glassInset = withAlpha(Color.web(background), 1.0 - glass * 0.28);
 
         node.setStyle(
                 "-fx-vantaaccent: " + effectiveAccent + ";" +
@@ -172,10 +177,31 @@ public final class ThemeManager {
                 "-fx-vantasubtle: " + subtle + ";" +
                 "-fx-vantadanger: " + danger + ";" +
                 "-fx-vantasuccess: " + success + ";" +
+                "-fx-vantaglasswindow: " + glassWindow + ";" +
+                "-fx-vantaglasspage: " + glassPage + ";" +
+                "-fx-vantaglasscard: " + glassCard + ";" +
+                "-fx-vantaglasshover: " + glassHover + ";" +
+                "-fx-vantaglassinset: " + glassInset + ";" +
                 // Set the root's actual Paint property directly. JavaFX does
                 // not reliably type custom inline lookup properties as Paint.
-                "-fx-background-color: " + background + ";"
+                "-fx-background-color: " + (glassEnabled ? glassWindow : background) + ";"
         );
+    }
+
+    private static void toggleStyleClass(Node node, String styleClass, boolean enabled) {
+        if (enabled && !node.getStyleClass().contains(styleClass)) {
+            node.getStyleClass().add(styleClass);
+        } else if (!enabled) {
+            node.getStyleClass().remove(styleClass);
+        }
+    }
+
+    private static String withAlpha(Color color, double alpha) {
+        return String.format("rgba(%d,%d,%d,%.3f)",
+                Math.round(color.getRed() * 255),
+                Math.round(color.getGreen() * 255),
+                Math.round(color.getBlue() * 255),
+                Math.max(0.0, Math.min(1.0, alpha)));
     }
 
     /**
