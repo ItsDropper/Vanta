@@ -133,6 +133,7 @@ public class MinecraftLauncher {
         // Ely.by uses the Yggdrasil protocol. The pinned upstream authlib
         // injector redirects the game's auth/session endpoints to Ely.by.
         if (account.isElyBy()) {
+            ElyByAuthService.requireSupportedMinecraftVersion(data.version);
             Path authlibInjector = ElyByAuthService.ensureAuthlibInjector();
             command.add("-Dauthlibinjector.noLogFile=true");
             command.add("-javaagent:" + authlibInjector + "=https://authserver.ely.by");
