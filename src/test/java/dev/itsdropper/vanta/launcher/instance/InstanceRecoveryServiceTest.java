@@ -2,6 +2,7 @@ package dev.itsdropper.vanta.launcher.instance;
 
 import dev.itsdropper.vanta.launcher.model.Instance;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
@@ -152,6 +153,58 @@ class InstanceRecoveryServiceTest {
                 .findFirst().orElseThrow().sizeBytes());
         assertEquals("mod-content", Files.readString(mods.resolve("example.jar")));
         assertEquals("config-content", Files.readString(config.resolve("settings.json")));
+    }
+
+    @Test
+    void restoreRejectsSymbolicLinkArchiveWithoutChangingInstance() throws Exception {
+        Path instanceDirectory = Files.createDirectory(temporaryDirectory.resolve("symlink-archive-instance"));
+        Instance instance = instance(instanceDirectory);
+        Path mods = Files.createDirectories(instanceDirectory.resolve("mods"));
+        Files.writeString(mods.resolve("current.jar"), "keep-current");
+
+        InstanceRecoveryService.RecoveryPoint point =
+                InstanceRecoveryService.createRecoveryPoint(instance, "Symlink fixture", temporaryDirectory);
+        Path archive = temporaryDirectory.resolve("recovery-points").resolve(instance.getId())
+                .resolve(point.id() + ".zip");
+        Path externalArchive = temporaryDirectory.resolve("external-recovery.zip");
+        Files.copy(archive, externalArchive);
+        Files.delete(archive);
+        try {
+            Files.createSymbolicLink(archive, externalArchive);
+        } catch (UnsupportedOperationException | java.io.IOException | SecurityException unavailable) {
+            Assumptions.assumeTrue(false, "Symbolic links are unavailable on this test host: " + unavailable);
+        }
+
+        assertThrows(java.io.IOException.class,
+                () -> InstanceRecoveryService.restoreRecoveryPoint(instance, point.id(), temporaryDirectory));
+        assertEquals("keep-current", Files.readString(mods.resolve("current.jar")));
+        assertEquals(1, InstanceRecoveryService.listRecoveryPoints(instance, temporaryDirectory).size(),
+                "A rejected symlink must not create a pre-restore snapshot.");
+    }
+
+    @Test
+    void restoreRejectsSymbolicLinkRecoveryDirectory() throws Exception {
+        Path instanceDirectory = Files.createDirectory(temporaryDirectory.resolve("symlink-parent-instance"));
+        Instance instance = instance(instanceDirectory);
+        Path mods = Files.createDirectories(instanceDirectory.resolve("mods"));
+        Files.writeString(mods.resolve("current.jar"), "keep-current");
+
+        Path outside = Files.createDirectory(temporaryDirectory.resolve("outside-recovery"));
+        String pointId = "1700000000000-deadbeef";
+        Path storage = temporaryDirectory.resolve("isolated-vanta-data");
+        Files.createDirectory(storage);
+        try {
+            Files.createSymbolicLink(storage.resolve("recovery-points"), outside);
+        } catch (UnsupportedOperationException | java.io.IOException | SecurityException unavailable) {
+            Assumptions.assumeTrue(false, "Symbolic links are unavailable on this test host: " + unavailable);
+        }
+
+        assertThrows(java.io.IOException.class,
+                () -> InstanceRecoveryService.restoreRecoveryPoint(instance, pointId, storage));
+        assertEquals("keep-current", Files.readString(mods.resolve("current.jar")));
+        try (var files = Files.list(outside)) {
+            assertEquals(0, files.count(), "The restore must not write through a symlinked recovery directory.");
+        }
     }
 
     @Test
