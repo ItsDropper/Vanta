@@ -132,6 +132,29 @@ class InstanceRecoveryServiceTest {
     }
 
     @Test
+    void recoveryPreviewListsValidatedFilesAndSizesWithoutChangingInstance() throws Exception {
+        Path instanceDirectory = Files.createDirectory(temporaryDirectory.resolve("preview-instance"));
+        Instance instance = instance(instanceDirectory);
+        Path mods = Files.createDirectories(instanceDirectory.resolve("mods"));
+        Path config = Files.createDirectories(instanceDirectory.resolve("config"));
+        Files.writeString(mods.resolve("example.jar"), "mod-content");
+        Files.writeString(config.resolve("settings.json"), "config-content");
+
+        InstanceRecoveryService.RecoveryPoint point =
+                InstanceRecoveryService.createRecoveryPoint(instance, "Preview fixture", temporaryDirectory);
+        List<InstanceRecoveryService.RecoveryFile> files =
+                InstanceRecoveryService.previewRecoveryPoint(instance, point.id(), temporaryDirectory);
+
+        assertEquals(List.of("config/settings.json", "mods/example.jar"),
+                files.stream().map(InstanceRecoveryService.RecoveryFile::path).toList());
+        assertEquals("mod-content".length(), files.stream()
+                .filter(file -> file.path().equals("mods/example.jar"))
+                .findFirst().orElseThrow().sizeBytes());
+        assertEquals("mod-content", Files.readString(mods.resolve("example.jar")));
+        assertEquals("config-content", Files.readString(config.resolve("settings.json")));
+    }
+
+    @Test
     void injectedFailureAfterPublishingFirstDirectoryRestoresOriginalTree() throws Exception {
         Path instanceDirectory = Files.createDirectory(temporaryDirectory.resolve("injected-failure-instance"));
         Instance instance = instance(instanceDirectory);
