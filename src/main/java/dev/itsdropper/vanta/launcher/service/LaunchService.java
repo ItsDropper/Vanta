@@ -870,6 +870,7 @@ public class LaunchService {
                 String currentTestEvidence;
                 AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
                 boolean automaticTest = false;
+                long recoveryGeneration;
 
                 synchronized (this) {
                     if (minecraftProcess != process) {
@@ -965,6 +966,9 @@ public class LaunchService {
                                 ? "Minecraft was closed by the user." : "Minecraft exited normally.";
                     }
                     finishHistory(outcome, historyMessage, diagnosticContext, exitCode);
+                    // Capture while holding the same monitor lock used by close(),
+                    // so a user cancellation between process exit and relaunch wins.
+                    recoveryGeneration = automaticRecoveryGeneration;
                 }
 
                 if (exitCode != 0 && !intentionalClose && exitedInstance != null && !automaticTest) {
@@ -986,7 +990,6 @@ public class LaunchService {
                     System.out.println(recoveryResult == AutomaticModCrashRecovery.Result.FIXED
                             ? "[Vanta Auto Repair] Isolated the managed mod set responsible for the crash; relaunching."
                             : "[Vanta Auto Repair] Testing the next managed-mod combination.");
-                    long recoveryGeneration = automaticRecoveryGeneration;
                     Thread nextTest = new Thread(() -> {
                         try {
                             Thread.sleep(250L);
