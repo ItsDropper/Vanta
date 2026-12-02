@@ -1577,6 +1577,51 @@
 
 .skin-changer-page .skin-layer-toggle { -fx-font-size: 12px; }
 
+.skin-library-panel { -fx-spacing: 12px; }
+.skin-library-grid { -fx-hgap: 12px; -fx-vgap: 12px; -fx-padding: 3px 0 8px 0; }
+.skin-library-card {
+    -fx-background-color: -fx-v-card;
+    -fx-background-radius: 9px;
+    -fx-border-color: -fx-vantaborder;
+    -fx-border-radius: 9px;
+    -fx-border-width: 1px;
+    -fx-padding: 10px;
+    -fx-spacing: 5px;
+}
+.skin-library-card-active {
+    -fx-border-color: -fx-vantaaccent;
+    -fx-background-color: -fx-vantasurfaceraised;
+}
+.skin-library-thumbnail {
+    -fx-background-color: -fx-v-well;
+    -fx-background-radius: 7px;
+    -fx-border-color: -fx-vantaborder;
+    -fx-border-radius: 7px;
+    -fx-border-width: 1px;
+}
+.skin-library-name {
+    -fx-text-fill: -fx-vantatext;
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 12px;
+}
+.skin-library-action {
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-padding: 0 10px;
+    -fx-font-size: 11px;
+}
+.skin-library-remove {
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-padding: 0 9px;
+    -fx-font-size: 11px;
+}
+.skin-library-active {
+    -fx-text-fill: -fx-vantaaccent;
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 11px;
+}
+
 .create-instance-type-page { -fx-spacing: 23px; }
 
 .create-instance-type-page .create-type-header { -fx-spacing: 8px; }
