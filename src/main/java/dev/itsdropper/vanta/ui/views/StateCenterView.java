@@ -1304,16 +1304,27 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
             InstanceRecoveryService.RecoveryPoint point,
             List<InstanceRecoveryService.RecoveryFile> files
     ) {
-        String fileList = files.isEmpty() ? "The archive contains no user files."
-                : files.stream().map(file -> file.path() + "  (" + file.sizeBytes() + " bytes)")
-                        .collect(java.util.stream.Collectors.joining("\n"));
+        String fileList;
+        if (files.isEmpty()) {
+            fileList = "The archive contains no user files.";
+        } else {
+            int visibleFiles = Math.min(files.size(), 2_000);
+            fileList = files.subList(0, visibleFiles).stream()
+                    .map(file -> file.path() + "  (" + file.sizeBytes() + " bytes)")
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            if (visibleFiles < files.size()) {
+                fileList += "\n… " + (files.size() - visibleFiles)
+                        + " additional files are present in this recovery point.";
+            }
+        }
         Alert preview = new Alert(Alert.AlertType.CONFIRMATION);
         preview.setTitle("Recovery restore preview");
         preview.setHeaderText("Restore " + files.size() + " file(s) from " + point.id() + "?");
         preview.setContentText(
                 "This replaces the complete managed directories: mods, config, resourcepacks, "
-                        + "shaderpacks and loader-profiles. Vanta first creates a recovery point of the "
-                        + "current state, stages the selected archive, and rolls back published directories "
+                        + "shaderpacks and loader-profiles. Legacy snapshots created before loader profiles "
+                        + "were included preserve the current loader profiles. Vanta first creates a recovery point "
+                        + "of the current state, stages the selected archive, and rolls back published directories "
                         + "if a write fails. Worlds, screenshots, saves, logs and other instance data are excluded. "
                         + "The selected snapshot contains " + point.expandedBytes() + " expanded bytes."
         );
