@@ -375,6 +375,14 @@ public final class LauncherSettings {
         setBoolean("crashTelemetryEnabled", value);
     }
 
+    static boolean isOnboardingCompleted() {
+        return getBoolean("onboardingCompleted", false);
+    }
+
+    static void markOnboardingCompleted() {
+        setBoolean("onboardingCompleted", true);
+    }
+
     public static void resetOnboarding() {
         setBoolean("onboardingCompleted", false);
     }
@@ -419,6 +427,18 @@ public final class LauncherSettings {
         Properties properties = load();
         update.accept(properties);
         save(properties);
+    }
+
+    static synchronized boolean replaceSettings(Properties replacement) {
+        if (replacement == null) return false;
+        Properties snapshot = new Properties();
+        snapshot.putAll(replacement);
+        try {
+            writeAtomically(SETTINGS_FILE, snapshot);
+            return true;
+        } catch (IOException failure) {
+            return false;
+        }
     }
 
     private static boolean getBoolean(String key, boolean fallback) {
@@ -477,33 +497,34 @@ public final class LauncherSettings {
     }
 
     private static synchronized void save(Properties properties) {
-        Path temporary = null;
         try {
-            Path parent = SETTINGS_FILE.getParent();
-            Files.createDirectories(parent);
-            temporary = parent.resolve(SETTINGS_FILE.getFileName() + "." + UUID.randomUUID() + ".tmp");
+            writeAtomically(SETTINGS_FILE, properties);
+        } catch (IOException ignored) {
+            // Settings are best-effort preferences; preserve the previous file
+            // rather than exposing a partially written replacement.
+        }
+    }
 
+    private static void writeAtomically(Path destination, Properties properties) throws IOException {
+        Path parent = destination.toAbsolutePath().normalize().getParent();
+        if (parent == null || destination.getFileName() == null) {
+            throw new IOException("Settings destination has no parent directory.");
+        }
+        Files.createDirectories(parent);
+        Path temporary = parent.resolve(destination.getFileName() + "." + UUID.randomUUID() + ".tmp");
+        try {
             try (var writer = Files.newBufferedWriter(temporary, java.nio.charset.StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
                 properties.store(writer, "Vanta launcher settings");
             }
-
             try {
-                Files.move(temporary, SETTINGS_FILE,
+                Files.move(temporary, destination,
                         StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
-                Files.move(temporary, SETTINGS_FILE, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException ignored) {
-            // Settings are best-effort preferences; preserve the previous file
-            // rather than exposing a partially written replacement.
         } finally {
-            if (temporary != null) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException ignored) {
-                }
-            }
+            Files.deleteIfExists(temporary);
         }
     }
 
