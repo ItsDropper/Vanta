@@ -524,7 +524,7 @@ public class LaunchService {
         final long generation;
         synchronized (this) {
             if (minecraftProcess != process || runningInstance != instance
-                    || runningServerTarget != null || state == LaunchState.CLOSING
+                    || state == LaunchState.CLOSING
                     || automaticModTestCompletionScheduledFor == process) {
                 return;
             }
@@ -538,7 +538,7 @@ public class LaunchService {
                 synchronized (this) {
                     if (generation != automaticRecoveryGeneration
                             || minecraftProcess != process || runningInstance != instance
-                            || runningServerTarget != null || state == LaunchState.CLOSING
+                            || state == LaunchState.CLOSING
                             || !process.isAlive() || !AutomaticModCrashRecovery.isActive(instance)) {
                         return;
                     }
@@ -865,7 +865,6 @@ public class LaunchService {
                 long startedAt;
                 boolean intentionalClose;
                 boolean automaticTestStartupVerified;
-                ServerTarget exitedServerTarget;
                 Set<String> previousCrashReports;
                 String diagnosticContext;
                 String currentTestEvidence;
@@ -878,7 +877,6 @@ public class LaunchService {
                     }
 
                     exitedInstance = runningInstance;
-                    exitedServerTarget = runningServerTarget;
                     automaticTestStartupVerified = automaticModTestCompletionRequestedFor == process;
                     if (automaticTestStartupVerified) {
                         automaticModTestCompletionRequestedFor = null;
@@ -911,7 +909,7 @@ public class LaunchService {
                                 recoveryResult = AutomaticModCrashRecovery.recordExit(
                                         exitedInstance, exitCode, intentionalClose, currentTestEvidence,
                                         automaticTestStartupVerified);
-                            } else if (exitedServerTarget == null && !intentionalClose && exitCode != 0
+                            } else if (!intentionalClose && exitCode != 0
                                     && AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
                                 // The original crash triggered a managed-only search.
                                 // Its first test is the no-mod baseline.
