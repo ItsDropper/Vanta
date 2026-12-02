@@ -111,10 +111,14 @@ public final class ScreenshotGalleryDialog {
             for (Instance instance : instances) {
                 if (instance == null || instance.getDirectory() == null) continue;
                 Path root = instance.getDirectory().toAbsolutePath().normalize();
+                if (Files.isSymbolicLink(root) || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) continue;
+                scannedInstances++;
                 Path directory = root.resolve("screenshots").normalize();
                 if (!directory.startsWith(root) || Files.isSymbolicLink(directory)
                         || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) continue;
-                scannedInstances++;
+                Path realRoot = root.toRealPath();
+                Path realDirectory = directory.toRealPath();
+                if (!realDirectory.startsWith(realRoot)) continue;
                 try (var files = Files.list(directory)) {
                     for (Path file : files.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
                             .filter(path -> !Files.isSymbolicLink(path))
@@ -122,7 +126,7 @@ public final class ScreenshotGalleryDialog {
                             .toList()) {
                         try {
                             discovered.add(new Screenshot(instance.getId(), instance.getName(),
-                                    file.toAbsolutePath().normalize(),
+                                    realDirectory, file.toAbsolutePath().normalize(),
                                     Files.getLastModifiedTime(file, LinkOption.NOFOLLOW_LINKS).toMillis(),
                                     Files.size(file)));
                         } catch (IOException ignored) { }
@@ -292,13 +296,18 @@ public final class ScreenshotGalleryDialog {
     }
 
     private static boolean isStillValid(Screenshot screenshot) {
-        return screenshot != null && Files.isRegularFile(screenshot.file(), LinkOption.NOFOLLOW_LINKS)
-                && !Files.isSymbolicLink(screenshot.file());
+        return screenshot != null
+                && screenshot.file().getParent().equals(screenshot.directory())
+                && screenshot.file().startsWith(screenshot.directory())
+                && !Files.isSymbolicLink(screenshot.directory())
+                && !Files.isSymbolicLink(screenshot.file())
+                && Files.isRegularFile(screenshot.file(), LinkOption.NOFOLLOW_LINKS);
     }
 
     private static String errorMessage(Throwable failure) {
         return failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
     }
 
-    private record Screenshot(String instanceId, String instanceName, Path file, long modifiedAt, long sizeBytes) { }
+    private record Screenshot(String instanceId, String instanceName, Path directory,
+                              Path file, long modifiedAt, long sizeBytes) { }
 }
