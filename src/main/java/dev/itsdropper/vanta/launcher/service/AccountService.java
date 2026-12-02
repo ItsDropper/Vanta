@@ -225,10 +225,9 @@ public class AccountService implements AutoCloseable {
                     .findFirst().orElse(null);
             if (existing != null) {
                 offline = existing;
-            } else {
-                AccountManager.saveOfflineAccount(offline);
-                accounts.add(offline);
             }
+            AccountManager.saveOfflineAccount(offline);
+            if (existing == null) accounts.add(offline);
 
             try {
                 AccountManager.setActiveAccount(offline.getUuid());
