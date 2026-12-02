@@ -25,7 +25,6 @@ public final class MinecraftBackdrop extends StackPane {
     private double phase;
     private Color accent = Color.web("#7C9CFF");
     private boolean enabled;
-    private boolean animated;
 
     public MinecraftBackdrop() {
         getStyleClass().add("minecraft-backdrop");
@@ -49,11 +48,11 @@ public final class MinecraftBackdrop extends StackPane {
 
     public void setEnabled(boolean enabled, boolean animate) {
         this.enabled = enabled;
-        this.animated = enabled && animate;
+        boolean shouldAnimate = enabled && animate;
         setManaged(enabled);
         setVisible(enabled);
 
-        if (animated) {
+        if (shouldAnimate) {
             if (atmosphere.getStatus() != Animation.Status.RUNNING) {
                 atmosphere.play();
             }
