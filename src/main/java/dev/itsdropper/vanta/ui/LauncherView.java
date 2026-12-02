@@ -37,6 +37,7 @@ import dev.itsdropper.vanta.ui.async.UiExecutor;
 import dev.itsdropper.vanta.ui.LauncherSettings;
 import dev.itsdropper.vanta.telemetry.TelemetryService;
 import dev.itsdropper.vanta.ui.components.Sidebar;
+import dev.itsdropper.vanta.ui.components.MinecraftBackdrop;
 import dev.itsdropper.vanta.ui.views.*;
 
 import java.io.IOException;
@@ -56,6 +57,7 @@ import java.util.function.Consumer;
 public class LauncherView {
 
     private final StackPane root;
+    private final MinecraftBackdrop backdrop;
     private final Stage stage;
     private final boolean screenshotMode;
     private final BorderPane window;
@@ -120,6 +122,14 @@ public class LauncherView {
         root =
                 new StackPane();
         VantaUI.install(root);
+
+        backdrop = new MinecraftBackdrop();
+        backdrop.setAccent(ThemeManager.loadAccent());
+        backdrop.setEnabled(
+                LauncherSettings.isAmbientSceneEnabled(),
+                LauncherSettings.isAnimationsEnabled() && !screenshotMode
+        );
+        root.getChildren().add(backdrop);
 
         root.sceneProperty().addListener((observable, previousScene, nextScene) -> {
             if (previousScene != null) {
@@ -1834,6 +1844,11 @@ public class LauncherView {
         ThemeManager.apply(
                 window,
                 accent
+        );
+        backdrop.setAccent(accent);
+        backdrop.setEnabled(
+                LauncherSettings.isAmbientSceneEnabled(),
+                LauncherSettings.isAnimationsEnabled() && !screenshotMode
         );
     }
 
