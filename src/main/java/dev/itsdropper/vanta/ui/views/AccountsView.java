@@ -13,6 +13,9 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
@@ -406,7 +409,8 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
         );
 
         Label provider = new Label(account.isOffline()
-                ? Localization.text("accounts.offline") : Localization.text("accounts.microsoft"));
+                ? Localization.text("accounts.offline")
+                : account.isElyBy() ? Localization.text("accounts.elyby") : Localization.text("accounts.microsoft"));
         provider.getStyleClass().add("accounts-card-saved-label");
         top.getChildren().addAll(headFrame, identity, provider, spacer);
         if (active) {
@@ -454,8 +458,9 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
         if (getScene() != null) providerDialog.initOwner(getScene().getWindow());
         providerDialog.getDialogPane().setContent(new Label(Localization.text("accounts.providerDescription")));
         ButtonType microsoft = new ButtonType(Localization.text("accounts.microsoft"), ButtonType.OK.getButtonData());
+        ButtonType elyBy = new ButtonType(Localization.text("accounts.elyby"), ButtonBar.ButtonData.OTHER);
         ButtonType offline = new ButtonType(Localization.text("accounts.offline"), ButtonBar.ButtonData.OTHER);
-        providerDialog.getDialogPane().getButtonTypes().addAll(microsoft, offline, ButtonType.CANCEL);
+        providerDialog.getDialogPane().getButtonTypes().addAll(microsoft, elyBy, offline, ButtonType.CANCEL);
         ButtonType choice = providerDialog.showAndWait().orElse(ButtonType.CANCEL);
         if (choice == ButtonType.CANCEL) return;
 
@@ -471,6 +476,51 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
             UiExecutor.shared().execute(() -> {
                 try {
                     accountService.loginOffline(username);
+                    UiExecutor.shared().dispatchToUi(() -> setBusy(false, null));
+                } catch (Throwable failure) {
+                    UiExecutor.shared().dispatchToUi(() -> showError(
+                            failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()));
+                }
+            });
+            return;
+        }
+
+        if (choice.equals(elyBy)) {
+            Dialog<ButtonType> credentials = new Dialog<>();
+            credentials.setTitle(Localization.text("accounts.elyby"));
+            credentials.setHeaderText(Localization.text("accounts.elybySignIn"));
+            if (getScene() != null) credentials.initOwner(getScene().getWindow());
+            ButtonType signIn = new ButtonType(Localization.text("accounts.signIn"), ButtonBar.ButtonData.OK_DONE);
+            credentials.getDialogPane().getButtonTypes().addAll(signIn, ButtonType.CANCEL);
+
+            TextField username = new TextField();
+            username.setPromptText(Localization.text("accounts.elybyUsername"));
+            PasswordField password = new PasswordField();
+            password.setPromptText(Localization.text("accounts.elybyPassword"));
+            TextField totp = new TextField();
+            totp.setPromptText(Localization.text("accounts.elybyTotpOptional"));
+
+            GridPane fields = new GridPane();
+            fields.setHgap(10);
+            fields.setVgap(10);
+            fields.addRow(0, new Label(Localization.text("accounts.elybyUsernameLabel")), username);
+            fields.addRow(1, new Label(Localization.text("accounts.elybyPasswordLabel")), password);
+            fields.addRow(2, new Label(Localization.text("accounts.elybyTotpLabel")), totp);
+            credentials.getDialogPane().setContent(fields);
+            credentials.getDialogPane().setPrefWidth(420);
+            credentials.setResultConverter(button -> button);
+
+            if (credentials.showAndWait().orElse(ButtonType.CANCEL) != signIn) return;
+            String login = username.getText().trim();
+            String secret = password.getText();
+            String code = totp.getText().trim();
+            password.clear();
+            if (login.isBlank() || secret.isEmpty()) return;
+
+            setBusy(true, Localization.text("accounts.elybyConnecting"));
+            UiExecutor.shared().execute(() -> {
+                try {
+                    accountService.loginElyBy(login, secret, code);
                     UiExecutor.shared().dispatchToUi(() -> setBusy(false, null));
                 } catch (Throwable failure) {
                     UiExecutor.shared().dispatchToUi(() -> showError(
