@@ -25,6 +25,11 @@ public enum ModrinthContentType {
     SHADER(
             "shader",
             "Shader"
+    ),
+
+    PLUGIN(
+            "plugin",
+            "Plugin"
     );
 
     private final String apiValue;
