@@ -9,6 +9,8 @@ import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.stage.Popup;
@@ -29,6 +31,7 @@ import dev.itsdropper.vanta.launcher.service.LaunchHistoryRepository;
 import dev.itsdropper.vanta.launcher.instance.InstalledModManager;
 import dev.itsdropper.vanta.launcher.instance.InstalledModRecord;
 import dev.itsdropper.vanta.launcher.service.ModrinthService;
+import dev.itsdropper.vanta.launcher.modrinth.ModrinthVersion;
 import dev.itsdropper.vanta.launcher.service.ModrinthService.ModUpdate;
 import dev.itsdropper.vanta.ui.components.IconView;
 import dev.itsdropper.vanta.ui.LauncherSettings;
@@ -46,6 +49,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Set;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.jar.JarFile;
@@ -64,6 +69,7 @@ public class ModsView extends VBox {
     private final VBox contentList;
     private final VBox profileBanner = new VBox(6);
     private Set<String> profileManagedFilenames = Set.of();
+    private Map<String, InstalledModRecord> managedModsByFilename = Map.of();
     private final Label statusLabel;
     private final TextField searchField;
     private final Button updateModsButton;
@@ -650,6 +656,18 @@ public class ModsView extends VBox {
                     path -> path.getFileName().toString().toLowerCase()
             ));
 
+            if (selectedType == ContentType.ALL || selectedType == ContentType.MODS) {
+                Map<String, InstalledModRecord> managed = new HashMap<>();
+                for (InstalledModRecord record : InstalledModManager.load(instance)) {
+                    if (record != null && record.getFilename() != null && !record.getFilename().isBlank()) {
+                        managed.put(record.getFilename(), record);
+                    }
+                }
+                managedModsByFilename = Map.copyOf(managed);
+            } else {
+                managedModsByFilename = Map.of();
+            }
+
             if (files.isEmpty()) {
 
                 boolean searching = searchField.getText() != null
@@ -1013,7 +1031,18 @@ public class ModsView extends VBox {
             }
         });
 
-        HBox buttons = new HBox(8, toggleButton, removeButton);
+        HBox buttons = new HBox(8);
+        InstalledModRecord managedRecord = managedModsByFilename.get(filename);
+        if (managedRecord != null && managedRecord.getProjectId() != null
+                && !managedRecord.getProjectId().isBlank()) {
+            Button versionsButton = new Button("Versions");
+            versionsButton.getStyleClass().add("secondary-button");
+            versionsButton.setTooltip(new Tooltip(
+                    "Choose any Modrinth release compatible with this instance."));
+            versionsButton.setOnAction(event -> showModVersionPicker(mod, managedRecord, versionsButton));
+            buttons.getChildren().add(versionsButton);
+        }
+        buttons.getChildren().addAll(toggleButton, removeButton);
 
         HBox row =
                 new HBox(
@@ -1046,6 +1075,160 @@ public class ModsView extends VBox {
         );
 
         return card;
+    }
+
+    private void showModVersionPicker(Path mod, InstalledModRecord installed, Button sourceButton) {
+        if (updateOperationRunning.get() || sourceButton.getScene() == null) return;
+        sourceButton.setDisable(true);
+        sourceButton.setText("Loading…");
+        statusLabel.setText("Loading compatible Modrinth releases…");
+
+        UiExecutor.shared().execute(() -> {
+            try {
+                List<ModrinthVersion> compatible = modrinthService.getCompatibleVersions(
+                        instance, installed.getProjectId());
+                UiExecutor.shared().dispatchToUi(() -> {
+                    sourceButton.setDisable(false);
+                    sourceButton.setText("Versions");
+                    if (compatible.isEmpty()) {
+                        statusLabel.setText("No compatible Modrinth releases were found for this instance.");
+                        return;
+                    }
+                    openModVersionPicker(mod, installed, sourceButton, compatible);
+                });
+            } catch (Exception failure) {
+                UiExecutor.shared().dispatchToUi(() -> {
+                    sourceButton.setDisable(false);
+                    sourceButton.setText("Versions");
+                    statusLabel.setText("Could not load versions: " + getErrorMessage(failure));
+                });
+            }
+        });
+    }
+
+    private void openModVersionPicker(
+            Path mod,
+            InstalledModRecord installed,
+            Button sourceButton,
+            List<ModrinthVersion> compatible
+    ) {
+        Popup popup = new Popup();
+        popup.setAutoHide(true);
+        popup.setAutoFix(true);
+        popup.setHideOnEscape(true);
+
+        VBox root = new VBox(12);
+        root.getStyleClass().add("modrinth-popup");
+        root.setPrefWidth(Math.min(460, Math.max(300, getScene().getWidth() - 32)));
+        root.setMaxWidth(root.getPrefWidth());
+
+        Label heading = new Label("Select mod version");
+        heading.getStyleClass().add("modrinth-popup-title");
+        Label context = new Label("Compatible with Minecraft " + instance.getMinecraftVersion()
+                + " · " + instance.getDisplayLoader());
+        context.getStyleClass().add("modrinth-popup-subtitle");
+        context.setWrapText(true);
+
+        ComboBox<ModrinthVersion> selector = new ComboBox<>();
+        selector.getItems().setAll(compatible);
+        selector.setMaxWidth(Double.MAX_VALUE);
+        selector.setPrefWidth(420);
+        java.util.function.Function<ModrinthVersion, String> versionLabel = version -> {
+            String number = version.getVersionNumber() == null || version.getVersionNumber().isBlank()
+                    ? version.getName() : version.getVersionNumber();
+            if (number == null || number.isBlank()) number = version.getId();
+            String type = version.getVersionType() == null ? "unknown" : version.getVersionType();
+            return number + "  ·  " + type;
+        };
+        selector.setButtonCell(new ListCell<>() {
+            @Override protected void updateItem(ModrinthVersion item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? "Select a release" : versionLabel.apply(item));
+            }
+        });
+        selector.setCellFactory(list -> new ListCell<>() {
+            @Override protected void updateItem(ModrinthVersion item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : versionLabel.apply(item));
+            }
+        });
+        ModrinthVersion current = compatible.stream()
+                .filter(version -> installed.getVersionId() != null
+                        && installed.getVersionId().equals(version.getId()))
+                .findFirst().orElse(compatible.get(0));
+        selector.getSelectionModel().select(current);
+
+        Label details = new Label();
+        details.getStyleClass().add("modrinth-popup-subtitle");
+        details.setWrapText(true);
+        Runnable updateDetails = () -> {
+            ModrinthVersion selected = selector.getValue();
+            if (selected == null) {
+                details.setText("Select a release to continue.");
+                return;
+            }
+            String gameVersions = selected.getGameVersions() == null ? "Unknown"
+                    : String.join(", ", selected.getGameVersions());
+            String loaders = selected.getLoaders() == null ? "Unknown"
+                    : String.join(", ", selected.getLoaders());
+            details.setText("Minecraft: " + gameVersions + "\nLoaders: " + loaders
+                    + "\nDownloads: " + String.format(java.util.Locale.ROOT, "%,d", selected.getDownloads())
+                    + (selected.getId().equals(installed.getVersionId()) ? "\nCurrently installed" : ""));
+        };
+        selector.valueProperty().addListener((observable, oldValue, newValue) -> updateDetails.run());
+        updateDetails.run();
+
+        Button cancel = new Button("Cancel");
+        cancel.getStyleClass().add("modrinth-popup-secondary");
+        Button install = new Button("Install selected version");
+        install.getStyleClass().add("modrinth-popup-primary");
+        install.setDisable(selector.getValue() == null
+                || selector.getValue().getId().equals(installed.getVersionId()));
+        selector.valueProperty().addListener((observable, oldValue, newValue) ->
+                install.setDisable(newValue == null || newValue.getId().equals(installed.getVersionId())));
+
+        FlowPane actions = new FlowPane(8, 8, cancel, install);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        root.getChildren().addAll(heading, context, selector, details, actions);
+        ThemeManager.apply(root, ThemeManager.loadAccent());
+        popup.getContent().add(root);
+        cancel.setOnAction(event -> popup.hide());
+        install.setOnAction(event -> {
+            ModrinthVersion selected = selector.getValue();
+            if (selected == null || !updateOperationRunning.compareAndSet(false, true)) return;
+            selector.setDisable(true);
+            install.setDisable(true);
+            cancel.setDisable(true);
+            statusLabel.setText("Installing " + versionLabel.apply(selected) + "…");
+            updateModsButton.setDisable(true);
+            UiExecutor.shared().execute(() -> {
+                try {
+                    modrinthService.installTrackedModVersion(instance, installed, selected,
+                            progress -> UiExecutor.shared().dispatchToUi(() -> statusLabel.setText(progress)));
+                    UiExecutor.shared().dispatchToUi(() -> {
+                        updateOperationRunning.set(false);
+                        updateModsButton.setDisable(false);
+                        popup.hide();
+                        loadInstalledContent();
+                        statusLabel.setText("Installed " + versionLabel.apply(selected) + ".");
+                    });
+                } catch (Exception failure) {
+                    UiExecutor.shared().dispatchToUi(() -> {
+                        updateOperationRunning.set(false);
+                        updateModsButton.setDisable(false);
+                        selector.setDisable(false);
+                        install.setDisable(false);
+                        cancel.setDisable(false);
+                        statusLabel.setText("Version install failed: " + getErrorMessage(failure));
+                    });
+                }
+            });
+        });
+
+        javafx.geometry.Bounds bounds = sourceButton.localToScreen(sourceButton.getBoundsInLocal());
+        if (bounds != null) {
+            popup.show(sourceButton, Math.max(16, bounds.getMinX()), bounds.getMaxY() + 8);
+        }
     }
 
     // =============================================================
