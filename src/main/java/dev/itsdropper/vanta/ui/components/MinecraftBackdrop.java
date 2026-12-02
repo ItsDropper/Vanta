@@ -78,9 +78,9 @@ public final class MinecraftBackdrop extends Canvas {
         GraphicsContext g = getGraphicsContext2D();
         g.clearRect(0, 0, w, h);
         g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
-                new Stop(0, Color.web("#14283a")),
-                new Stop(0.58, Color.web("#263d43")),
-                new Stop(1, Color.web("#101b1b"))));
+                new Stop(0, Color.web("#1b3548")),
+                new Stop(0.58, Color.web("#34545a")),
+                new Stop(1, Color.web("#172b29"))));
         g.fillRect(0, 0, w, h);
 
         // A very slow, low-contrast aurora gives the background depth without
@@ -136,11 +136,6 @@ public final class MinecraftBackdrop extends Canvas {
                 new Stop(0, Color.rgb(9, 22, 20, .18)),
                 new Stop(1, Color.rgb(5, 12, 12, .92))));
         g.fillRect(0, h * .68, w, h * .32);
-        g.setFill(new LinearGradient(0, 0, 1, 0, true, CycleMethod.NO_CYCLE,
-                new Stop(0, Color.rgb(7, 13, 14, .86)),
-                new Stop(.48, Color.rgb(7, 13, 14, .36)),
-                new Stop(1, Color.rgb(7, 13, 14, .12))));
-        g.fillRect(0, 0, w, h);
     }
 
     private static void polygon(GraphicsContext g, double w, double h, double[][] points) {
