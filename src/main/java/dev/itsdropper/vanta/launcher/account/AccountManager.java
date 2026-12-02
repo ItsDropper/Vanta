@@ -64,8 +64,8 @@ public class AccountManager {
                 getAccountFile(uuid);
         if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
             Account existing = loadAccount(uuid);
-            if (existing != null && existing.isOffline()) {
-                throw new IOException("A local offline profile already uses this account identifier.");
+            if (existing != null && !existing.isMicrosoft()) {
+                throw new IOException("Another Minecraft account provider already uses this account identifier.");
             }
         }
 
@@ -556,8 +556,10 @@ public class AccountManager {
                         new com.google.gson.Gson().fromJson(decrypted,
                                 dev.itsdropper.vanta.launcher.account.ElyBySession.class);
                 Account account = Account.elyBy(session);
-                if (!normalizeAccountId(account.getUuid()).equals(normalizeAccountId(
-                        file.getFileName().toString().replaceFirst("(?i)\\\\.json$", "")))) {
+                String filename = file.getFileName().toString();
+                if (!filename.endsWith(".json") || filename.length() <= 5
+                        || !normalizeAccountId(account.getUuid()).equals(
+                                normalizeAccountId(filename.substring(0, filename.length() - 5)))) {
                     throw new IOException("Ely.by account filename does not match its profile UUID.");
                 }
                 return account;
