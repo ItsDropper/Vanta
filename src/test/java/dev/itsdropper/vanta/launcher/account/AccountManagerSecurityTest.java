@@ -1,10 +1,17 @@
 package dev.itsdropper.vanta.launcher.account;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class AccountManagerSecurityTest {
+    @TempDir
+    Path temporaryDirectory;
+
     @Test
     void acceptsCanonicalMinecraftUuidAndNormalizesCase() {
         assertEquals(
@@ -28,4 +35,39 @@ class AccountManagerSecurityTest {
         assertThrows(IllegalArgumentException.class,
                 () -> AccountManager.setActiveAccount("../account"));
     }
+    @Test
+    void loadsOfflineAccountMetadataWithoutCredentialVaultEntries() throws Exception {
+        Account expected = Account.offline("LocalPlayer");
+        Path file = temporaryDirectory.resolve(expected.getUuid() + ".json");
+        Files.writeString(file, """
+                {
+                  "version": 2,
+                  "type": "offline",
+                  "username": "LocalPlayer",
+                  "uuid": "%s"
+                }
+                """.formatted(expected.getUuid()));
+
+        Account loaded = AccountManager.loadAccountFile(file);
+        assertTrue(loaded.isOffline());
+        assertEquals(expected.getUuid(), loaded.getUuid());
+        assertEquals(expected.getUsername(), loaded.getUsername());
+        assertNull(loaded.getAccessToken());
+    }
+
+    @Test
+    void rejectsOfflineAccountMetadataWithMismatchedUuid() throws Exception {
+        Path file = temporaryDirectory.resolve("offline.json");
+        Files.writeString(file, """
+                {
+                  "version": 2,
+                  "type": "offline",
+                  "username": "LocalPlayer",
+                  "uuid": "123e4567-e89b-12d3-a456-426614174000"
+                }
+                """);
+
+        assertThrows(java.io.IOException.class, () -> AccountManager.loadAccountFile(file));
+    }
+
 }
