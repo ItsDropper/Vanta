@@ -170,7 +170,9 @@ public class LaunchService {
             );
         }
 
-        outputBuffer.setLength(0);
+        synchronized (outputBuffer) {
+            outputBuffer.setLength(0);
+        }
 
         lastFailure = null;
 
