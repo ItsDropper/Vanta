@@ -388,7 +388,7 @@ public final class VPackService {
             case "resourcepacks" -> "resource-packs";
             case "shaderpacks" -> "shader-packs";
             case "screenshots" -> "screenshots";
-            case "options.txt", "servers.dat", "servers.dat_old", "optionsof.txt",
+            case "settings.json", "options.txt", "servers.dat", "servers.dat_old", "optionsof.txt",
                     "optionsshaders.txt", "realms_persistence.json" -> "game-settings";
             default -> "other";
         };
