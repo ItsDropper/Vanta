@@ -8,6 +8,9 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.ImageView;
@@ -308,7 +311,8 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
         }
 
         heroUsername.setText(account.getUsername());
-        heroStatus.setText(Localization.text("accounts.connected"));
+        heroStatus.setText(account.isOffline()
+                ? Localization.text("accounts.offline") : Localization.text("accounts.connected"));
         heroStatus.getStyleClass().remove("accounts-status-disconnected");
         heroStatus.getStyleClass().add("accounts-status-connected");
 
@@ -319,7 +323,7 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
         );
 
         signOutButton.setDisable(false);
-        refreshButton.setDisable(false);
+        refreshButton.setDisable(account.isOffline());
 
         heroFallback.setVisible(false);
         heroFallback.setManaged(false);
@@ -400,7 +404,10 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
                         : "accounts-card-saved-label"
         );
 
-        top.getChildren().addAll(headFrame, identity, spacer);
+        Label provider = new Label(account.isOffline()
+                ? Localization.text("accounts.offline") : Localization.text("accounts.microsoft"));
+        provider.getStyleClass().add("accounts-card-saved-label");
+        top.getChildren().addAll(headFrame, identity, provider, spacer);
         if (active) {
             top.getChildren().add(state);
         } else {
@@ -440,9 +447,39 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
     }
 
     private void login() {
+        Dialog<ButtonType> providerDialog = new Dialog<>();
+        providerDialog.setTitle(Localization.text("accounts.add"));
+        providerDialog.setHeaderText(Localization.text("accounts.chooseProvider"));
+        if (getScene() != null) providerDialog.initOwner(getScene().getWindow());
+        providerDialog.getDialogPane().setContent(new Label(Localization.text("accounts.providerDescription")));
+        ButtonType microsoft = new ButtonType(Localization.text("accounts.microsoft"), ButtonType.OK.getButtonData());
+        ButtonType offline = new ButtonType(Localization.text("accounts.offline"), ButtonType.OTHER.getButtonData());
+        providerDialog.getDialogPane().getButtonTypes().addAll(microsoft, offline, ButtonType.CANCEL);
+        ButtonType choice = providerDialog.showAndWait().orElse(ButtonType.CANCEL);
+        if (choice == ButtonType.CANCEL) return;
+
+        if (choice == offline) {
+            TextInputDialog usernameDialog = new TextInputDialog();
+            usernameDialog.setTitle(Localization.text("accounts.offline"));
+            usernameDialog.setHeaderText(Localization.text("accounts.offlineNameTitle"));
+            usernameDialog.setContentText(Localization.text("accounts.offlineNamePrompt"));
+            if (getScene() != null) usernameDialog.initOwner(getScene().getWindow());
+            String username = usernameDialog.showAndWait().orElse("").trim();
+            if (username.isBlank()) return;
+            setBusy(true, Localization.text("accounts.offlineCreating"));
+            UiExecutor.shared().execute(() -> {
+                try {
+                    accountService.loginOffline(username);
+                    UiExecutor.shared().dispatchToUi(() -> setBusy(false, null));
+                } catch (Throwable failure) {
+                    UiExecutor.shared().dispatchToUi(() -> showError(
+                            failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()));
+                }
+            });
+            return;
+        }
 
         setBusy(true, Localization.text("accounts.connecting"));
-
         UiExecutor.shared().execute(() -> {
             try {
                 accountService.login();
@@ -450,13 +487,9 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
             } catch (Throwable ex) {
                 ex.printStackTrace();
                 UiExecutor.shared().dispatchToUi(() -> showError(
-                        ex.getMessage() != null
-                                ? ex.getMessage()
-                                : ex.toString()
-                ));
+                        ex.getMessage() != null ? ex.getMessage() : ex.toString()));
             }
         });
-
     }
 
     public void refresh() {
@@ -522,7 +555,8 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
     private void setBusy(boolean busy, String message) {
 
         addAccountButton.setDisable(busy);
-        refreshButton.setDisable(busy || accountService.getCurrentAccount() == null);
+        refreshButton.setDisable(busy || accountService.getCurrentAccount() == null
+                || accountService.getCurrentAccount().isOffline());
         signOutButton.setDisable(busy || accountService.getCurrentAccount() == null);
 
         if (busy) {
@@ -554,7 +588,8 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
         errorLabel.setManaged(true);
 
         addAccountButton.setDisable(false);
-        refreshButton.setDisable(accountService.getCurrentAccount() == null);
+        refreshButton.setDisable(accountService.getCurrentAccount() == null
+                || accountService.getCurrentAccount().isOffline());
         signOutButton.setDisable(accountService.getCurrentAccount() == null);
     }
 
