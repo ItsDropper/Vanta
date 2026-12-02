@@ -30,6 +30,7 @@ class VPackServiceTest {
         write(source, "shaderpacks/example.zip");
         write(source, "screenshots/example.png");
         write(source, "options.txt");
+        Files.writeString(source.resolve("settings.json"), "{\\\"ramMb\\\":4096,\\\"javaPath\\\":\\\"/machine/java\\\"}");
         write(source, "custom/extra.dat");
         write(source, "logs/latest.log");
         write(source, "natives/native.dll");
@@ -49,6 +50,10 @@ class VPackServiceTest {
         assertTrue(names.contains("mods/example.jar"));
         assertTrue(names.contains("config/mod.json"));
         assertTrue(names.contains("options.txt"));
+        assertTrue(names.contains("settings.json"));
+        dev.itsdropper.vanta.json.JsonNode portableSettings = new dev.itsdropper.vanta.json.ObjectMapper()
+                .readTree(readEntry(archive, "settings.json"));
+        assertEquals("", portableSettings.path("javaPath").asText());
         assertFalse(names.contains("saves/world/level.dat"));
         assertFalse(names.contains("resourcepacks/example.zip"));
         assertFalse(names.contains("shaderpacks/example.zip"));
