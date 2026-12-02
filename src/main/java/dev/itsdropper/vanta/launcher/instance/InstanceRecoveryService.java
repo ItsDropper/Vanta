@@ -36,6 +36,13 @@ public final class InstanceRecoveryService {
     private static final int MAX_ENTRIES = 100_000;
     private static final long MAX_EXPANDED_BYTES = 20L * 1024 * 1024 * 1024;
 
+    @FunctionalInterface
+    interface RestoreFaultInjector {
+        void afterDirectoryPublished(String directoryName) throws IOException;
+    }
+
+    private static final RestoreFaultInjector NO_RESTORE_FAULT = directoryName -> { };
+
     public record RecoveryPoint(
             String id,
             long createdAtEpochMillis,
@@ -202,6 +209,16 @@ public final class InstanceRecoveryService {
 
     static void restoreRecoveryPoint(Instance instance, String recoveryPointId, Path vantaDirectory)
             throws IOException {
+        restoreRecoveryPoint(instance, recoveryPointId, vantaDirectory, NO_RESTORE_FAULT);
+    }
+
+    static void restoreRecoveryPoint(
+            Instance instance,
+            String recoveryPointId,
+            Path vantaDirectory,
+            RestoreFaultInjector faultInjector
+    ) throws IOException {
+        if (faultInjector == null) throw new IllegalArgumentException("Restore fault injector cannot be null.");
         Path instanceDirectory = requireInstanceDirectory(instance);
         String instanceId = safeInstanceId(instance.getId());
         if (recoveryPointId == null || !recoveryPointId.matches("[0-9]{13}-[a-f0-9]{8}")) {
@@ -255,6 +272,7 @@ public final class InstanceRecoveryService {
                 Files.createDirectories(replacement);
                 move(replacement, current);
                 published.add(directoryName);
+                faultInjector.afterDirectoryPublished(directoryName);
             }
             writeRestoreCommitMarker(transaction);
             committed = true;
