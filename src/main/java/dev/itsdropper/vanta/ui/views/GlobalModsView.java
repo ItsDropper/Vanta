@@ -225,6 +225,7 @@ public class GlobalModsView extends VBox {
                 case DATA_PACK -> Localization.text("modrinth.dataPacks");
                 case SHADER -> Localization.text("modrinth.shaders");
                 case MODPACK -> Localization.text("modrinth.modpacks");
+                case PLUGIN -> Localization.text("serverPlugins.manage");
             };
             Button segment = new Button(label);
             segment.getStyleClass().add("modrinth-content-segment");
@@ -694,6 +695,7 @@ public class GlobalModsView extends VBox {
             case DATA_PACK -> Localization.text("modrinth.searchDataPacks");
             case SHADER -> Localization.text("modrinth.searchShaders");
             case MODPACK -> Localization.text("modrinth.searchModpacks");
+            case PLUGIN -> Localization.text("serverPlugins.searchPrompt");
         };
     }
 
