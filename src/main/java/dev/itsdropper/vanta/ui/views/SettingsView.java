@@ -535,9 +535,6 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
             LauncherSettings.setGlassStrength((int) Math.round(glassStrength.getValue()));
             onAccentChanged.accept(accentColor);
         };
-        glassStrength.valueChangingProperty().addListener((observable, wasChanging, changing) -> {
-            if (wasChanging && !changing) saveGlassStrength.run();
-        });
         glassStrength.setOnMouseReleased(event -> saveGlassStrength.run());
         glassStrength.setOnKeyReleased(event -> saveGlassStrength.run());
 
