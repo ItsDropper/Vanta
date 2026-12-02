@@ -8,13 +8,13 @@ If you do not agree, do not use Vanta. You can close the launcher at the accepta
 
 ## 1. What Vanta is
 
-Vanta is an independently developed launcher for Minecraft: Java Edition. It helps you create and organize game instances, install mods and other content, sign in with your Microsoft account, and launch the game.
+Vanta is an independently developed launcher for Minecraft: Java Edition. It helps you create and organize game instances, install mods and other content, sign in with Microsoft or Ely.by, manage local offline profiles, and launch the game.
 
 Vanta is not made, endorsed or supported by Mojang Studios, Microsoft, Modrinth, or any mod loader project. Minecraft is a trademark of Mojang Studios. Other names belong to their owners and are used only to describe what Vanta works with.
 
 ## 2. What you need
 
-- **A legitimate copy of Minecraft: Java Edition.** Vanta signs in with a Microsoft account that owns the game. It does not provide the game, does not bypass account checks, and must not be used to play on an account or copy you do not own.
+- **A legitimate copy of Minecraft: Java Edition and an account accepted by the authentication provider you choose.** Vanta supports Microsoft and Ely.by authentication. Local offline profiles do not establish online identity or ownership and can join only servers configured for offline-mode authentication. Vanta does not provide the game, bypass ownership checks, or grant access to online-mode servers without valid authentication.
 - **Compliance with Minecraft's own rules.** You are responsible for following the [Minecraft End User License Agreement](https://www.minecraft.net/eula), the Minecraft Usage Guidelines, and the terms of any server or service you connect to. These terms do not replace them.
 - **Legal capacity.** You must be old enough under the laws where you live to accept these terms, or have a parent or guardian do so for you. Follow the age requirements of Microsoft and Minecraft.
 
@@ -30,6 +30,7 @@ You may not present a modified build as the official Vanta, use the Vanta name o
 
 - Vanta stores sign-in sessions using your operating system's secure storage, as described in the Privacy Policy. You are responsible for who can use your device and your operating system account.
 - Never share your Microsoft password, access tokens or recovery codes with anyone, including anyone claiming to be Vanta. Vanta never asks you to type your Microsoft password into the launcher.
+- If you choose Ely.by sign-in, Vanta sends the Ely.by password and optional two-factor code to Ely.by over HTTPS for authentication. Vanta does not save that password or code; only the returned session is stored in the operating system's secure credential storage.
 - Tell us through the process in [SECURITY.md](SECURITY.md) if you think a Vanta build is handling credentials unsafely.
 
 ## 5. Mods, content and third-party services
