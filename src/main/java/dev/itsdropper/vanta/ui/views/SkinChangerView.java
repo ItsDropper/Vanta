@@ -5,9 +5,12 @@ import dev.itsdropper.vanta.telemetry.TelemetryService;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.itsdropper.vanta.launcher.MinecraftLocator;
 import dev.itsdropper.vanta.launcher.account.Account;
 import dev.itsdropper.vanta.launcher.service.AccountService;
 import dev.itsdropper.vanta.launcher.service.AccountSkinService;
+import dev.itsdropper.vanta.launcher.service.SkinLibraryService;
+import dev.itsdropper.vanta.launcher.service.SkinLibraryService.SkinFile;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -20,6 +23,7 @@ import dev.itsdropper.vanta.ui.VantaUI;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -59,6 +63,14 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
     private final Label fileLabel = new Label("Loading current account skin...");
     private final Label statusLabel = new Label("Loading the skin currently active on your account...");
     private final SkinModel3D modelPreview = new SkinModel3D();
+    private final SkinLibraryService skinLibrary =
+            new SkinLibraryService(MinecraftLocator.getVantaDirectoryPath().resolve("skins"));
+    private final FlowPane accountSkinGrid = new FlowPane(VantaUI.spacing(3), VantaUI.spacing(3));
+    private final FlowPane importedSkinGrid = new FlowPane(VantaUI.spacing(3), VantaUI.spacing(3));
+    private final Label accountSkinsCount = new Label("0 skins");
+    private final Label importedSkinsCount = new Label("0 skins");
+    private List<SkinOption> accountSkins = List.of();
+    private List<SkinFile> importedSkins = List.of();
     private final VBox previewCard;
     private final Label previewHeading;
     private final ComboBox<String> modelChoice = new ComboBox<>();
@@ -234,7 +246,11 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
             return new Insets(24, horizontal, 32, horizontal);
         }, body.widthProperty()));
 
-        ScrollPane scroll = new ScrollPane(new VBox(header, body));
+        VBox libraryPanel = buildSkinLibraryPanel();
+        VBox workspace = new VBox(VantaUI.spacing(5), body, libraryPanel);
+        workspace.setFillWidth(true);
+
+        ScrollPane scroll = new ScrollPane(new VBox(header, workspace));
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
@@ -308,6 +324,9 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
             profileRequestGeneration++;
             selectedFile = null;
             displayedSkin = null;
+            accountSkins = List.of();
+            refreshImportedSkins();
+            renderSkinLibrary();
             updateLayerControls(null);
             modelPreview.setSkin(null, false);
             fileLabel.setText(account == null
@@ -431,9 +450,33 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
                         activeCapeImage = capeTexture;
                     }
                 }
-                return new SkinProfile(image, variant, alias, null, capes, activeCapeId, activeCapeImage);
+                List<SkinOption> ownedSkins = new ArrayList<>();
+                for (var element : skins) {
+                    if (!element.isJsonObject()) continue;
+                    JsonObject skinObject = element.getAsJsonObject();
+                    if (!skinObject.has("url") || skinObject.get("url").isJsonNull()) continue;
+                    String ownedUrl = skinObject.get("url").getAsString();
+                    if (ownedUrl.isBlank()) continue;
+                    String ownedVariant = skinObject.has("variant") && !skinObject.get("variant").isJsonNull()
+                            ? skinObject.get("variant").getAsString().toLowerCase(java.util.Locale.ROOT)
+                            : "classic";
+                    if (!ownedVariant.equals("slim")) ownedVariant = "classic";
+                    String skinId = skinObject.has("id") && !skinObject.get("id").isJsonNull()
+                            ? skinObject.get("id").getAsString() : ownedUrl;
+                    String ownedAlias = skinObject.has("alias") && !skinObject.get("alias").isJsonNull()
+                            ? skinObject.get("alias").getAsString()
+                            : "Skin " + (ownedSkins.size() + 1);
+                    boolean isActive = skinObject.has("state")
+                            && "ACTIVE".equalsIgnoreCase(skinObject.get("state").getAsString());
+                    Image ownedImage = isActive ? image : new Image(ownedUrl, false);
+                    if (ownedImage.isError() || ownedImage.getPixelReader() == null) continue;
+                    ownedSkins.add(new SkinOption(skinId, ownedAlias, ownedVariant,
+                            ownedUrl, isActive, ownedImage));
+                }
+                return new SkinProfile(image, variant, alias, null, capes,
+                        activeCapeId, activeCapeImage, List.copyOf(ownedSkins));
             } catch (Exception ex) {
-                return new SkinProfile(null, "classic", null, message(ex), List.of(), "", null);
+                return new SkinProfile(null, "classic", null, message(ex), List.of(), "", null, List.of());
             }
         }).thenAccept(result -> UiExecutor.shared().dispatchToUi(() -> {
             if (!active
@@ -451,6 +494,8 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
             }
 
             displayedSkin = result.image();
+            accountSkins = result.skins();
+            renderSkinLibrary();
             updateLayerControls(displayedSkin);
             CapeOption noCape = new CapeOption("", "No cape", "", false, null);
             capeChoice.getItems().setAll(noCape);
@@ -516,11 +561,16 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
                 throw new IOException("Minecraft skins must be 64×64 or 64×32 pixels.");
             }
 
-            selectedFile = path;
-            displayedSkin = image;
             if (height == 32) {
                 modelChoice.setValue("Classic (Steve)");
             }
+            String importedVariant = height == 32 || !modelChoice.getValue().startsWith("Slim")
+                    ? "classic" : "slim";
+            SkinFile savedSkin = skinLibrary.importSkin(path, importedVariant);
+            selectedFile = savedSkin.path();
+            refreshImportedSkins();
+            renderSkinLibrary();
+            displayedSkin = image;
             updateLayerControls(displayedSkin);
             boolean slim = height >= 64 && modelChoice.getValue().startsWith("Slim");
             modelPreview.setSkin(image, slim);
@@ -555,6 +605,218 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
                 UiExecutor.shared().dispatchToUi(() -> setBusy(false, "Upload failed: " + message(ex)));
             }
         });
+    }
+
+    private void applyOwnedSkin(SkinOption skin) {
+        Account account = accountService.getCurrentAccount();
+        if (busy || account == null || !account.isMicrosoft() || skin == null || skin.url().isBlank()) return;
+        setBusy(true, "Equipping " + skin.alias() + "...");
+        CompletableFuture.runAsync(() -> {
+            try {
+                JsonObject payload = new JsonObject();
+                payload.addProperty("variant", skin.variant());
+                payload.addProperty("url", skin.url());
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(SKIN_ENDPOINT)
+                        .header("Authorization", "Bearer " + account.getAccessToken())
+                        .header("Accept", "application/json")
+                        .header("Content-Type", "application/json")
+                        .timeout(Duration.ofSeconds(45))
+                        .POST(HttpRequest.BodyPublishers.ofString(payload.toString(), StandardCharsets.UTF_8))
+                        .build();
+                HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    String detail = response.body() == null ? "" : response.body().strip();
+                    if (detail.length() > 250) detail = detail.substring(0, 250);
+                    throw new IOException("Minecraft Services returned HTTP " + response.statusCode()
+                            + (detail.isBlank() ? "." : ": " + detail));
+                }
+                AccountSkinService.clear(account);
+                TelemetryService.track("feature_skin_change_used");
+                UiExecutor.shared().dispatchToUi(() -> {
+                    selectedFile = null;
+                    setBusy(false, "Skin equipped. Refreshing your account skin library...");
+                    loadCurrentSkin(account, ++profileRequestGeneration);
+                });
+            } catch (Exception ex) {
+                UiExecutor.shared().dispatchToUi(() -> setBusy(false, "Could not equip skin: " + message(ex)));
+            }
+        });
+    }
+
+    private void previewImportedSkin(SkinFile skin) {
+        try {
+            Image image = new Image(skin.path().toUri().toString(), 76, 76, true, false, true);
+            if (image.isError() || image.getPixelReader() == null) {
+                throw new IOException("The saved skin image could not be loaded.");
+            }
+            selectedFile = skin.path();
+            displayedSkin = image;
+            modelChoice.setValue(skin.variant().equals("slim") ? "Slim (Alex)" : "Classic (Steve)");
+            modelPreview.setSkin(image, skin.variant().equals("slim"));
+            updateLayerControls(image);
+            fileLabel.setText("Selected: " + skin.name());
+            statusLabel.setText("Skin loaded from your Vanta library. Select Apply skin to equip it.");
+            updateAccountControls(accountService.getCurrentAccount());
+        } catch (Exception ex) {
+            statusLabel.setText("Could not preview saved skin: " + message(ex));
+        }
+    }
+
+    private VBox buildSkinLibraryPanel() {
+        VBox panel = new VBox(VantaUI.spacing(3));
+        panel.setPadding(new Insets(VantaUI.spacing(5)));
+        panel.getStyleClass().addAll("accounts-hero", "skin-library-panel");
+        VantaUI.applySurface(panel, VantaUI.SurfaceRole.PANEL);
+
+        Label title = new Label("Skin library");
+        title.getStyleClass().add("accounts-card-name");
+        VantaUI.styleText(title, VantaUI.TextRole.SECTION_TITLE);
+        Label subtitle = new Label("Your Minecraft account skins and PNGs imported into Vanta.");
+        subtitle.getStyleClass().add("accounts-subtitle");
+        subtitle.setWrapText(true);
+
+        Label accountHeading = new Label("Minecraft account skins");
+        accountHeading.getStyleClass().add("accounts-card-name");
+        accountSkinsCount.getStyleClass().add("accounts-subtitle");
+        accountSkinGrid.getStyleClass().add("skin-library-grid");
+        Label importedHeading = new Label("Imported skins");
+        importedHeading.getStyleClass().add("accounts-card-name");
+        importedSkinsCount.getStyleClass().add("accounts-subtitle");
+        importedSkinGrid.getStyleClass().add("skin-library-grid");
+
+        panel.getChildren().addAll(title, subtitle,
+                new FlowPane(VantaUI.spacing(2), VantaUI.spacing(2), accountHeading, accountSkinsCount),
+                accountSkinGrid,
+                new FlowPane(VantaUI.spacing(2), VantaUI.spacing(2), importedHeading, importedSkinsCount),
+                importedSkinGrid);
+        refreshImportedSkins();
+        renderSkinLibrary();
+        return panel;
+    }
+
+    private void refreshImportedSkins() {
+        try {
+            importedSkins = skinLibrary.listSkins();
+        } catch (IOException failure) {
+            importedSkins = List.of();
+            statusLabel.setText("Could not read the local skin library: " + message(failure));
+        }
+    }
+
+    private void renderSkinLibrary() {
+        accountSkinGrid.getChildren().clear();
+        importedSkinGrid.getChildren().clear();
+        accountSkinsCount.setText(accountSkins.size() + (accountSkins.size() == 1 ? " skin" : " skins"));
+        importedSkinsCount.setText(importedSkins.size() + (importedSkins.size() == 1 ? " skin" : " skins"));
+
+        if (accountSkins.isEmpty()) {
+            Label empty = new Label(accountService.getCurrentAccount() == null
+                    || !accountService.getCurrentAccount().isMicrosoft()
+                    ? "Sign in with a Microsoft account to view its owned skins."
+                    : "No account skins were returned by Minecraft.");
+            empty.getStyleClass().add("accounts-subtitle");
+            accountSkinGrid.getChildren().add(empty);
+        } else {
+            for (SkinOption skin : accountSkins) {
+                VBox card = skinCard(skin.alias(), skin.image(),
+                        skin.variant().equals("slim") ? "Slim model" : "Classic model",
+                        skin.active() ? "Active" : "Equip",
+                        skin.active() ? null : () -> applyOwnedSkin(skin), null);
+                if (skin.active()) card.getStyleClass().add("skin-library-card-active");
+                accountSkinGrid.getChildren().add(card);
+            }
+        }
+
+        if (importedSkins.isEmpty()) {
+            Label empty = new Label("Imported PNG skins will stay here between Vanta sessions.");
+            empty.getStyleClass().add("accounts-subtitle");
+            importedSkinGrid.getChildren().add(empty);
+        } else {
+            for (SkinFile skin : importedSkins) {
+                VBox card = skinCard(skin.name(), loadLocalSkinImage(skin),
+                        skin.variant().equals("slim") ? "Slim model · Local" : "Classic model · Local",
+                        "Preview", () -> previewImportedSkin(skin),
+                        () -> {
+                            try {
+                                skinLibrary.deleteSkin(skin.id());
+                                if (selectedFile != null && selectedFile.equals(skin.path())) {
+                                    selectedFile = null;
+                                    updateAccountControls(accountService.getCurrentAccount());
+                                }
+                                refreshImportedSkins();
+                                renderSkinLibrary();
+                            } catch (IOException failure) {
+                                statusLabel.setText("Could not remove saved skin: " + message(failure));
+                            }
+                        });
+                importedSkinGrid.getChildren().add(card);
+            }
+        }
+    }
+
+    private Image loadLocalSkinImage(SkinFile skin) {
+        Image image = new Image(skin.path().toUri().toString(), false);
+        return image.isError() ? null : image;
+    }
+
+    private VBox skinCard(String name, Image image, String detail,
+                          String actionText, Runnable action, Runnable removeAction) {
+        VBox card = new VBox(VantaUI.spacing(1));
+        card.setPrefWidth(142);
+        card.setMinWidth(128);
+        card.setMaxWidth(160);
+        card.setPadding(new Insets(VantaUI.spacing(2)));
+        card.setAlignment(Pos.TOP_CENTER);
+        card.getStyleClass().add("skin-library-card");
+        if (image != null) {
+            ImageView thumbnail = new ImageView(image);
+            thumbnail.setFitWidth(76);
+            thumbnail.setFitHeight(76);
+            thumbnail.setPreserveRatio(true);
+            thumbnail.setSmooth(false);
+            thumbnail.setAccessibleText(name + " skin preview");
+            StackPane imageFrame = new StackPane(thumbnail);
+            imageFrame.getStyleClass().add("skin-library-thumbnail");
+            imageFrame.setMinHeight(82);
+            imageFrame.setPrefHeight(82);
+            card.getChildren().add(imageFrame);
+        } else {
+            Label unavailable = new Label("Preview unavailable");
+            unavailable.getStyleClass().add("accounts-subtitle");
+            card.getChildren().add(unavailable);
+        }
+        Label nameLabel = new Label(name);
+        nameLabel.getStyleClass().add("skin-library-name");
+        nameLabel.setWrapText(true);
+        nameLabel.setMaxWidth(Double.MAX_VALUE);
+        nameLabel.setAlignment(Pos.CENTER);
+        Label detailLabel = new Label(detail);
+        detailLabel.getStyleClass().add("accounts-subtitle");
+        card.getChildren().addAll(nameLabel, detailLabel);
+        FlowPane actions = new FlowPane(VantaUI.spacing(1), VantaUI.spacing(1));
+        actions.setAlignment(Pos.CENTER);
+        if (action != null) {
+            Button button = new Button(actionText);
+            button.getStyleClass().add("skin-library-action");
+            button.setMaxWidth(Double.MAX_VALUE);
+            button.setDisable(busy);
+            button.setOnAction(event -> action.run());
+            actions.getChildren().add(button);
+        } else {
+            Label active = new Label(actionText);
+            active.getStyleClass().add("skin-library-active");
+            actions.getChildren().add(active);
+        }
+        if (removeAction != null) {
+            Button remove = new Button("Remove");
+            remove.getStyleClass().add("skin-library-remove");
+            remove.setDisable(busy);
+            remove.setOnAction(event -> removeAction.run());
+            actions.getChildren().add(remove);
+        }
+        card.getChildren().add(actions);
+        return card;
     }
 
     private void applySelectedCape() {
@@ -648,6 +910,7 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
         busy = value;
         statusLabel.setText(message);
         updateAccountControls(accountService.getCurrentAccount());
+        renderSkinLibrary();
         if (value) {
             chooseButton.setDisable(true);
             uploadButton.setDisable(true);
@@ -662,7 +925,11 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
     }
 
     private record SkinProfile(Image image, String variant, String alias, String error,
-                               List<CapeOption> capes, String activeCapeId, Image capeImage) { }
+                               List<CapeOption> capes, String activeCapeId, Image capeImage,
+                               List<SkinOption> skins) { }
+
+    private record SkinOption(String id, String alias, String variant, String url,
+                              boolean active, Image image) { }
 
     private record CapeOption(String id, String alias, String url, boolean active, Image texture) {
         @Override
