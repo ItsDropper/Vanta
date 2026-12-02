@@ -58,7 +58,7 @@ public final class ServerPluginManagerDialog {
     private Node createContent() {
         TabPane tabs = new TabPane();
         tabs.getTabs().add(new Tab(Localization.text("serverPlugins.browse"), createBrowseTab()));
-        tabs.getTabs().add(new Tab(Localization.text("serverPlugins.installed"), createInstalledTab()));
+        tabs.getTabs().add(new Tab(Localization.text("serverPlugins.installSuccess"), createInstalledTab()));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox root = new VBox(10, tabs);
         root.setPadding(new Insets(8, 0, 0, 0));
