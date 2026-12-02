@@ -147,7 +147,7 @@ public final class ThemeManager {
         String accentHover = toHex(color.brighter());
         String rgb = Math.round(color.getRed() * 255) + "," +
                 Math.round(color.getGreen() * 255) + "," +
-                Math.round(color.getBlue() * 255) + ",";
+                Math.round(color.getBlue() * 255);
 
         int glassStrength = LauncherSettings.getGlassStrength();
         double glass = glassStrength / 100.0;
