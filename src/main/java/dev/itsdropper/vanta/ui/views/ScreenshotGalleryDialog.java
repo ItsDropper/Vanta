@@ -125,6 +125,7 @@ public final class ScreenshotGalleryDialog {
                             .filter(ScreenshotGalleryDialog::isScreenshot)
                             .toList()) {
                         try {
+                            if (Files.size(file) > 128L * 1024L * 1024L) continue;
                             Path realFile = file.toRealPath();
                             if (!realFile.startsWith(realDirectory) || !realFile.getParent().equals(realDirectory)) continue;
                             discovered.add(new Screenshot(instance.getId(), instance.getName(),
@@ -153,10 +154,12 @@ public final class ScreenshotGalleryDialog {
     private void render() {
         String query = search.getText() == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
         grid.getChildren().clear();
+        if (selected != null && !matches(selected, query)) {
+            selected = null;
+            updateActions();
+        }
         for (Screenshot screenshot : allScreenshots) {
-            if (!query.isBlank()
-                    && !screenshot.file().getFileName().toString().toLowerCase(Locale.ROOT).contains(query)
-                    && !screenshot.instanceName().toLowerCase(Locale.ROOT).contains(query)) continue;
+            if (!matches(screenshot, query)) continue;
             grid.getChildren().add(createCard(screenshot));
         }
         if (grid.getChildren().isEmpty()) {
@@ -183,7 +186,8 @@ public final class ScreenshotGalleryDialog {
         name.setMaxWidth(240);
         name.getStyleClass().add("screenshot-name");
         Label source = new Label(screenshot.instanceName() + " · "
-                + DATE_FORMAT.format(Instant.ofEpochMilli(screenshot.modifiedAt())));
+                + DATE_FORMAT.format(Instant.ofEpochMilli(screenshot.modifiedAt()))
+                + " · " + formatSize(screenshot.sizeBytes()));
         source.setMaxWidth(240);
         source.setWrapText(true);
         source.getStyleClass().add("screenshot-instance");
@@ -193,13 +197,19 @@ public final class ScreenshotGalleryDialog {
         card.setPrefWidth(262);
         card.setMinWidth(262);
         card.getStyleClass().add("screenshot-card");
+        card.setUserData(screenshot);
         if (selected != null && selected.file().equals(screenshot.file())) {
             card.getStyleClass().add("screenshot-card-selected");
         }
         card.setOnMouseClicked(event -> {
             selected = screenshot;
+            for (Node node : grid.getChildren()) {
+                if (node instanceof VBox itemCard && itemCard.getUserData() instanceof Screenshot item) {
+                    itemCard.getStyleClass().remove("screenshot-card-selected");
+                    if (item.file().equals(screenshot.file())) itemCard.getStyleClass().add("screenshot-card-selected");
+                }
+            }
             updateActions();
-            render();
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) {
                 openPreview(screenshot);
             }
@@ -290,6 +300,18 @@ public final class ScreenshotGalleryDialog {
         } catch (IOException failure) {
             status.setText(Localization.text("screenshots.deleteFailed") + errorMessage(failure));
         }
+    }
+
+    private static boolean matches(Screenshot screenshot, String query) {
+        return query.isBlank()
+                || screenshot.file().getFileName().toString().toLowerCase(Locale.ROOT).contains(query)
+                || screenshot.instanceName().toLowerCase(Locale.ROOT).contains(query);
+    }
+
+    private static String formatSize(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024L * 1024L) return String.format(Locale.ROOT, "%.1f KB", bytes / 1024.0);
+        return String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
     }
 
     private static boolean isScreenshot(Path file) {
