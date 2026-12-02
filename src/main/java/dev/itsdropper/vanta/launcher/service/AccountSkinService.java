@@ -40,7 +40,7 @@ public class AccountSkinService {
             Consumer<Image> callback
     ) {
 
-        if (account == null || account.isOffline()) {
+        if (account == null || !account.isMicrosoft()) {
             callback.accept(null);
             return;
         }
