@@ -17,3 +17,18 @@ image-input guard. This changes small-font rendering slightly. Upstream testing
 covers macOS game clients; Windows has not been reported as tested. Vanta
 verifies the downloaded artifact against the pinned SHA-256 digest and checks
 its Java-agent manifest before attaching it to Minecraft.
+
+## authlib-injector
+
+Vanta downloads the unmodified upstream authlib-injector Java agent at runtime
+when an Ely.by account is used to launch a supported Minecraft version.
+
+- Project: https://github.com/yushijinhun/authlib-injector
+- Release: https://github.com/yushijinhun/authlib-injector/releases/tag/v1.2.8
+- Artifact: `authlib-injector-1.2.8.jar`
+- SHA-256: `9c7f4343e6c82034958ffb48c14a2cb0c85928be7283103ce17da00c6d5a7b10`
+- License: GNU AGPLv3 with the authlib-injector exception
+
+The upstream exception explicitly permits an unmodified binary to be included
+and loaded as a Java agent without extending the host application's license.
+Vanta verifies the pinned release digest before the agent is used.
