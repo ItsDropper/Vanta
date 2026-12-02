@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
@@ -36,6 +37,13 @@ public final class InstanceRecoveryService {
     private static final int MAX_ENTRIES = 100_000;
     private static final long MAX_EXPANDED_BYTES = 20L * 1024 * 1024 * 1024;
 
+    @FunctionalInterface
+    interface RestoreFaultInjector {
+        void afterDirectoryPublished(String directoryName) throws IOException;
+    }
+
+    private static final RestoreFaultInjector NO_RESTORE_FAULT = directoryName -> { };
+
     public record RecoveryPoint(
             String id,
             long createdAtEpochMillis,
@@ -43,6 +51,8 @@ public final class InstanceRecoveryService {
             long expandedBytes,
             int fileCount
     ) { }
+
+    public record RecoveryFile(String path, long sizeBytes) { }
 
     private InstanceRecoveryService() { }
 
@@ -71,7 +81,9 @@ public final class InstanceRecoveryService {
         Path instanceDirectory = requireInstanceDirectory(instance);
         String instanceId = safeInstanceId(instance.getId());
         Path recoveryDirectory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(recoveryDirectory, vantaDirectory);
         Files.createDirectories(recoveryDirectory);
+        validateRecoveryStoragePath(recoveryDirectory, vantaDirectory);
 
         String id = Instant.now().toEpochMilli() + "-" + UUID.randomUUID().toString().substring(0, 8);
         Path destination = recoveryDirectory.resolve(id + ".zip");
@@ -171,13 +183,17 @@ public final class InstanceRecoveryService {
     }
 
     static List<RecoveryPoint> listRecoveryPoints(Instance instance, Path vantaDirectory) throws IOException {
-        Path directory = recoveryDirectory(safeInstanceId(instance == null ? null : instance.getId()), vantaDirectory);
-        if (!Files.isDirectory(directory)) return List.of();
+        String instanceId = safeInstanceId(instance == null ? null : instance.getId());
+        Path directory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(directory, vantaDirectory);
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return List.of();
 
         List<RecoveryPoint> points = new ArrayList<>();
         try (var files = Files.list(directory)) {
             for (Path archive : files.filter(path ->
-                    path.getFileName().toString().matches("[0-9]{13}-[a-f0-9]{8}\\.zip")).toList()) {
+                    path.getFileName().toString().matches("[0-9]{13}-[a-f0-9]{8}\\.zip")
+                            && !Files.isSymbolicLink(path)
+                            && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)).toList()) {
                 try {
                     points.add(readPoint(archive));
                 } catch (IOException invalid) {
@@ -188,6 +204,43 @@ public final class InstanceRecoveryService {
         points.sort(Comparator.comparingLong(RecoveryPoint::createdAtEpochMillis).reversed()
                 .thenComparing(RecoveryPoint::id, Comparator.reverseOrder()));
         return List.copyOf(points);
+    }
+
+    /**
+     * Returns the exact files contained in a recovery point without extracting or
+     * changing the instance. The archive is validated before its entries are exposed.
+     */
+    public static List<RecoveryFile> previewRecoveryPoint(Instance instance, String recoveryPointId)
+            throws IOException {
+        return previewRecoveryPoint(instance, recoveryPointId, MinecraftLocator.getVantaDirectoryPath());
+    }
+
+    static List<RecoveryFile> previewRecoveryPoint(
+            Instance instance, String recoveryPointId, Path vantaDirectory
+    ) throws IOException {
+        String instanceId = safeInstanceId(instance == null ? null : instance.getId());
+        if (recoveryPointId == null || !recoveryPointId.matches("[0-9]{13}-[a-f0-9]{8}")) {
+            throw new IllegalArgumentException("Invalid recovery point identifier.");
+        }
+        Path recoveryDirectory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(recoveryDirectory, vantaDirectory);
+        Path archive = recoveryDirectory.resolve(recoveryPointId + ".zip").normalize();
+        if (!archive.startsWith(recoveryDirectory) || Files.isSymbolicLink(archive)
+                || !Files.isRegularFile(archive, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Recovery point no longer exists or is unsafe.");
+        }
+        inspectArchive(archive);
+        List<RecoveryFile> files = new ArrayList<>();
+        try (ZipFile zip = new ZipFile(archive.toFile())) {
+            var entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (entry.isDirectory() || "recovery-point.txt".equals(entry.getName())) continue;
+                files.add(new RecoveryFile(entry.getName(), Math.max(0L, entry.getSize())));
+            }
+        }
+        files.sort(Comparator.comparing(RecoveryFile::path, String.CASE_INSENSITIVE_ORDER));
+        return List.copyOf(files);
     }
 
     /**
@@ -202,15 +255,27 @@ public final class InstanceRecoveryService {
 
     static void restoreRecoveryPoint(Instance instance, String recoveryPointId, Path vantaDirectory)
             throws IOException {
+        restoreRecoveryPoint(instance, recoveryPointId, vantaDirectory, NO_RESTORE_FAULT);
+    }
+
+    static void restoreRecoveryPoint(
+            Instance instance,
+            String recoveryPointId,
+            Path vantaDirectory,
+            RestoreFaultInjector faultInjector
+    ) throws IOException {
+        if (faultInjector == null) throw new IllegalArgumentException("Restore fault injector cannot be null.");
         Path instanceDirectory = requireInstanceDirectory(instance);
         String instanceId = safeInstanceId(instance.getId());
         if (recoveryPointId == null || !recoveryPointId.matches("[0-9]{13}-[a-f0-9]{8}")) {
             throw new IllegalArgumentException("Invalid recovery point identifier.");
         }
         Path recoveryDirectory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(recoveryDirectory, vantaDirectory);
         Path archive = recoveryDirectory.resolve(recoveryPointId + ".zip").normalize();
-        if (!archive.startsWith(recoveryDirectory) || !Files.isRegularFile(archive)) {
-            throw new IOException("Recovery point no longer exists.");
+        if (!archive.startsWith(recoveryDirectory) || Files.isSymbolicLink(archive)
+                || !Files.isRegularFile(archive, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Recovery point no longer exists or is unsafe.");
         }
         inspectArchive(archive);
 
@@ -255,6 +320,7 @@ public final class InstanceRecoveryService {
                 Files.createDirectories(replacement);
                 move(replacement, current);
                 published.add(directoryName);
+                faultInjector.afterDirectoryPublished(directoryName);
             }
             writeRestoreCommitMarker(transaction);
             committed = true;
@@ -608,8 +674,13 @@ public final class InstanceRecoveryService {
 
     private static void pruneRecoveryPoints(String instanceId, int retention, Path vantaDirectory) throws IOException {
         Path directory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(directory, vantaDirectory);
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return;
         try (var files = Files.list(directory)) {
-            List<Path> archives = files.filter(path -> path.getFileName().toString().matches("[0-9]{13}-[a-f0-9]{8}\\.zip"))
+            List<Path> archives = files.filter(path ->
+                            path.getFileName().toString().matches("[0-9]{13}-[a-f0-9]{8}\\.zip")
+                                    && !Files.isSymbolicLink(path)
+                                    && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
                     .sorted(Comparator.comparing((Path path) -> path.getFileName().toString()).reversed())
                     .toList();
             for (int i = retention; i < archives.size(); i++) Files.deleteIfExists(archives.get(i));
@@ -624,6 +695,32 @@ public final class InstanceRecoveryService {
         if (vantaDirectory == null) throw new IllegalArgumentException("Vanta data directory is required.");
         return vantaDirectory.toAbsolutePath().normalize()
                 .resolve("recovery-points").resolve(instanceId).normalize();
+    }
+
+    /**
+     * Reject symlinked storage components before reading a recovery archive. Checking
+     * only the final ZIP is insufficient: a symlinked parent could redirect the
+     * restore outside Vanta's recovery-point directory.
+     */
+    private static void validateRecoveryStoragePath(Path recoveryDirectory, Path vantaDirectory)
+            throws IOException {
+        Path root = vantaDirectory.toAbsolutePath().normalize();
+        Path recoveryRoot = root.resolve("recovery-points").normalize();
+        if (Files.isSymbolicLink(root)
+                || (Files.exists(root, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("Vanta data directory is not a safe directory.");
+        }
+        if (Files.isSymbolicLink(recoveryRoot)
+                || (Files.exists(recoveryRoot, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isDirectory(recoveryRoot, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("Recovery-point storage directory is not safe.");
+        }
+        if (Files.isSymbolicLink(recoveryDirectory)
+                || (Files.exists(recoveryDirectory, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isDirectory(recoveryDirectory, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("Instance recovery-point directory is not safe.");
+        }
     }
 
     private static Path requireInstanceDirectory(Instance instance) throws IOException {

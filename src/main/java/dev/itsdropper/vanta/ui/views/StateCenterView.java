@@ -10,6 +10,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.Alert;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Label;
@@ -23,7 +25,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import dev.itsdropper.vanta.launcher.instance.InstanceManager;
+import dev.itsdropper.vanta.launcher.instance.InstanceRecoveryService;
 import dev.itsdropper.vanta.launcher.model.Instance;
+import dev.itsdropper.vanta.launcher.environment.EnvironmentDiagnosticService;
 import dev.itsdropper.vanta.launcher.environment.EnvironmentDriftReport;
 import dev.itsdropper.vanta.launcher.environment.EnvironmentLockfile;
 import dev.itsdropper.vanta.launcher.environment.EnvironmentLockfileService;
@@ -46,10 +50,15 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 public final class StateCenterView extends VBox implements dev.itsdropper.vanta.ui.LauncherViewLifecycle {
     private final VBox instanceList = new VBox(VantaUI.spacing(2));
     private final EnvironmentLockfileService environmentLockfileService = new EnvironmentLockfileService();
+    private final EnvironmentDiagnosticService environmentDiagnosticService = new EnvironmentDiagnosticService();
+    private final VBox diagnosticList = new VBox(VantaUI.spacing(2));
     private final VBox sharedList = new VBox(VantaUI.spacing(2));
     private final ScrollPane instanceScroll = new ScrollPane(instanceList);
     private final Label overallTitle = new Label(Localization.text("state.ready"));
@@ -61,6 +70,7 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
     private final AtomicBoolean scanning = new AtomicBoolean(false);
     private volatile long scanGeneration;
     private final Map<Instance, HBox> liveInstanceCards = new IdentityHashMap<>();
+    private final Map<Instance, HBox> liveDiagnosticCards = new IdentityHashMap<>();
     private final Map<String, HBox> liveSharedRows = new java.util.HashMap<>();
 
     public StateCenterView() {
@@ -131,12 +141,21 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         Label sharedTitle = new Label(Localization.text("state.sharedResources"));
         sharedTitle.getStyleClass().add("state-section-title");
         VantaUI.styleText(sharedTitle, VantaUI.TextRole.SECTION_TITLE);
+        Label diagnosticsTitle = new Label("Launch diagnostics");
+        diagnosticsTitle.getStyleClass().add("state-section-title");
+        VantaUI.styleText(diagnosticsTitle, VantaUI.TextRole.SECTION_TITLE);
+        diagnosticList.setFillWidth(true);
+        VBox diagnosticsCard = new VBox(VantaUI.spacing(3), diagnosticsTitle, diagnosticList);
+        diagnosticsCard.getStyleClass().add("state-list-card");
+        diagnosticsCard.setPadding(new Insets(VantaUI.spacing(4)));
+        VantaUI.applySurface(diagnosticsCard, VantaUI.SurfaceRole.PANEL);
+
         VBox sharedCard = new VBox(VantaUI.spacing(3), sharedTitle, sharedList);
         sharedCard.getStyleClass().add("state-list-card");
         sharedCard.setPadding(new Insets(VantaUI.spacing(4)));
         VantaUI.applySurface(sharedCard, VantaUI.SurfaceRole.PANEL);
 
-        getChildren().addAll(heading, hero, section, listCard, sharedCard);
+        getChildren().addAll(heading, hero, section, listCard, diagnosticsCard, sharedCard);
 
         if (LauncherSettings.isAnimationsEnabled()) {
             AnimationUtils.slideFadeVertical(heading, 12);
@@ -170,6 +189,9 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                 "Run a scan to inspect installed instances, missing files, configuration drift and repairable issues.",
                 scanAction
         ));
+        diagnosticList.setAlignment(Pos.CENTER);
+        diagnosticList.getChildren().setAll(new EmptyState("⌕", "Launch diagnostics", "No diagnostic results yet",
+                "Read-only checks of Minecraft metadata, runtime files, loader components and Java requirements appear here after a scan."));
         sharedList.setAlignment(Pos.CENTER);
         sharedList.getChildren().setAll(new EmptyState(
                 "◇",
@@ -205,7 +227,9 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         sharedList.setAlignment(Pos.TOP_LEFT);
         instanceList.getChildren().clear();
         sharedList.getChildren().clear();
+        diagnosticList.getChildren().clear();
         liveInstanceCards.clear();
+        liveDiagnosticCards.clear();
         liveSharedRows.clear();
 
         UiExecutor.shared().execute(() -> {
@@ -289,40 +313,21 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                 }
 
                 final InstanceState finalState = state;
+                EnvironmentDiagnosticService.Report diagnosticReport = null;
+                try {
+                    diagnosticReport = environmentDiagnosticService.inspect(instance);
+                } catch (Throwable diagnosticFailure) {
+                    System.err.println("[State Center] Diagnostic inspection failed for "
+                            + safe(instance.getName(), "instance") + ": " + describeFailure(diagnosticFailure));
+                }
+                final EnvironmentDiagnosticService.Report finalDiagnosticReport = diagnosticReport;
                 UiExecutor.shared().dispatchToUi(() -> {
                     if (generation != scanGeneration) return;
                     replaceInstanceCard(instance, finalState);
+                    if (finalDiagnosticReport != null) replaceDiagnosticCard(instance, finalDiagnosticReport);
                     updateLiveSummary(instances.size(), healthy.get(), attention.get(), broken.get(),
                             completed.get(), totalTasks, brokenThings);
                 });
-
-                if (state.getLevel() == InstanceState.Level.BROKEN
-                        && LauncherSettings.isStateAutoRepairEnabled()) {
-                    try {
-                        UiExecutor.shared().dispatchToUi(() -> {
-                            if (generation == scanGeneration) {
-                                markInstanceRepairing(instance);
-                            }
-                        });
-
-                        Instance repairedInstance = InstanceRepairService.repair(instance);
-
-                        state = InstanceStateEngine.inspect(repairedInstance, workers);
-
-                        final InstanceState repairedState = state;
-                        UiExecutor.shared().dispatchToUi(() -> {
-                            if (generation != scanGeneration) return;
-                            replaceInstanceCard(repairedInstance, repairedState);
-                        });
-                    } catch (Throwable repairFailure) {
-                        repairFailure.printStackTrace();
-                        UiExecutor.shared().dispatchToUi(() -> {
-                            if (generation == scanGeneration) {
-                                showRepairFailure(instance, repairFailure);
-                            }
-                        });
-                    }
-                }
 
                 int done = completed.incrementAndGet();
                 if (state.isHealthy()) healthy.incrementAndGet();
@@ -348,21 +353,6 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                     true,
                     workers
             );
-            if (state.getLevel() != SharedState.Level.HEALTHY
-                    && LauncherSettings.isStateAutoRepairEnabled()) {
-                try {
-                    SharedResourceRepairService.repair(instances, true, false);
-                    state = InstanceStateEngine.inspectShared(
-                            "Libraries",
-                            dev.itsdropper.vanta.launcher.MinecraftLocator.getLibrariesDirectory(),
-                            true,
-                            workers
-                    );
-                } catch (Throwable repairFailure) {
-                    repairFailure.printStackTrace();
-                }
-            }
-
             if (state.getLevel() == SharedState.Level.BROKEN) {
                 broken.incrementAndGet();
                 brokenThings.add("Libraries");
@@ -395,21 +385,6 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
                     false,
                     workers
             );
-            if (state.getLevel() == SharedState.Level.BROKEN
-                    && LauncherSettings.isStateAutoRepairEnabled()) {
-                try {
-                    SharedResourceRepairService.repair(instances, false, true);
-                    state = InstanceStateEngine.inspectShared(
-                            "Assets",
-                            dev.itsdropper.vanta.launcher.MinecraftLocator.getVantaDirectory().resolve("assets"),
-                            false,
-                            workers
-                    );
-                } catch (Throwable repairFailure) {
-                    repairFailure.printStackTrace();
-                }
-            }
-
             if (state.getLevel() == SharedState.Level.BROKEN) {
                 broken.incrementAndGet();
                 brokenThings.add("Assets");
@@ -794,6 +769,7 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
     }
 
     private void repairSharedResource(String name, Button button) {
+        if (!confirmSharedRepair(name)) return;
         button.setDisable(true);
         button.setText(Localization.text("state.repairing"));
 
@@ -843,6 +819,7 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
     }
 
     private void repairInstanceManually(Instance instance, Button button) {
+        if (!confirmInstanceRepair(instance)) return;
         button.setDisable(true);
         button.setText(Localization.text("state.repairing"));
 
@@ -852,9 +829,12 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
             try {
                 Instance repairedInstance = InstanceRepairService.repair(instance);
                 InstanceState repaired = InstanceStateEngine.inspect(repairedInstance);
+                EnvironmentDiagnosticService.Report repairedDiagnostics =
+                        environmentDiagnosticService.inspect(repairedInstance);
 
                 UiExecutor.shared().dispatchToUi(() -> {
                     replaceInstanceCard(repairedInstance, repaired);
+                    replaceDiagnosticCard(instance, repairedDiagnostics);
                     NotificationManager manager = NotificationManager.getGlobal();
                     if (manager != null) {
                         manager.success(
@@ -1015,6 +995,94 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         return card;
     }
 
+    private void replaceDiagnosticCard(Instance instance, EnvironmentDiagnosticService.Report report) {
+        HBox card = new HBox(VantaUI.spacing(3));
+        card.getStyleClass().add("state-card");
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.setPadding(new Insets(VantaUI.spacing(3)));
+        VantaUI.applySurface(card, VantaUI.SurfaceRole.CARD);
+
+        VBox text = new VBox(4);
+        Label name = new Label(safe(instance.getName(), "Unnamed instance"));
+        name.getStyleClass().add("state-instance-name");
+        long errors = report.count(EnvironmentDiagnosticService.Severity.ERROR);
+        long warnings = report.count(EnvironmentDiagnosticService.Severity.WARNING);
+        long info = report.count(EnvironmentDiagnosticService.Severity.INFO);
+        Label summary = new Label(errors + " errors  •  " + warnings + " warnings  •  " + info + " informational");
+        summary.getStyleClass().add("state-instance-summary");
+        Label status = new Label(errors == 0 ? "NO LAUNCH BLOCKERS" : "LAUNCH ISSUES DETECTED");
+        status.getStyleClass().add(errors == 0 ? "state-status-healthy" : "state-status-broken");
+        text.getChildren().addAll(name, summary, status);
+        HBox.setHgrow(text, Priority.ALWAYS);
+
+        Button review = new Button("Review findings");
+        review.getStyleClass().add("state-environment-button");
+        review.setOnAction(event -> showEnvironmentDiagnostics(instance, report));
+        card.getChildren().addAll(text, review);
+        HBox previous = liveDiagnosticCards.put(instance, card);
+        if (previous == null) {
+            diagnosticList.getChildren().add(card);
+        } else {
+            int index = diagnosticList.getChildren().indexOf(previous);
+            if (index >= 0) diagnosticList.getChildren().set(index, card);
+        }
+    }
+
+    private void showEnvironmentDiagnostics(Instance instance, EnvironmentDiagnosticService.Report report) {
+        Alert alert = new Alert(report.isHealthy() ? Alert.AlertType.INFORMATION : Alert.AlertType.WARNING);
+        alert.setTitle("Launch diagnostics");
+        alert.setHeaderText(safe(instance.getName(), "Instance") + " • "
+                + report.count(EnvironmentDiagnosticService.Severity.ERROR) + " error(s), "
+                + report.count(EnvironmentDiagnosticService.Severity.WARNING) + " warning(s)");
+        alert.setContentText("Read-only inspection at " + report.checkedAt() + ". No files were modified.");
+        String details = report.diagnostics().stream().map(item ->
+                "[" + item.severity() + "] " + item.code() + "\n" + item.message()
+                        + "\nRepairable by Vanta: " + (item.repairable() ? "yes" : "no")
+        ).collect(java.util.stream.Collectors.joining("\n\n"));
+        TextArea area = new TextArea(details.isBlank() ? "No findings." : details);
+        area.setEditable(false);
+        area.setWrapText(true);
+        area.setPrefColumnCount(76);
+        area.setPrefRowCount(Math.min(20, Math.max(5, report.diagnostics().size() * 3)));
+        alert.getDialogPane().setExpandableContent(area);
+
+        boolean hasRepairableError = report.diagnostics().stream().anyMatch(item ->
+                item.severity() == EnvironmentDiagnosticService.Severity.ERROR && item.repairable());
+        ButtonType repairAction = new ButtonType("Review repair…", ButtonBar.ButtonData.OTHER);
+        if (hasRepairableError) alert.getButtonTypes().add(repairAction);
+        alert.showAndWait().ifPresent(result -> {
+            if (result == repairAction) {
+                Button repairButton = new Button("Repair");
+                repairInstanceManually(instance, repairButton);
+            }
+        });
+    }
+
+    private boolean confirmInstanceRepair(Instance instance) {
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle("Review instance repair");
+        confirmation.setHeaderText("Repair " + safe(instance.getName(), "this instance") + "?");
+        confirmation.setContentText(
+                "Repair reinstalls Vanta-managed Minecraft and loader runtime files (client, libraries, "
+                        + "natives, assets and supported loader metadata). Before writing, Vanta creates "
+                        + "a verified recovery point for mods, configs, resource packs, shader packs and "
+                        + "loader profiles, plus a metadata rollback snapshot. Worlds and screenshots are "
+                        + "not part of that recovery point. User content is not intentionally removed. "
+                        + "This operation may download files and require network access."
+        );
+        return confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+    }
+
+    private boolean confirmSharedRepair(String name) {
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle("Review shared-resource repair");
+        confirmation.setHeaderText("Rebuild " + name + "?");
+        confirmation.setContentText("Vanta will verify and download launcher-managed shared "
+                + name.toLowerCase(java.util.Locale.ROOT) + ". This changes the shared cache used by instances; "
+                + "no instance worlds, mods or configuration files are targeted. Network access may be required.");
+        return confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+    }
+
     private void captureEnvironmentBaseline(
             Instance instance,
             Button captureButton,
@@ -1168,7 +1236,150 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         detailsArea.setPrefColumnCount(76);
         detailsArea.setPrefRowCount(Math.min(18, Math.max(5, report.changes().size() * 3)));
         alert.getDialogPane().setExpandableContent(detailsArea);
-        alert.show();
+        ButtonType recoveryAction = new ButtonType("Review recovery points…", ButtonBar.ButtonData.OTHER);
+        if (!report.isClean()) alert.getButtonTypes().add(recoveryAction);
+        alert.showAndWait().ifPresent(result -> {
+            if (result == recoveryAction) showRecoveryPointPreview(instance);
+        });
+    }
+
+    private void showRecoveryPointPreview(Instance instance) {
+        UiExecutor.shared().execute(() -> {
+            final List<InstanceRecoveryService.RecoveryPoint> points;
+            try {
+                points = InstanceRecoveryService.listRecoveryPoints(instance);
+            } catch (java.io.IOException failure) {
+                UiExecutor.shared().dispatchToUi(() ->
+                        showRecoveryError("Could not read recovery-point history", failure));
+                return;
+            }
+            UiExecutor.shared().dispatchToUi(() -> showRecoveryPointChoices(instance, points));
+        });
+    }
+
+    private void showRecoveryPointChoices(
+            Instance instance, List<InstanceRecoveryService.RecoveryPoint> points
+    ) {
+        if (points.isEmpty()) {
+            Alert empty = new Alert(Alert.AlertType.INFORMATION);
+            empty.setTitle("No recovery points");
+            empty.setHeaderText("No valid recovery points are available");
+            empty.setContentText("A lockfile stores hashes and metadata, not copies of file contents. "
+                    + "It cannot reconstruct removed or modified files. Create a recovery point before "
+                    + "future changes if you need a restorable copy.");
+            empty.showAndWait();
+            return;
+        }
+
+        DateTimeFormatter timestamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                .withZone(ZoneId.systemDefault());
+        Map<String, InstanceRecoveryService.RecoveryPoint> choices = new java.util.LinkedHashMap<>();
+        for (InstanceRecoveryService.RecoveryPoint point : points) {
+            String label = timestamp.format(Instant.ofEpochMilli(point.createdAtEpochMillis()))
+                    + " • " + point.fileCount() + " files • "
+                    + String.format(java.util.Locale.ROOT, "%.1f MiB", point.expandedBytes() / 1048576.0)
+                    + " • " + safe(point.reason(), "Recovery point") + " [" + point.id() + "]";
+            choices.put(label, point);
+        }
+
+        ChoiceDialog<String> chooser = new ChoiceDialog<>(choices.keySet().iterator().next(),
+                List.copyOf(choices.keySet()));
+        chooser.setTitle("Choose a recovery point");
+        chooser.setHeaderText("Select the snapshot to inspect");
+        chooser.setContentText("The selected point will be previewed before any files are changed.");
+        chooser.showAndWait().ifPresent(label -> {
+            InstanceRecoveryService.RecoveryPoint selected = choices.get(label);
+            if (selected != null) previewAndRestoreRecoveryPoint(instance, selected);
+        });
+    }
+
+    private void previewAndRestoreRecoveryPoint(
+            Instance instance, InstanceRecoveryService.RecoveryPoint point
+    ) {
+        UiExecutor.shared().execute(() -> {
+            final List<InstanceRecoveryService.RecoveryFile> files;
+            try {
+                files = InstanceRecoveryService.previewRecoveryPoint(instance, point.id());
+            } catch (java.io.IOException failure) {
+                UiExecutor.shared().dispatchToUi(() ->
+                        showRecoveryError("Could not inspect the selected recovery point", failure));
+                return;
+            }
+            UiExecutor.shared().dispatchToUi(() -> showRecoveryRestoreConfirmation(instance, point, files));
+        });
+    }
+
+    private void showRecoveryRestoreConfirmation(
+            Instance instance,
+            InstanceRecoveryService.RecoveryPoint point,
+            List<InstanceRecoveryService.RecoveryFile> files
+    ) {
+        String fileList;
+        if (files.isEmpty()) {
+            fileList = "The archive contains no user files.";
+        } else {
+            int visibleFiles = Math.min(files.size(), 2_000);
+            fileList = files.subList(0, visibleFiles).stream()
+                    .map(file -> file.path() + "  (" + file.sizeBytes() + " bytes)")
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            if (visibleFiles < files.size()) {
+                fileList += "\n… " + (files.size() - visibleFiles)
+                        + " additional files are present in this recovery point.";
+            }
+        }
+        Alert preview = new Alert(Alert.AlertType.CONFIRMATION);
+        preview.setTitle("Recovery restore preview");
+        preview.setHeaderText("Restore " + files.size() + " file(s) from " + point.id() + "?");
+        preview.setContentText(
+                "This replaces the complete managed directories: mods, config, resourcepacks, "
+                        + "shaderpacks and loader-profiles. Legacy snapshots created before loader profiles "
+                        + "were included preserve the current loader profiles. Vanta first creates a recovery point "
+                        + "of the current state, stages the selected archive, and rolls back published directories "
+                        + "if a write fails. Worlds, screenshots, saves, logs and other instance data are excluded. "
+                        + "The selected snapshot contains " + point.expandedBytes() + " expanded bytes."
+        );
+        TextArea fileArea = new TextArea(fileList);
+        fileArea.setEditable(false);
+        fileArea.setWrapText(false);
+        fileArea.setPrefColumnCount(88);
+        fileArea.setPrefRowCount(Math.min(24, Math.max(6, files.size())));
+        preview.getDialogPane().setExpandableContent(fileArea);
+        ButtonType restore = new ButtonType("Restore this recovery point", ButtonBar.ButtonData.OK_DONE);
+        preview.getButtonTypes().setAll(restore, ButtonType.CANCEL);
+        preview.showAndWait().ifPresent(result -> {
+            if (result == restore) restoreRecoveryPoint(instance, point);
+        });
+    }
+
+    private void restoreRecoveryPoint(Instance instance, InstanceRecoveryService.RecoveryPoint point) {
+        UiExecutor.shared().execute(() -> {
+            try {
+                InstanceRecoveryService.restoreRecoveryPoint(instance, point.id());
+                UiExecutor.shared().dispatchToUi(() -> {
+                    NotificationManager manager = NotificationManager.getGlobal();
+                    if (manager != null) manager.success("Recovery point restored",
+                            "Restored " + point.fileCount() + " files for " + safe(instance.getName(), "instance")
+                                    + ". A pre-restore recovery point was also saved.");
+                    refresh();
+                });
+            } catch (Throwable failure) {
+                UiExecutor.shared().dispatchToUi(() ->
+                        showRecoveryError("Recovery restore failed", failure));
+            }
+        });
+    }
+
+    private void showRecoveryError(String title, Throwable failure) {
+        NotificationManager manager = NotificationManager.getGlobal();
+        String message = failure.getMessage() == null
+                ? failure.getClass().getSimpleName() : failure.getMessage();
+        if (manager != null) manager.error(title, message);
+        else {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle(title);
+            alert.setContentText(message);
+            alert.show();
+        }
     }
 
     private void animateRefreshButton(boolean scanning) {

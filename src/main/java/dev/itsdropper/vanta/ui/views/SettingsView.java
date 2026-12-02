@@ -1817,25 +1817,17 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         );
 
         VBox repair = card(
-                "Automatic repair",
-                "When enabled, Vanta automatically attempts to repair broken instance State results after they are detected."
-        );
-
-        CheckBox autoRepair = new CheckBox("Automatically repair broken instances");
-        autoRepair.setSelected(LauncherSettings.isStateAutoRepairEnabled());
-        autoRepair.getStyleClass().add("settings-checkbox");
-        autoRepair.setOnAction(event ->
-                LauncherSettings.setStateAutoRepairEnabled(autoRepair.isSelected())
+                "Repair previews",
+                "Repairs are always explicit. State Center shows the affected environment and asks for confirmation before changing managed files."
         );
 
         Label manual = new Label(
-                "When disabled, broken instances show a REPAIR button directly in State."
+                "Automatic repair during background scans is disabled. Review launch diagnostics first; each repair preview explains the files affected and the recovery point created before writes."
         );
         manual.getStyleClass().add("settings-card-description");
         manual.setWrapText(true);
 
-        repair.getChildren().addAll(autoRepair, manual);
-
+        repair.getChildren().add(manual);
         content.getChildren().addAll(scanner, repair);
     }
 
