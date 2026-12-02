@@ -64,6 +64,7 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
     private final AtomicBoolean scanning = new AtomicBoolean(false);
     private volatile long scanGeneration;
     private final Map<Instance, HBox> liveInstanceCards = new IdentityHashMap<>();
+    private final Map<Instance, HBox> liveDiagnosticCards = new IdentityHashMap<>();
     private final Map<String, HBox> liveSharedRows = new java.util.HashMap<>();
 
     public StateCenterView() {
@@ -222,6 +223,7 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         sharedList.getChildren().clear();
         diagnosticList.getChildren().clear();
         liveInstanceCards.clear();
+        liveDiagnosticCards.clear();
         liveSharedRows.clear();
 
         UiExecutor.shared().execute(() -> {
@@ -821,9 +823,12 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
             try {
                 Instance repairedInstance = InstanceRepairService.repair(instance);
                 InstanceState repaired = InstanceStateEngine.inspect(repairedInstance);
+                EnvironmentDiagnosticService.Report repairedDiagnostics =
+                        environmentDiagnosticService.inspect(repairedInstance);
 
                 UiExecutor.shared().dispatchToUi(() -> {
                     replaceInstanceCard(repairedInstance, repaired);
+                    replaceDiagnosticCard(instance, repairedDiagnostics);
                     NotificationManager manager = NotificationManager.getGlobal();
                     if (manager != null) {
                         manager.success(
@@ -1008,7 +1013,13 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         review.getStyleClass().add("state-environment-button");
         review.setOnAction(event -> showEnvironmentDiagnostics(instance, report));
         card.getChildren().addAll(text, review);
-        diagnosticList.getChildren().add(card);
+        HBox previous = liveDiagnosticCards.put(instance, card);
+        if (previous == null) {
+            diagnosticList.getChildren().add(card);
+        } else {
+            int index = diagnosticList.getChildren().indexOf(previous);
+            if (index >= 0) diagnosticList.getChildren().set(index, card);
+        }
     }
 
     private void showEnvironmentDiagnostics(Instance instance, EnvironmentDiagnosticService.Report report) {
