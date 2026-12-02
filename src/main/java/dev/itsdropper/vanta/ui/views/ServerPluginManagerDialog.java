@@ -8,13 +8,13 @@ import dev.itsdropper.vanta.ui.Localization;
 import dev.itsdropper.vanta.ui.async.UiExecutor;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.Window;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Function;
 
 /** Modrinth-backed plugin browser and installed-plugin manager for one local server. */
 public final class ServerPluginManagerDialog {
