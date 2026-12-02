@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.Label;
@@ -453,7 +454,7 @@ public class AccountsView extends VBox implements dev.itsdropper.vanta.ui.Launch
         if (getScene() != null) providerDialog.initOwner(getScene().getWindow());
         providerDialog.getDialogPane().setContent(new Label(Localization.text("accounts.providerDescription")));
         ButtonType microsoft = new ButtonType(Localization.text("accounts.microsoft"), ButtonType.OK.getButtonData());
-        ButtonType offline = new ButtonType(Localization.text("accounts.offline"), ButtonType.OTHER.getButtonData());
+        ButtonType offline = new ButtonType(Localization.text("accounts.offline"), ButtonBar.ButtonData.OTHER);
         providerDialog.getDialogPane().getButtonTypes().addAll(microsoft, offline, ButtonType.CANCEL);
         ButtonType choice = providerDialog.showAndWait().orElse(ButtonType.CANCEL);
         if (choice == ButtonType.CANCEL) return;
