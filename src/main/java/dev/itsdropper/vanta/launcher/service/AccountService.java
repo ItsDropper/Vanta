@@ -139,6 +139,8 @@ public class AccountService implements AutoCloseable {
                     Account refreshed = ElyByAuthService.refresh(activeAccount);
                     AccountManager.saveElyByAccount(refreshed);
                     replaceAccount(refreshed);
+                    maintenancePausedAccountId = null;
+                    maintenanceRetryAfterMillis = 0L;
                     setCurrentAccount(refreshed);
                     lastSuccessfulRefreshAt = System.currentTimeMillis();
                     setSessionHealth(SessionHealth.READY, "Ely.by session is ready.");
@@ -342,8 +344,8 @@ public class AccountService implements AutoCloseable {
                 try {
                     Account refreshed = ElyByAuthService.refresh(account);
                     AccountManager.saveElyByAccount(refreshed);
-                    replaceAccount(refreshed);
                     AccountManager.setActiveAccount(refreshed.getUuid());
+                    replaceAccount(refreshed);
                     maintenancePausedAccountId = null;
                     maintenanceRetryAfterMillis = 0L;
                     setCurrentAccount(refreshed);
@@ -453,13 +455,20 @@ public class AccountService implements AutoCloseable {
                     return account;
                 }
                 setSessionHealth(SessionHealth.REFRESHING, "Refreshing Ely.by credentials before launch.");
-                Account refreshed = ElyByAuthService.refresh(account);
-                AccountManager.saveElyByAccount(refreshed);
-                replaceAccount(refreshed);
-                currentAccount = refreshed;
-                lastSuccessfulRefreshAt = System.currentTimeMillis();
-                setSessionHealth(SessionHealth.READY, "Ely.by session refreshed successfully.");
-                return refreshed;
+                try {
+                    Account refreshed = ElyByAuthService.refresh(account);
+                    AccountManager.saveElyByAccount(refreshed);
+                    replaceAccount(refreshed);
+                    currentAccount = refreshed;
+                    maintenancePausedAccountId = null;
+                    maintenanceRetryAfterMillis = 0L;
+                    lastSuccessfulRefreshAt = System.currentTimeMillis();
+                    setSessionHealth(SessionHealth.READY, "Ely.by session refreshed successfully.");
+                    return refreshed;
+                } catch (Exception failure) {
+                    updateElyByHealthForFailure(failure, account.getUuid());
+                    throw failure;
+                }
             }
             if (!isSessionRefreshDue(account)) {
                 setSessionHealth(SessionHealth.READY, "Minecraft session is valid.");
@@ -598,7 +607,8 @@ public class AccountService implements AutoCloseable {
                 setSessionHealth(SessionHealth.READY, "Minecraft session refreshed successfully.");
                 return refreshed;
             } catch (Exception failure) {
-                updateHealthForFailure(failure);
+                if (account.isElyBy()) updateElyByHealthForFailure(failure, account.getUuid());
+                else updateHealthForFailure(failure);
                 throw failure;
             }
         } finally {
