@@ -1219,7 +1219,7 @@ public class ModsView extends VBox {
                         selector.setDisable(false);
                         install.setDisable(false);
                         cancel.setDisable(false);
-                        statusLabel.setText("Version install failed: " + getErrorMessage(failure));
+                        statusLabel.setText("Version install failed: " + (failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()));
                     });
                 }
             });
