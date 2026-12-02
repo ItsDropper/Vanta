@@ -7,11 +7,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 /**
  * Stores reusable, local instance templates as world-free Vanta packs.
@@ -102,7 +100,7 @@ public final class InstanceTemplateService {
 
     static String safeTemplateFilename(String value) throws IOException {
         if (value == null || value.isBlank()) throw new IOException("Template name cannot be empty.");
-        String normalized = value.trim()
+        String normalized = value.trim().replaceFirst("(?i)\\.vpack$", "")
                 .replaceAll("[^\\p{L}\\p{N}._ -]", "_")
                 .replaceAll("[ .-]{2,}", "-")
                 .replaceAll("^[ .-]+|[ .-]+$", "");
