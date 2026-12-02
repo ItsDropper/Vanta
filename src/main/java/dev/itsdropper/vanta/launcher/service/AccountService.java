@@ -630,10 +630,7 @@ public class AccountService implements AutoCloseable {
             maintenancePausedAccountId = affectedAccountId;
             setSessionHealth(SessionHealth.SIGN_IN_REQUIRED,
                     "Ely.by rejected the saved session. Sign in again to restore this account.");
-        } else if (failure instanceof java.net.ConnectException
-                || failure instanceof java.net.UnknownHostException
-                || failure instanceof java.net.http.HttpTimeoutException
-                || failure instanceof java.io.InterruptedIOException) {
+        } else if (ElyByAuthService.isTransientFailure(failure)) {
             maintenanceRetryAfterMillis = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(5);
             setSessionHealth(SessionHealth.RETRY_WAIT,
                     "Ely.by is temporarily unavailable. The saved account was preserved.");
