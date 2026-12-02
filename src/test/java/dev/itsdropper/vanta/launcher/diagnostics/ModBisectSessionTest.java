@@ -160,8 +160,26 @@ class ModBisectSessionTest {
     }
 
     @Test
-    void tooFewModsAndDuplicateSessionsAreRefused() throws IOException {
-        assertThrows(IllegalStateException.class, () -> ModBisectSession.create(mods(), install("only"), null));
+    void aSingleModCanBeConfirmedByTheNoModBaseline() throws IOException {
+        List<ModInfo> infos = install("only");
+        ModBisectSession session = ModBisectSession.create(mods(), infos, null);
+
+        assertEquals(Set.of(), enabledFiles());
+        assertEquals(Set.of("only.jar.disabled"), disabledFiles());
+
+        session.answer(Outcome.FINE);
+
+        assertTrue(session.engine().isFinished());
+        assertEquals(BisectEngine.Status.FOUND, session.engine().status());
+        assertEquals(List.of("only.jar"), session.culpritFilenames());
+        assertEquals(Set.of("only.jar"), enabledFiles());
+        session.disableSuspects();
+        assertEquals(Set.of("only.jar.disabled"), disabledFiles());
+    }
+
+    @Test
+    void emptySearchAndDuplicateSessionsAreRefused() throws IOException {
+        assertThrows(IllegalStateException.class, () -> ModBisectSession.create(mods(), List.of(), null));
         List<ModInfo> infos = install("a", "b");
         ModBisectSession.create(mods(), infos, null);
         assertThrows(IllegalStateException.class, () -> ModBisectSession.create(mods(), infos, null));
