@@ -30,7 +30,7 @@ class VPackServiceTest {
         write(source, "shaderpacks/example.zip");
         write(source, "screenshots/example.png");
         write(source, "options.txt");
-        Files.writeString(source.resolve("settings.json"), "{\\\"ramMb\\\":4096,\\\"javaPath\\\":\\\"/machine/java\\\"}");
+        Files.writeString(source.resolve("settings.json"), "{\"ramMb\":4096,\"javaPath\":\"/machine/java\"}");
         write(source, "custom/extra.dat");
         write(source, "logs/latest.log");
         write(source, "natives/native.dll");
