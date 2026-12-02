@@ -2,15 +2,56 @@ package dev.itsdropper.vanta.launcher.account;
 
 import net.raphimc.minecraftauth.step.java.session.StepFullJavaSession;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
+/** A Minecraft identity backed by Microsoft authentication or a local offline profile. */
 public class Account {
 
+    public enum Type {
+        MICROSOFT,
+        OFFLINE
+    }
+
     private StepFullJavaSession.FullJavaSession session;
+    private Type type = Type.MICROSOFT;
+    private String offlineUsername;
+    private String offlineUuid;
 
     public Account() {
     }
 
     public Account(StepFullJavaSession.FullJavaSession session) {
         this.session = session;
+        this.type = Type.MICROSOFT;
+    }
+
+    private Account(String username, String uuid) {
+        this.type = Type.OFFLINE;
+        this.offlineUsername = username;
+        this.offlineUuid = uuid;
+    }
+
+    public static Account offline(String username) {
+        if (username == null || !username.matches("[A-Za-z0-9_]{3,16}")) {
+            throw new IllegalArgumentException(
+                    "Offline Minecraft usernames must be 3–16 characters using letters, numbers or underscores.");
+        }
+        String uuid = UUID.nameUUIDFromBytes(
+                ("OfflinePlayer:" + username).getBytes(StandardCharsets.UTF_8)).toString();
+        return new Account(username, uuid);
+    }
+
+    public Type getType() {
+        return type;
+    }
+
+    public boolean isOffline() {
+        return type == Type.OFFLINE;
+    }
+
+    public boolean isMicrosoft() {
+        return type == Type.MICROSOFT;
     }
 
     public StepFullJavaSession.FullJavaSession getSession() {
@@ -19,19 +60,41 @@ public class Account {
 
     public void setSession(StepFullJavaSession.FullJavaSession session) {
         this.session = session;
+        if (session != null) {
+            this.type = Type.MICROSOFT;
+            this.offlineUsername = null;
+            this.offlineUuid = null;
+        }
     }
 
     public String getUsername() {
-        return session.getMcProfile().getName();
+        if (isOffline()) return offlineUsername;
+        return session == null || session.getMcProfile() == null
+                ? null : session.getMcProfile().getName();
     }
 
     public String getUuid() {
-        return session.getMcProfile().getId().toString();
+        if (isOffline()) return offlineUuid;
+        return session == null || session.getMcProfile() == null
+                || session.getMcProfile().getId() == null
+                ? null : session.getMcProfile().getId().toString();
     }
 
+    /** Returns a real Minecraft Services bearer token, or null for offline profiles. */
     public String getAccessToken() {
-        return session.getMcProfile()
-                .getMcToken()
-                .getAccessToken();
+        if (isOffline() || session == null || session.getMcProfile() == null
+                || session.getMcProfile().getMcToken() == null) {
+            return null;
+        }
+        return session.getMcProfile().getMcToken().getAccessToken();
+    }
+
+    /** The token value expected by the client launch protocol for this account type. */
+    public String getAccessTokenForLaunch() {
+        return isOffline() ? "0" : getAccessToken();
+    }
+
+    public String getUserType() {
+        return isOffline() ? "legacy" : "msa";
     }
 }
