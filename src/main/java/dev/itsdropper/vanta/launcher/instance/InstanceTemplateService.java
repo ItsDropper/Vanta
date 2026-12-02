@@ -108,7 +108,7 @@ public final class InstanceTemplateService {
             throw new IOException("Enter a valid template name.");
         }
         if (normalized.length() > 64) normalized = normalized.substring(0, 64).replaceAll("[ .-]+$", "");
-        if (normalized.isBlank() || normalized.matches("(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])$")) {
+        if (normalized.isBlank() || normalized.matches("(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\\\..*)?$")) {
             throw new IOException("Enter a valid template name.");
         }
         return normalized;
