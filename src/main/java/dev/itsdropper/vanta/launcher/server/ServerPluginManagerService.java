@@ -140,7 +140,7 @@ public final class ServerPluginManagerService {
         ModrinthFile artifact = selectJar(version);
         URI downloadUri = validateDownloadUrl(artifact.getUrl());
         String filename = safeJarFilename(artifact.getFilename());
-        if (artifact.getSize() > MAX_PLUGIN_BYTES) {
+        if (artifact.getSize() < 0 || artifact.getSize() > MAX_PLUGIN_BYTES) {
             throw new IOException("The selected plugin exceeds Vanta's 512 MB safety limit.");
         }
 
@@ -148,6 +148,7 @@ public final class ServerPluginManagerService {
         Path pluginDirectory = pluginDirectory(profile, true);
         List<ManagedPlugin> registry = loadRegistry(profile);
         ManagedPlugin previous = registry.stream()
+                .filter(Objects::nonNull)
                 .filter(item -> projectId.equals(item.projectId))
                 .findFirst().orElse(null);
 
@@ -166,6 +167,7 @@ public final class ServerPluginManagerService {
             String versionToken = version.getVersionNumber() == null
                     ? version.getId()
                     : version.getVersionNumber().replaceAll("[^A-Za-z0-9._-]", "_");
+            if (versionToken.length() > 48) versionToken = versionToken.substring(0, 48);
             target = pluginDirectory.resolve(projectId + "-" + versionToken + "-" + filename).normalize();
         }
         if (Files.exists(target)) {
@@ -198,7 +200,7 @@ public final class ServerPluginManagerService {
         replacement.title = project.getTitle();
         replacement.filename = target.getFileName().toString();
         List<ManagedPlugin> updated = new ArrayList<>(registry);
-        updated.removeIf(item -> projectId.equals(item.projectId));
+        updated.removeIf(item -> item == null || projectId.equals(item.projectId));
         updated.add(replacement);
         try {
             saveRegistry(profile, updated);
@@ -248,7 +250,7 @@ public final class ServerPluginManagerService {
 
         List<ManagedPlugin> registry = loadRegistry(profile);
         List<ManagedPlugin> remaining = new ArrayList<>(registry);
-        remaining.removeIf(item -> filename.equals(item.filename));
+        remaining.removeIf(item -> item == null || filename.equals(item.filename));
         saveRegistry(profile, remaining);
         try {
             Files.delete(target);
@@ -329,7 +331,11 @@ public final class ServerPluginManagerService {
         Path file = registryPath(profile, false);
         if (!Files.isRegularFile(file)) return new ArrayList<>();
         List<ManagedPlugin> loaded = MAPPER.readValue(file.toFile(), new TypeReference<>() {});
-        return loaded == null ? new ArrayList<>() : new ArrayList<>(loaded);
+        if (loaded == null) return new ArrayList<>();
+        return loaded.stream()
+                .filter(Objects::nonNull)
+                .filter(item -> item.filename != null && !item.filename.isBlank())
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
     private static void saveRegistry(ServerManagerService.Profile profile, List<ManagedPlugin> plugins)
