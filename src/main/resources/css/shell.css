@@ -545,12 +545,6 @@
     -fx-background-color: -fx-vantaaccent;
 }
 
-/* ---------- backdrop ------------------------------------------------------------------------------- */
-
-.minecraft-backdrop {
-    -fx-background-radius: 12;
-}
-
 .button.sidebar-group-toggle {
     -fx-alignment: center-left;
     -fx-background-color: transparent;
