@@ -495,6 +495,65 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         presentationRow.setAlignment(Pos.CENTER_LEFT);
         presentationCard.getChildren().add(presentationRow);
 
+        VBox glassCard = card(
+                "Glass & atmosphere",
+                "Let the Minecraft night scene show through the launcher with restrained translucent surfaces."
+        );
+        glassCard.getStyleClass().add("settings-glass-card");
+
+        CheckBox glassEnabled = new CheckBox("Use translucent glass surfaces");
+        glassEnabled.setSelected(LauncherSettings.isGlassUiEnabled());
+        glassEnabled.getStyleClass().add("settings-checkbox");
+        glassEnabled.setAccessibleText("Enable translucent glass interface surfaces");
+
+        Slider glassStrength = new Slider(0, 100, LauncherSettings.getGlassStrength());
+        glassStrength.setMinWidth(180);
+        glassStrength.setMaxWidth(320);
+        glassStrength.setBlockIncrement(5);
+        glassStrength.setMajorTickUnit(25);
+        glassStrength.setShowTickMarks(true);
+        glassStrength.setAccessibleText("Glass transparency strength");
+        glassStrength.setDisable(!glassEnabled.isSelected());
+
+        Label glassStrengthValue = new Label(LauncherSettings.getGlassStrength() + "%");
+        glassStrengthValue.getStyleClass().add("settings-value-label");
+
+        HBox glassStrengthRow = new HBox(12,
+                new Label("Transparency"), glassStrength, glassStrengthValue);
+        glassStrengthRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(glassStrength, Priority.ALWAYS);
+
+        glassEnabled.selectedProperty().addListener((observable, wasEnabled, enabled) -> {
+            LauncherSettings.setGlassUiEnabled(enabled);
+            glassStrength.setDisable(!enabled);
+            onAccentChanged.accept(accentColor);
+        });
+
+        glassStrength.valueProperty().addListener((observable, oldValue, newValue) ->
+                glassStrengthValue.setText(Math.round(newValue.doubleValue()) + "%"));
+        Runnable saveGlassStrength = () -> {
+            LauncherSettings.setGlassStrength((int) Math.round(glassStrength.getValue()));
+            onAccentChanged.accept(accentColor);
+        };
+        glassStrength.valueChangingProperty().addListener((observable, wasChanging, changing) -> {
+            if (wasChanging && !changing) saveGlassStrength.run();
+        });
+        glassStrength.setOnMouseReleased(event -> saveGlassStrength.run());
+        glassStrength.setOnKeyReleased(event -> saveGlassStrength.run());
+
+        CheckBox ambientEnabled = new CheckBox("Show Minecraft ambient backdrop");
+        ambientEnabled.setSelected(LauncherSettings.isAmbientSceneEnabled());
+        ambientEnabled.getStyleClass().add("settings-checkbox");
+        ambientEnabled.setTooltip(new javafx.scene.control.Tooltip(
+                "Show a locally rendered Minecraft night landscape behind the glass surfaces."
+        ));
+        ambientEnabled.setOnAction(event -> {
+            LauncherSettings.setAmbientSceneEnabled(ambientEnabled.isSelected());
+            onAccentChanged.accept(accentColor);
+        });
+
+        glassCard.getChildren().addAll(glassEnabled, glassStrengthRow, ambientEnabled);
+
         VBox customColors = card(
                 "Advanced color overrides",
                 "Override individual interface colors. Changes are saved locally."
@@ -546,7 +605,7 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         });
         customColors.getChildren().add(resetPalette);
 
-        content.getChildren().addAll(themeCard, accentCard, presentationCard, customColors);
+        content.getChildren().addAll(themeCard, accentCard, presentationCard, glassCard, customColors);
     }
 
     private ColorPicker customColorPicker(String key, String fallback) {
@@ -747,9 +806,24 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         CheckBox animations = new CheckBox("Use interface animations");
         animations.setSelected(LauncherSettings.isAnimationsEnabled());
         animations.getStyleClass().add("settings-checkbox");
-        animations.setOnAction(event ->
-                LauncherSettings.setAnimationsEnabled(animations.isSelected())
-        );
+        animations.setOnAction(event -> {
+            LauncherSettings.setAnimationsEnabled(animations.isSelected());
+            onAccentChanged.accept(accentColor);
+        });
+
+        ComboBox<String> motionProfile = new ComboBox<>();
+        motionProfile.getItems().addAll("Subtle", "Balanced", "Expressive");
+        motionProfile.setValue(LauncherSettings.getMotionProfile());
+        motionProfile.setAccessibleText("Interface motion profile");
+        motionProfile.setTooltip(new javafx.scene.control.Tooltip(
+                "Controls transition duration, travel distance and interaction response."
+        ));
+        motionProfile.setDisable(!animations.isSelected());
+        motionProfile.setOnAction(event -> LauncherSettings.setMotionProfile(motionProfile.getValue()));
+        animations.selectedProperty().addListener((observable, wasEnabled, enabled) ->
+                motionProfile.setDisable(!enabled));
+        HBox motionRow = new HBox(10, new Label("Motion profile"), motionProfile);
+        motionRow.setAlignment(Pos.CENTER_LEFT);
 
         CheckBox updates = new CheckBox("Check for launcher updates on startup");
         updates.setSelected(LauncherSettings.isUpdateChecksEnabled());
@@ -831,6 +905,7 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
                 startPageRow,
                 rememberWindow,
                 animations,
+                motionRow,
                 updates,
                 autoUpdate,
                 confirmations,
@@ -2286,6 +2361,9 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
                 ThemeManager.saveAccent(ThemeManager.DEFAULT_ACCENT);
                 ThemeManager.clearCustomColors();
                 LauncherSettings.setOverengineeredUiEnabled(false);
+                LauncherSettings.setGlassUiEnabled(true);
+                LauncherSettings.setGlassStrength(62);
+                LauncherSettings.setAmbientSceneEnabled(true);
                 accentColor = ThemeManager.loadAccent();
                 applyAccent(accentColor);
                 onAccentChanged.accept(accentColor);
@@ -2301,6 +2379,7 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
                 LauncherSettings.setStartPage("Home");
                 LauncherSettings.setRememberWindowBoundsEnabled(false);
                 LauncherSettings.setAnimationsEnabled(true);
+                LauncherSettings.setMotionProfile("Balanced");
                 LauncherSettings.setUpdateChecksEnabled(true);
                 LauncherSettings.setAutoUpdateOnLaunchEnabled(false);
                 LauncherSettings.setConfirmRemovalsEnabled(true);
