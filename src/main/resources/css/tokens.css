@@ -12,6 +12,17 @@
      type    11 / 12 / 13 / 15 / 18 / 24   (Geist, JetBrains Mono for values)
    ========================================================================== */
 
+.glass-ui {
+    /* Glass is a surface treatment, not a separate theme. Keep each layer
+       opaque enough for text and controls while letting the Minecraft scene
+       show through the shell and raised cards. */
+    -fx-v-frame: -fx-vantaglasswindow;
+    -fx-v-page: -fx-vantaglasspage;
+    -fx-v-card: -fx-vantaglasscard;
+    -fx-v-card-hover: -fx-vantaglasshover;
+    -fx-v-well: -fx-vantaglassinset;
+}
+
 .root,
 .vanta-ui-root {
     /* hairlines & overlays: theme independent, tuned for dark surfaces */
