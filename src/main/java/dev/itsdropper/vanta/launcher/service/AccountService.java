@@ -128,6 +128,7 @@ public class AccountService implements AutoCloseable {
             if (activeAccount.isOffline()) {
                 maintenancePausedAccountId = null;
                 maintenanceRetryAfterMillis = 0L;
+                lastSuccessfulRefreshAt = 0L;
                 setSessionHealth(SessionHealth.OFFLINE_READY,
                         "Offline profile is ready. Online-mode servers require a Microsoft-authenticated account.");
                 return activeAccount;
@@ -238,6 +239,7 @@ public class AccountService implements AutoCloseable {
             }
             maintenancePausedAccountId = null;
             maintenanceRetryAfterMillis = 0L;
+            lastSuccessfulRefreshAt = 0L;
             setCurrentAccount(offline);
             setSessionHealth(SessionHealth.OFFLINE_READY,
                     "Offline profile is ready. It can join only servers that allow offline-mode authentication.");
@@ -280,6 +282,7 @@ public class AccountService implements AutoCloseable {
                 }
                 maintenancePausedAccountId = null;
                 maintenanceRetryAfterMillis = 0L;
+                lastSuccessfulRefreshAt = 0L;
                 setCurrentAccount(account);
                 setSessionHealth(SessionHealth.OFFLINE_READY,
                         "Offline profile is ready. Online-mode servers require Microsoft authentication.");
