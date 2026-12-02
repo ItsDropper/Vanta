@@ -125,10 +125,12 @@ public final class ScreenshotGalleryDialog {
                             .filter(ScreenshotGalleryDialog::isScreenshot)
                             .toList()) {
                         try {
+                            Path realFile = file.toRealPath();
+                            if (!realFile.startsWith(realDirectory) || !realFile.getParent().equals(realDirectory)) continue;
                             discovered.add(new Screenshot(instance.getId(), instance.getName(),
-                                    realDirectory, file.toAbsolutePath().normalize(),
-                                    Files.getLastModifiedTime(file, LinkOption.NOFOLLOW_LINKS).toMillis(),
-                                    Files.size(file)));
+                                    realDirectory, realFile,
+                                    Files.getLastModifiedTime(realFile, LinkOption.NOFOLLOW_LINKS).toMillis(),
+                                    Files.size(realFile)));
                         } catch (IOException ignored) { }
                     }
                 } catch (IOException ignored) { }
