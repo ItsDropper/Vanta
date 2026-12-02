@@ -450,7 +450,8 @@ public class AccountService implements AutoCloseable {
                 return account;
             }
             if (account.isElyBy()) {
-                if (!account.getElyBySession().expiresWithin(300)) {
+                long tokenExpiry = account.getElyBySession().expiresAtEpochSeconds();
+                if (tokenExpiry > 0 && !account.getElyBySession().expiresWithin(300)) {
                     setSessionHealth(SessionHealth.READY, "Ely.by session is valid.");
                     return account;
                 }
