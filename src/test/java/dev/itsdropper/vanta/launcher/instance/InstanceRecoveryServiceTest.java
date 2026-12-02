@@ -132,6 +132,46 @@ class InstanceRecoveryServiceTest {
     }
 
     @Test
+    void injectedFailureAfterPublishingFirstDirectoryRestoresOriginalTree() throws Exception {
+        Path instanceDirectory = Files.createDirectory(temporaryDirectory.resolve("injected-failure-instance"));
+        Instance instance = instance(instanceDirectory);
+        Path mods = Files.createDirectories(instanceDirectory.resolve("mods"));
+        Path config = Files.createDirectories(instanceDirectory.resolve("config"));
+        Files.writeString(mods.resolve("known-good.jar"), "baseline-mod");
+        Files.writeString(config.resolve("known-good.json"), "baseline-config");
+
+        InstanceRecoveryService.RecoveryPoint point =
+                InstanceRecoveryService.createRecoveryPoint(instance, "Baseline", temporaryDirectory);
+
+        Files.writeString(mods.resolve("current.jar"), "current-mod");
+        Files.delete(mods.resolve("known-good.jar"));
+        Files.writeString(config.resolve("current.json"), "current-config");
+
+        java.io.IOException injected = new java.io.IOException("injected publication failure");
+        java.io.IOException actual = assertThrows(java.io.IOException.class,
+                () -> InstanceRecoveryService.restoreRecoveryPoint(
+                        instance, point.id(), temporaryDirectory,
+                        directoryName -> {
+                            if ("mods".equals(directoryName)) throw injected;
+                        }));
+
+        assertSame(injected, actual);
+        assertEquals("current-mod", Files.readString(mods.resolve("current.jar")));
+        assertFalse(Files.exists(mods.resolve("known-good.jar")));
+        assertEquals("current-config", Files.readString(config.resolve("current.json")));
+        assertTrue(Files.isRegularFile(
+                temporaryDirectory.resolve("recovery-points").resolve(instance.getId())
+                        .resolve(point.id() + ".zip")),
+                "The selected recovery point must remain available after rollback.");
+
+        try (var children = Files.list(instanceDirectory)) {
+            assertTrue(children.noneMatch(path ->
+                    path.getFileName().toString().startsWith(".vanta-recovery-")),
+                    "A completed rollback must clean its transaction directory.");
+        }
+    }
+
+    @Test
     void interruptedRestoreIsRolledBackFromJournal() throws Exception {
         Path instanceDirectory = Files.createDirectory(temporaryDirectory.resolve("instance"));
         Instance instance = instance(instanceDirectory);
