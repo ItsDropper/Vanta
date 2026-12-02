@@ -10,6 +10,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.Alert;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Label;
@@ -23,6 +25,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import dev.itsdropper.vanta.launcher.instance.InstanceManager;
+import dev.itsdropper.vanta.launcher.instance.InstanceRecoveryService;
 import dev.itsdropper.vanta.launcher.model.Instance;
 import dev.itsdropper.vanta.launcher.environment.EnvironmentDiagnosticService;
 import dev.itsdropper.vanta.launcher.environment.EnvironmentDriftReport;
@@ -47,6 +50,9 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 public final class StateCenterView extends VBox implements dev.itsdropper.vanta.ui.LauncherViewLifecycle {
     private final VBox instanceList = new VBox(VantaUI.spacing(2));
@@ -1220,7 +1226,120 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         detailsArea.setPrefColumnCount(76);
         detailsArea.setPrefRowCount(Math.min(18, Math.max(5, report.changes().size() * 3)));
         alert.getDialogPane().setExpandableContent(detailsArea);
-        alert.show();
+        ButtonType recoveryAction = new ButtonType("Review recovery points…", ButtonBar.ButtonData.OTHER);
+        if (!report.isClean()) alert.getButtonTypes().add(recoveryAction);
+        alert.showAndWait().ifPresent(result -> {
+            if (result == recoveryAction) showRecoveryPointPreview(instance);
+        });
+    }
+
+    private void showRecoveryPointPreview(Instance instance) {
+        final List<InstanceRecoveryService.RecoveryPoint> points;
+        try {
+            points = InstanceRecoveryService.listRecoveryPoints(instance);
+        } catch (java.io.IOException failure) {
+            showRecoveryError("Could not read recovery-point history", failure);
+            return;
+        }
+        if (points.isEmpty()) {
+            Alert empty = new Alert(Alert.AlertType.INFORMATION);
+            empty.setTitle("No recovery points");
+            empty.setHeaderText("No valid recovery points are available");
+            empty.setContentText("A lockfile stores hashes and metadata, not copies of file contents. "
+                    + "It cannot reconstruct removed or modified files. Create a recovery point before "
+                    + future changes if you need a restorable copy.");
+            empty.showAndWait();
+            return;
+        }
+
+        DateTimeFormatter timestamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                .withZone(ZoneId.systemDefault());
+        Map<String, InstanceRecoveryService.RecoveryPoint> choices = new java.util.LinkedHashMap<>();
+        for (InstanceRecoveryService.RecoveryPoint point : points) {
+            String label = timestamp.format(Instant.ofEpochMilli(point.createdAtEpochMillis()))
+                    + " • " + point.fileCount() + " files • "
+                    + String.format(java.util.Locale.ROOT, "%.1f MiB", point.expandedBytes() / 1048576.0)
+                    + " • " + safe(point.reason(), "Recovery point") + " [" + point.id() + "]";
+            choices.put(label, point);
+        }
+
+        ChoiceDialog<String> chooser = new ChoiceDialog<>(choices.keySet().iterator().next(),
+                List.copyOf(choices.keySet()));
+        chooser.setTitle("Choose a recovery point");
+        chooser.setHeaderText("Select the snapshot to inspect");
+        chooser.setContentText("The selected point will be previewed before any files are changed.");
+        chooser.showAndWait().ifPresent(label -> {
+            InstanceRecoveryService.RecoveryPoint selected = choices.get(label);
+            if (selected != null) previewAndRestoreRecoveryPoint(instance, selected);
+        });
+    }
+
+    private void previewAndRestoreRecoveryPoint(
+            Instance instance, InstanceRecoveryService.RecoveryPoint point
+    ) {
+        final List<InstanceRecoveryService.RecoveryFile> files;
+        try {
+            files = InstanceRecoveryService.previewRecoveryPoint(instance, point.id());
+        } catch (java.io.IOException failure) {
+            showRecoveryError("Could not inspect the selected recovery point", failure);
+            return;
+        }
+
+        String fileList = files.isEmpty() ? "The archive contains no user files."
+                : files.stream().map(file -> file.path() + "  (" + file.sizeBytes() + " bytes)")
+                        .collect(java.util.stream.Collectors.joining("\n"));
+        Alert preview = new Alert(Alert.AlertType.CONFIRMATION);
+        preview.setTitle("Recovery restore preview");
+        preview.setHeaderText("Restore " + files.size() + " file(s) from " + point.id() + "?");
+        preview.setContentText(
+                "This replaces the complete managed directories: mods, config, resourcepacks, "
+                        + "shaderpacks and loader-profiles. Vanta first creates a recovery point of the "
+                        + "current state, stages the selected archive, and rolls back published directories "
+                        + "if a write fails. Worlds, screenshots, saves, logs and other instance data are excluded. "
+                        + "The selected snapshot contains " + point.expandedBytes() + " expanded bytes."
+        );
+        TextArea fileArea = new TextArea(fileList);
+        fileArea.setEditable(false);
+        fileArea.setWrapText(false);
+        fileArea.setPrefColumnCount(88);
+        fileArea.setPrefRowCount(Math.min(24, Math.max(6, files.size())));
+        preview.getDialogPane().setExpandableContent(fileArea);
+        ButtonType restore = new ButtonType("Restore this recovery point", ButtonBar.ButtonData.OK_DONE);
+        preview.getButtonTypes().setAll(restore, ButtonType.CANCEL);
+        preview.showAndWait().ifPresent(result -> {
+            if (result == restore) restoreRecoveryPoint(instance, point);
+        });
+    }
+
+    private void restoreRecoveryPoint(Instance instance, InstanceRecoveryService.RecoveryPoint point) {
+        UiExecutor.shared().execute(() -> {
+            try {
+                InstanceRecoveryService.restoreRecoveryPoint(instance, point.id());
+                UiExecutor.shared().dispatchToUi(() -> {
+                    NotificationManager manager = NotificationManager.getGlobal();
+                    if (manager != null) manager.success("Recovery point restored",
+                            "Restored " + point.fileCount() + " files for " + safe(instance.getName(), "instance")
+                                    + ". A pre-restore recovery point was also saved.");
+                    refresh();
+                });
+            } catch (Throwable failure) {
+                UiExecutor.shared().dispatchToUi(() ->
+                        showRecoveryError("Recovery restore failed", failure));
+            }
+        });
+    }
+
+    private void showRecoveryError(String title, Throwable failure) {
+        NotificationManager manager = NotificationManager.getGlobal();
+        String message = failure.getMessage() == null
+                ? failure.getClass().getSimpleName() : failure.getMessage();
+        if (manager != null) manager.error(title, message);
+        else {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle(title);
+            alert.setContentText(message);
+            alert.show();
+        }
     }
 
     private void animateRefreshButton(boolean scanning) {
