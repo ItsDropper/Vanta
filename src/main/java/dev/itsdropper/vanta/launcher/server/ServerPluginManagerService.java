@@ -153,7 +153,8 @@ public final class ServerPluginManagerService {
 
         Consumer<String> listener = progress == null ? ignored -> { } : progress;
         listener.accept("Downloading " + project.getTitle() + "…");
-        DownloadUtil.downloadFile(downloadUri.toString(), target);
+        String expectedSha1 = artifact.getHashes().get("sha1");
+        DownloadUtil.downloadFile(downloadUri.toString(), target, expectedSha1);
         if (!Files.isRegularFile(target)) throw new IOException("Plugin download did not produce a file.");
         if (artifact.getSize() > 0 && Files.size(target) != artifact.getSize()) {
             Files.deleteIfExists(target);
@@ -244,7 +245,7 @@ public final class ServerPluginManagerService {
                 .orElseThrow(() -> new IOException("This release does not contain a plugin JAR."));
     }
 
-    private static URI validateDownloadUrl(String value) throws IOException {
+    static URI validateDownloadUrl(String value) throws IOException {
         try {
             URI uri = URI.create(value);
             if (!"https".equalsIgnoreCase(uri.getScheme())
@@ -258,7 +259,7 @@ public final class ServerPluginManagerService {
         }
     }
 
-    private static String safeJarFilename(String value) throws IOException {
+    static String safeJarFilename(String value) throws IOException {
         if (value == null || value.isBlank() || value.length() > 180) {
             throw new IOException("Modrinth returned an invalid plugin filename.");
         }
