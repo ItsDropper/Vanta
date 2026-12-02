@@ -236,13 +236,13 @@ public final class ExperimentalView extends VBox implements LauncherViewLifecycl
                     : Localization.text("experimental.social.ready"));
         }
 
-        if (currentAccount != null && currentAccount.isOffline()) {
+        if (currentAccount != null && !currentAccount.isMicrosoft()) {
             socialLoginSucceededAccountId = null;
             socialStatus.setText(Localization.text("experimental.social.microsoftRequired"));
         }
         boolean currentAccountVerified = currentAccount != null && currentAccount.isMicrosoft()
                 && currentAccount.getUuid().equals(socialLoginSucceededAccountId);
-        testSocialLogin.setDisable(currentAccount == null || currentAccount.isOffline()
+        testSocialLogin.setDisable(currentAccount == null || !currentAccount.isMicrosoft()
                 || socialTestInProgress || currentAccountVerified);
     }
 
