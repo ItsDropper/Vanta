@@ -15,6 +15,16 @@ class ElyByAuthServiceTest {
     }
 
     @Test
+    void classifiesRateLimitsAndServerErrorsAsTransient() {
+        assertTrue(ElyByAuthService.isTransientFailure(
+                new ElyByAuthService.TransientAuthenticationException(429)));
+        assertTrue(ElyByAuthService.isTransientFailure(
+                new ElyByAuthService.TransientAuthenticationException(503)));
+        assertFalse(ElyByAuthService.isTransientFailure(
+                new IOException("Ely.by rejected the credentials.")));
+    }
+
+    @Test
     void rejectsVersionsUsingPreAuthlibAuthentication() {
         assertThrows(IOException.class,
                 () -> ElyByAuthService.requireSupportedMinecraftVersion("1.7.1"));
