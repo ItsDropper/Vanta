@@ -47,6 +47,8 @@ class ServerPluginManagerServiceTest {
         assertThrows(IOException.class,
                 () -> ServerPluginManagerService.safeJarFilename("plugins/plugin.jar"));
         assertThrows(IOException.class,
+                () -> ServerPluginManagerService.safeJarFilename("plugins\\\\plugin.jar"));
+        assertThrows(IOException.class,
                 () -> ServerPluginManagerService.safeJarFilename("plugin.zip"));
         assertThrows(IOException.class,
                 () -> ServerPluginManagerService.safeJarFilename(" "));
