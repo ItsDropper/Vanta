@@ -4,11 +4,6 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.paint.Color;
-import dev.itsdropper.vanta.launcher.MinecraftLocator;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -39,9 +34,6 @@ public final class ThemeManager {
             String danger,
             String success
     ) {}
-
-    private static final Path SETTINGS_FILE =
-            MinecraftLocator.getVantaDirectory().resolve("settings.properties");
 
     private static final Map<String, Theme> THEMES = new LinkedHashMap<>();
 
@@ -227,18 +219,18 @@ public final class ThemeManager {
     }
 
     public static void clearCustomColors() {
-        Properties properties = load();
-        properties.remove("customBackground");
-        properties.remove("customSurface");
-        properties.remove("customRaisedSurface");
-        properties.remove("customHoverSurface");
-        properties.remove("customBorder");
-        properties.remove("customText");
-        properties.remove("customMuted");
-        properties.remove("customSubtle");
-        properties.remove("customDanger");
-        properties.remove("customSuccess");
-        save(properties);
+        LauncherSettings.updateSettings(properties -> {
+            properties.remove("customBackground");
+            properties.remove("customSurface");
+            properties.remove("customRaisedSurface");
+            properties.remove("customHoverSurface");
+            properties.remove("customBorder");
+            properties.remove("customText");
+            properties.remove("customMuted");
+            properties.remove("customSubtle");
+            properties.remove("customDanger");
+            properties.remove("customSuccess");
+        });
     }
 
     public static boolean isValidAccent(String accent) {
@@ -251,27 +243,11 @@ public final class ThemeManager {
     }
 
     private static void setString(String key, String value) {
-        Properties properties = load();
-        properties.setProperty(key, value);
-        save(properties);
+        LauncherSettings.updateSettings(properties -> properties.setProperty(key, value));
     }
 
     private static Properties load() {
-        Properties properties = new Properties();
-        if (!Files.exists(SETTINGS_FILE)) return properties;
-        try (var reader = Files.newBufferedReader(SETTINGS_FILE)) {
-            properties.load(reader);
-        } catch (IOException ignored) {}
-        return properties;
-    }
-
-    private static void save(Properties properties) {
-        try {
-            Files.createDirectories(SETTINGS_FILE.getParent());
-            try (var writer = Files.newBufferedWriter(SETTINGS_FILE)) {
-                properties.store(writer, "Vanta launcher settings");
-            }
-        } catch (IOException ignored) {}
+        return LauncherSettings.loadSettingsSnapshot();
     }
 
     private static String toHex(Color color) {
