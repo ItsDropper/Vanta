@@ -101,7 +101,7 @@ public final class ModBisectService {
                 managedRecords.put(filename, record);
             }
         }
-        if (managedRecords.size() < 2) {
+        if (managedRecords.isEmpty()) {
             return Optional.empty();
         }
 
@@ -123,7 +123,7 @@ public final class ModBisectService {
                 candidates.add(mod);
             }
         }
-        if (candidates.size() < 2) {
+        if (candidates.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(ModBisectSession.create(modsDirectory(instance), candidates, renamerFor(instance)));

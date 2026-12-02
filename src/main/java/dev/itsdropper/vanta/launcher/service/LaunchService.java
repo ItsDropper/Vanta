@@ -90,6 +90,9 @@ public class LaunchService {
     private final LaunchHistoryRepository launchHistoryRepository;
     private String launchHistoryId;
     private volatile long automaticRecoveryGeneration;
+    private static final long AUTOMATIC_MOD_TEST_STABILITY_MILLIS = 20_000L;
+    private volatile Process automaticModTestCompletionScheduledFor;
+    private volatile Process automaticModTestCompletionRequestedFor;
 
     public LaunchService(AccountService accountService) {
         this(accountService, new LaunchHistoryRepository());
@@ -482,6 +485,7 @@ public class LaunchService {
                             );
 
                             recordServerConnection(line);
+                            observeAutomaticModTestStartup(process, instance, line);
 
                         }
 
@@ -503,6 +507,64 @@ public class LaunchService {
         );
 
         outputThread.start();
+    }
+
+    /**
+     * A mod-isolation test is considered successful only after the client has
+     * initialized its sound engine and remained alive for a further stability
+     * window. Vanta then closes that temporary test process and advances the
+     * persisted bisection. Ordinary launches are never affected.
+     */
+    private void observeAutomaticModTestStartup(Process process, Instance instance, String line) {
+        if (!AutomaticModCrashRecovery.isSuccessfulClientStartupLine(line)
+                || !AutomaticModCrashRecovery.isActive(instance)) {
+            return;
+        }
+
+        final long generation;
+        synchronized (this) {
+            if (minecraftProcess != process || runningInstance != instance
+                    || state == LaunchState.CLOSING
+                    || automaticModTestCompletionScheduledFor == process) {
+                return;
+            }
+            automaticModTestCompletionScheduledFor = process;
+            generation = automaticRecoveryGeneration;
+        }
+
+        Thread verifier = new Thread(() -> {
+            try {
+                Thread.sleep(AUTOMATIC_MOD_TEST_STABILITY_MILLIS);
+                synchronized (this) {
+                    if (generation != automaticRecoveryGeneration
+                            || minecraftProcess != process || runningInstance != instance
+                            || state == LaunchState.CLOSING
+                            || !process.isAlive() || !AutomaticModCrashRecovery.isActive(instance)) {
+                        return;
+                    }
+                    automaticModTestCompletionRequestedFor = process;
+                }
+
+                System.out.println("[Vanta Auto Repair] Client startup remained stable; "
+                        + "closing this test instance and advancing the mod search.");
+                process.destroy();
+                if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                    process.destroyForcibly();
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (RuntimeException terminationFailure) {
+                synchronized (this) {
+                    if (automaticModTestCompletionRequestedFor == process) {
+                        automaticModTestCompletionRequestedFor = null;
+                    }
+                }
+                System.err.println("[Vanta Auto Repair] Could not close the temporary mod-test process: "
+                        + terminationFailure.getClass().getSimpleName());
+            }
+        }, "Vanta-Automatic-Mod-Test-Stability");
+        verifier.setDaemon(true);
+        verifier.start();
     }
 
     private void recordServerConnection(String line) {
@@ -810,11 +872,13 @@ public class LaunchService {
                 String processOutput;
                 long startedAt;
                 boolean intentionalClose;
+                boolean automaticTestStartupVerified;
                 Set<String> previousCrashReports;
                 String diagnosticContext;
                 String currentTestEvidence;
                 AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
                 boolean automaticTest = false;
+                long recoveryGeneration;
 
                 synchronized (this) {
                     if (minecraftProcess != process) {
@@ -822,10 +886,14 @@ public class LaunchService {
                     }
 
                     exitedInstance = runningInstance;
+                    automaticTestStartupVerified = automaticModTestCompletionRequestedFor == process;
+                    if (automaticTestStartupVerified) {
+                        automaticModTestCompletionRequestedFor = null;
+                    }
                     processOutput = getRecentOutput();
                     startedAt = launchStartedAtMillis;
                     previousCrashReports = crashReportsBeforeLaunch;
-                    intentionalClose = state == LaunchState.CLOSING;
+                    intentionalClose = state == LaunchState.CLOSING && !automaticTestStartupVerified;
                     if (!intentionalClose && exitCode != 0) {
                         currentTestEvidence = collectDiagnosticContext(
                                 processOutput, previousCrashReports, false);
@@ -848,7 +916,8 @@ public class LaunchService {
                             automaticTest = AutomaticModCrashRecovery.isActive(exitedInstance);
                             if (automaticTest) {
                                 recoveryResult = AutomaticModCrashRecovery.recordExit(
-                                        exitedInstance, exitCode, intentionalClose, currentTestEvidence);
+                                        exitedInstance, exitCode, intentionalClose, currentTestEvidence,
+                                        automaticTestStartupVerified);
                             } else if (!intentionalClose && exitCode != 0
                                     && AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
                                 // The original crash triggered a managed-only search.
@@ -871,7 +940,7 @@ public class LaunchService {
 
                     boolean continuingRecovery = recoveryResult == AutomaticModCrashRecovery.Result.NEXT_TEST
                             || recoveryResult == AutomaticModCrashRecovery.Result.FIXED;
-                    if (exitCode != 0 && !intentionalClose) {
+                    if (exitCode != 0 && !intentionalClose && !automaticTestStartupVerified) {
                         lastFailure = classifyExitedFailure(exitCode, processOutput, diagnosticContext);
                         setState(continuingRecovery ? LaunchState.IDLE : LaunchState.ERROR);
                     } else {
@@ -880,11 +949,13 @@ public class LaunchService {
 
                     LaunchHistoryRepository.Outcome outcome = intentionalClose
                             ? LaunchHistoryRepository.Outcome.STOPPED
-                            : exitCode == 0
+                            : exitCode == 0 || automaticTestStartupVerified
                             ? LaunchHistoryRepository.Outcome.SUCCEEDED
                             : LaunchHistoryRepository.Outcome.FAILED;
                     String historyMessage;
-                    if (automaticTest && intentionalClose) {
+                    if (automaticTestStartupVerified) {
+                        historyMessage = "Automatic mod isolation test reached stable client startup; advancing.";
+                    } else if (automaticTest && intentionalClose) {
                         historyMessage = "Automatic mod isolation was cancelled by the user.";
                     } else if (recoveryResult == AutomaticModCrashRecovery.Result.INCONCLUSIVE) {
                         historyMessage = "Automatic mod isolation stopped because the test failure did not match the original crash.";
@@ -903,6 +974,9 @@ public class LaunchService {
                                 ? "Minecraft was closed by the user." : "Minecraft exited normally.";
                     }
                     finishHistory(outcome, historyMessage, diagnosticContext, exitCode);
+                    // Capture while holding the same monitor lock used by close(),
+                    // so a user cancellation between process exit and relaunch wins.
+                    recoveryGeneration = automaticRecoveryGeneration;
                 }
 
                 if (exitCode != 0 && !intentionalClose && exitedInstance != null && !automaticTest) {
@@ -924,7 +998,6 @@ public class LaunchService {
                     System.out.println(recoveryResult == AutomaticModCrashRecovery.Result.FIXED
                             ? "[Vanta Auto Repair] Isolated the managed mod set responsible for the crash; relaunching."
                             : "[Vanta Auto Repair] Testing the next managed-mod combination.");
-                    long recoveryGeneration = automaticRecoveryGeneration;
                     Thread nextTest = new Thread(() -> {
                         try {
                             Thread.sleep(250L);
@@ -1009,6 +1082,8 @@ public class LaunchService {
     public synchronized void close() {
 
         automaticRecoveryGeneration++;
+        // A user-requested shutdown always wins over a pending automatic test completion.
+        automaticModTestCompletionRequestedFor = null;
 
         if (!isRunning()) {
             Instance recoveryInstance = runningInstance != null ? runningInstance : failedInstance;

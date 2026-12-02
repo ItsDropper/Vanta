@@ -74,12 +74,12 @@ public final class ModBisectSession {
 
     /**
      * Starts a search over the enabled mods and switches them all off for the first test. Fails without changing
-     * anything when there are fewer than two mods to search or a search is already saved for this instance.
+     * anything when there are no mods to search or a search is already saved for this instance.
      */
     public static ModBisectSession create(Path modsDirectory, List<ModInfo> mods, Renamer renamer)
             throws IOException {
-        if (mods.size() < 2) {
-            throw new IllegalStateException("At least two enabled mods are needed to search for a problem");
+        if (mods.isEmpty()) {
+            throw new IllegalStateException("At least one enabled mod is needed to search for a problem");
         }
         if (Files.exists(journalFor(modsDirectory))) {
             throw new IllegalStateException("A mod search is already in progress for this instance");

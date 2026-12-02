@@ -93,6 +93,14 @@ public final class AutomaticModCrashRecovery {
         }
     }
 
+    /**
+     * Stable client-side signal emitted after Minecraft has initialized its audio engine.
+     * It is used only as the start of a stability window, never as immediate proof of success.
+     */
+    public static boolean isSuccessfulClientStartupLine(String line) {
+        return line != null && line.toLowerCase(java.util.Locale.ROOT).contains("sound engine started");
+    }
+
     public static boolean isActive(Instance instance) {
         if (instance == null || instance.getDirectory() == null) {
             return false;
@@ -107,6 +115,15 @@ public final class AutomaticModCrashRecovery {
      */
     public static Result recordExit(Instance instance, int exitCode, boolean intentionalClose,
                                    String diagnosticEvidence) throws IOException {
+        return recordExit(instance, exitCode, intentionalClose, diagnosticEvidence, false);
+    }
+
+    /**
+     * Records a completed test. A verified client startup is a passing test even
+     * when Vanta terminates the test process itself after the stability window.
+     */
+    public static Result recordExit(Instance instance, int exitCode, boolean intentionalClose,
+                                   String diagnosticEvidence, boolean successfulStartup) throws IOException {
         if (!isActive(instance)) {
             return Result.NONE;
         }
@@ -122,7 +139,7 @@ public final class AutomaticModCrashRecovery {
             return Result.CANCELLED;
         }
 
-        if (exitCode != 0) {
+        if (exitCode != 0 && !successfulStartup) {
             FailureCategory primaryCategory = diagnosticEvidence == null
                     ? FailureCategory.UNKNOWN
                     : RepairDiagnosticEngine.diagnose(diagnosticEvidence).stream()
@@ -137,7 +154,7 @@ public final class AutomaticModCrashRecovery {
             }
         }
 
-        session.get().answer(exitCode == 0 ? Outcome.FINE : Outcome.PROBLEM);
+        session.get().answer(successfulStartup || exitCode == 0 ? Outcome.FINE : Outcome.PROBLEM);
         if (!session.get().engine().isFinished()) {
             return Result.NEXT_TEST;
         }
