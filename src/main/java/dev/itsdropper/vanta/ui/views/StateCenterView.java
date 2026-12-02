@@ -1234,20 +1234,29 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
     }
 
     private void showRecoveryPointPreview(Instance instance) {
-        final List<InstanceRecoveryService.RecoveryPoint> points;
-        try {
-            points = InstanceRecoveryService.listRecoveryPoints(instance);
-        } catch (java.io.IOException failure) {
-            showRecoveryError("Could not read recovery-point history", failure);
-            return;
-        }
+        UiExecutor.shared().execute(() -> {
+            final List<InstanceRecoveryService.RecoveryPoint> points;
+            try {
+                points = InstanceRecoveryService.listRecoveryPoints(instance);
+            } catch (java.io.IOException failure) {
+                UiExecutor.shared().dispatchToUi(() ->
+                        showRecoveryError("Could not read recovery-point history", failure));
+                return;
+            }
+            UiExecutor.shared().dispatchToUi(() -> showRecoveryPointChoices(instance, points));
+        });
+    }
+
+    private void showRecoveryPointChoices(
+            Instance instance, List<InstanceRecoveryService.RecoveryPoint> points
+    ) {
         if (points.isEmpty()) {
             Alert empty = new Alert(Alert.AlertType.INFORMATION);
             empty.setTitle("No recovery points");
             empty.setHeaderText("No valid recovery points are available");
             empty.setContentText("A lockfile stores hashes and metadata, not copies of file contents. "
                     + "It cannot reconstruct removed or modified files. Create a recovery point before "
-                    + future changes if you need a restorable copy.");
+                    + "future changes if you need a restorable copy.");
             empty.showAndWait();
             return;
         }
@@ -1277,14 +1286,24 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
     private void previewAndRestoreRecoveryPoint(
             Instance instance, InstanceRecoveryService.RecoveryPoint point
     ) {
-        final List<InstanceRecoveryService.RecoveryFile> files;
-        try {
-            files = InstanceRecoveryService.previewRecoveryPoint(instance, point.id());
-        } catch (java.io.IOException failure) {
-            showRecoveryError("Could not inspect the selected recovery point", failure);
-            return;
-        }
+        UiExecutor.shared().execute(() -> {
+            final List<InstanceRecoveryService.RecoveryFile> files;
+            try {
+                files = InstanceRecoveryService.previewRecoveryPoint(instance, point.id());
+            } catch (java.io.IOException failure) {
+                UiExecutor.shared().dispatchToUi(() ->
+                        showRecoveryError("Could not inspect the selected recovery point", failure));
+                return;
+            }
+            UiExecutor.shared().dispatchToUi(() -> showRecoveryRestoreConfirmation(instance, point, files));
+        });
+    }
 
+    private void showRecoveryRestoreConfirmation(
+            Instance instance,
+            InstanceRecoveryService.RecoveryPoint point,
+            List<InstanceRecoveryService.RecoveryFile> files
+    ) {
         String fileList = files.isEmpty() ? "The archive contains no user files."
                 : files.stream().map(file -> file.path() + "  (" + file.sizeBytes() + " bytes)")
                         .collect(java.util.stream.Collectors.joining("\n"));
