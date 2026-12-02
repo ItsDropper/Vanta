@@ -1,6 +1,7 @@
 package dev.itsdropper.vanta.launcher;
 
 import dev.itsdropper.vanta.launcher.account.Account;
+import dev.itsdropper.vanta.launcher.service.ElyByAuthService;
 import dev.itsdropper.vanta.launcher.java.JavaLocator;
 import dev.itsdropper.vanta.launcher.instance.RiftModMetadataCompatibility;
 import dev.itsdropper.vanta.security.RuntimeSecurityPolicy;
@@ -128,6 +129,14 @@ public class MinecraftLauncher {
          * supplied by a mod or the user's JVM arguments.
          */
         command.add("-Djava.net.useSystemProxies=true");
+
+        // Ely.by uses the Yggdrasil protocol. The pinned upstream authlib
+        // injector redirects the game's auth/session endpoints to Ely.by.
+        if (account.isElyBy()) {
+            Path authlibInjector = ElyByAuthService.ensureAuthlibInjector();
+            command.add("-Dauthlibinjector.noLogFile=true");
+            command.add("-javaagent:" + authlibInjector + "=https://authserver.ely.by");
+        }
 
         if ("VantaLoader".equalsIgnoreCase(data.loader)) {
             command.addAll(vantaLoaderJvmArguments(minecraft, data.version, data.minecraftMappings));
