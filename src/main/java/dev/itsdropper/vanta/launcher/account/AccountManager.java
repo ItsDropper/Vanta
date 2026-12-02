@@ -453,7 +453,7 @@ public class AccountManager {
     // INTERNAL LOADING
     // =============================================================
 
-    private static Account loadAccountFile(
+    static Account loadAccountFile(
             Path file
     ) throws IOException {
 
