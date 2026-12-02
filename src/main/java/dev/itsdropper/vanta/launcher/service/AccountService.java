@@ -18,7 +18,7 @@ public class AccountService implements AutoCloseable {
 
 
     public enum SessionHealth {
-        NO_ACCOUNT, AUTHENTICATING, REFRESHING, READY, RETRY_WAIT, CANCELLED,
+        NO_ACCOUNT, AUTHENTICATING, REFRESHING, READY, OFFLINE_READY, RETRY_WAIT, CANCELLED,
         SIGN_IN_REQUIRED, ERROR, STORAGE_ERROR, CLOSED
     }
 
@@ -125,6 +125,13 @@ public class AccountService implements AutoCloseable {
              * unreachable. Background maintenance can retry without losing UI state.
              */
             setCurrentAccount(activeAccount);
+            if (activeAccount.isOffline()) {
+                maintenancePausedAccountId = null;
+                maintenanceRetryAfterMillis = 0L;
+                setSessionHealth(SessionHealth.OFFLINE_READY,
+                        "Offline profile is ready. Online-mode servers require a Microsoft-authenticated account.");
+                return activeAccount;
+            }
             startSessionMaintenance();
             setSessionHealth(SessionHealth.REFRESHING, "Refreshing the saved Microsoft session.");
             Account refreshedAccount;
@@ -206,6 +213,40 @@ public class AccountService implements AutoCloseable {
         }
     }
 
+    /** Adds or selects a local offline profile without contacting an authentication service. */
+    public Account loginOffline(String username) throws IOException {
+        accountLock.lock();
+        try {
+            Account offline = Account.offline(username);
+            Account existing = accounts.stream()
+                    .filter(Account::isOffline)
+                    .filter(account -> account.getUsername().equalsIgnoreCase(offline.getUsername()))
+                    .findFirst().orElse(null);
+            if (existing != null) {
+                offline = existing;
+            } else {
+                AccountManager.saveOfflineAccount(offline);
+                accounts.add(offline);
+            }
+
+            try {
+                AccountManager.setActiveAccount(offline.getUuid());
+            } catch (IOException failure) {
+                setSessionHealth(SessionHealth.STORAGE_ERROR,
+                        "The offline profile was saved, but its active selection could not be persisted.");
+                throw failure;
+            }
+            maintenancePausedAccountId = null;
+            maintenanceRetryAfterMillis = 0L;
+            setCurrentAccount(offline);
+            setSessionHealth(SessionHealth.OFFLINE_READY,
+                    "Offline profile is ready. It can join only servers that allow offline-mode authentication.");
+            return offline;
+        } finally {
+            accountLock.unlock();
+        }
+    }
+
     // =============================================================
     // SWITCH ACCOUNT
     // =============================================================
@@ -227,6 +268,22 @@ public class AccountService implements AutoCloseable {
                         "Account not found: "
                                 + uuid
                 );
+            }
+
+            if (account.isOffline()) {
+                try {
+                    AccountManager.setActiveAccount(account.getUuid());
+                } catch (IOException failure) {
+                    setSessionHealth(SessionHealth.STORAGE_ERROR,
+                            "The offline profile could not be selected. The previous account remains active.");
+                    throw failure;
+                }
+                maintenancePausedAccountId = null;
+                maintenanceRetryAfterMillis = 0L;
+                setCurrentAccount(account);
+                setSessionHealth(SessionHealth.OFFLINE_READY,
+                        "Offline profile is ready. Online-mode servers require Microsoft authentication.");
+                return;
             }
 
             /*
@@ -313,6 +370,11 @@ public class AccountService implements AutoCloseable {
                 throw new IllegalStateException(
                         "The active Minecraft account changed while the instance was being prepared. Launch again."
                 );
+            }
+            if (account.isOffline()) {
+                setSessionHealth(SessionHealth.OFFLINE_READY,
+                        "Offline profile is ready. Online-mode servers require Microsoft authentication.");
+                return account;
             }
             if (!isSessionRefreshDue(account)) {
                 setSessionHealth(SessionHealth.READY, "Minecraft session is valid.");
@@ -431,6 +493,9 @@ public class AccountService implements AutoCloseable {
             if (closed) throw new IllegalStateException("Account service is closed.");
             Account account = currentAccount;
             if (account == null) throw new IllegalStateException("No active Minecraft account is available.");
+            if (account.isOffline()) {
+                throw new IllegalStateException("Offline profiles do not have Microsoft credentials to refresh.");
+            }
             setSessionHealth(SessionHealth.REFRESHING, "Refreshing Minecraft credentials on request.");
             try {
                 Account refreshed = AuthManager.refresh(account);
@@ -570,8 +635,10 @@ public class AccountService implements AutoCloseable {
                 );
                 maintenancePausedAccountId = null;
                 maintenanceRetryAfterMillis = 0L;
-                setSessionHealth(SessionHealth.READY,
-                        "Another saved account is selected; freshness is checked before launch.");
+                setSessionHealth(nextAccount.isOffline() ? SessionHealth.OFFLINE_READY : SessionHealth.READY,
+                        nextAccount.isOffline()
+                                ? "Offline profile is ready. Online-mode servers require Microsoft authentication."
+                                : "Another saved account is selected; freshness is checked before launch.");
                 startSessionMaintenance();
 
             } else {
