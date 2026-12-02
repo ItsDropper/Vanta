@@ -151,12 +151,24 @@ public final class ServerPluginManagerService {
                 .filter(item -> projectId.equals(item.projectId))
                 .findFirst().orElse(null);
 
+        if (previous != null && version.getId().equals(previous.versionId)
+                && previous.filename != null) {
+            Path current = pluginDirectory.resolve(previous.filename).normalize();
+            if (current.startsWith(pluginDirectory) && Files.isRegularFile(current)) return current;
+        }
+
+        // Never download over the currently installed JAR. Stage each selected
+        // release under a distinct filename, persist the registry, then remove
+        // the old artifact only after the replacement is safely in place.
         Path target = pluginDirectory.resolve(filename).normalize();
         if (!target.startsWith(pluginDirectory)) throw new IOException("Invalid plugin filename.");
-        if (Files.exists(target) && (previous == null || !filename.equals(previous.filename))) {
-            target = pluginDirectory.resolve(projectId + "-" + filename).normalize();
+        if (Files.exists(target)) {
+            String versionToken = version.getVersionNumber() == null
+                    ? version.getId()
+                    : version.getVersionNumber().replaceAll("[^A-Za-z0-9._-]", "_");
+            target = pluginDirectory.resolve(projectId + "-" + versionToken + "-" + filename).normalize();
         }
-        if (Files.exists(target) && (previous == null || !target.getFileName().toString().equals(previous.filename))) {
+        if (Files.exists(target)) {
             target = pluginDirectory.resolve(projectId + "-" + UUID.randomUUID() + "-" + filename).normalize();
         }
 
