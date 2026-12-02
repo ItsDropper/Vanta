@@ -31,6 +31,8 @@ public final class MinecraftBackdrop extends StackPane {
         setMouseTransparent(true);
         setManaged(false);
         setVisible(false);
+        setMinSize(0, 0);
+        setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
 
         canvas.setMouseTransparent(true);
         canvas.widthProperty().bind(widthProperty());
