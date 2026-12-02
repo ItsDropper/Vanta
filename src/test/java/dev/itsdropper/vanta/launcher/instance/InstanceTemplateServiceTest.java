@@ -25,6 +25,8 @@ class InstanceTemplateServiceTest {
         assertThrows(IOException.class,
                 () -> InstanceTemplateService.safeTemplateFilename("CON"));
         assertThrows(IOException.class,
+                () -> InstanceTemplateService.safeTemplateFilename("COM1.txt"));
+        assertThrows(IOException.class,
                 () -> InstanceTemplateService.safeTemplateFilename(".."));
     }
 
