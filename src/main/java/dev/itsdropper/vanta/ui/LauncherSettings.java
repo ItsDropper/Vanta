@@ -273,7 +273,7 @@ public final class LauncherSettings {
     public static int getWindowY() { return getInt("windowY", 0, -32000, 32000); }
     public static int getWindowWidth() { return getInt("windowWidth", 1440, 320, 20000); }
     public static int getWindowHeight() { return getInt("windowHeight", 900, 240, 20000); }
-    public static void setWindowBounds(int x, int y, int width, int height) {
+    public static synchronized void setWindowBounds(int x, int y, int width, int height) {
         Properties properties = load();
         properties.setProperty("windowX", Integer.toString(x));
         properties.setProperty("windowY", Integer.toString(y));
