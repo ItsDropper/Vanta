@@ -10,6 +10,7 @@ public class Account {
 
     public enum Type {
         MICROSOFT,
+        ELY_BY,
         OFFLINE
     }
 
@@ -17,6 +18,7 @@ public class Account {
     private Type type = Type.MICROSOFT;
     private String offlineUsername;
     private String offlineUuid;
+    private ElyBySession elyBySession;
 
     public Account() {
     }
@@ -24,6 +26,16 @@ public class Account {
     public Account(StepFullJavaSession.FullJavaSession session) {
         this.session = session;
         this.type = Type.MICROSOFT;
+    }
+
+    private Account(ElyBySession session) {
+        this.type = Type.ELY_BY;
+        this.elyBySession = session;
+    }
+
+    public static Account elyBy(ElyBySession session) {
+        if (session == null) throw new IllegalArgumentException("An Ely.by session is required.");
+        return new Account(session);
     }
 
     private Account(String username, String uuid) {
@@ -44,6 +56,14 @@ public class Account {
 
     public Type getType() {
         return type;
+    }
+
+    public boolean isElyBy() {
+        return type == Type.ELY_BY;
+    }
+
+    public ElyBySession getElyBySession() {
+        return elyBySession;
     }
 
     public boolean isOffline() {
@@ -69,12 +89,14 @@ public class Account {
 
     public String getUsername() {
         if (isOffline()) return offlineUsername;
+        if (isElyBy()) return elyBySession.username();
         return session == null || session.getMcProfile() == null
                 ? null : session.getMcProfile().getName();
     }
 
     public String getUuid() {
         if (isOffline()) return offlineUuid;
+        if (isElyBy()) return elyBySession.uuid();
         return session == null || session.getMcProfile() == null
                 || session.getMcProfile().getId() == null
                 ? null : session.getMcProfile().getId().toString();
@@ -82,7 +104,9 @@ public class Account {
 
     /** Returns a real Minecraft Services bearer token, or null for offline profiles. */
     public String getAccessToken() {
-        if (isOffline() || session == null || session.getMcProfile() == null
+        if (isOffline()) return null;
+        if (isElyBy()) return elyBySession.accessToken();
+        if (session == null || session.getMcProfile() == null
                 || session.getMcProfile().getMcToken() == null) {
             return null;
         }
@@ -95,6 +119,6 @@ public class Account {
     }
 
     public String getUserType() {
-        return isOffline() ? "legacy" : "msa";
+        return isOffline() ? "legacy" : isElyBy() ? "mojang" : "msa";
     }
 }
