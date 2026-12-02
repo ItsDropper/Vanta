@@ -81,7 +81,9 @@ public final class InstanceRecoveryService {
         Path instanceDirectory = requireInstanceDirectory(instance);
         String instanceId = safeInstanceId(instance.getId());
         Path recoveryDirectory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(recoveryDirectory, vantaDirectory);
         Files.createDirectories(recoveryDirectory);
+        validateRecoveryStoragePath(recoveryDirectory, vantaDirectory);
 
         String id = Instant.now().toEpochMilli() + "-" + UUID.randomUUID().toString().substring(0, 8);
         Path destination = recoveryDirectory.resolve(id + ".zip");
@@ -181,13 +183,17 @@ public final class InstanceRecoveryService {
     }
 
     static List<RecoveryPoint> listRecoveryPoints(Instance instance, Path vantaDirectory) throws IOException {
-        Path directory = recoveryDirectory(safeInstanceId(instance == null ? null : instance.getId()), vantaDirectory);
-        if (!Files.isDirectory(directory)) return List.of();
+        String instanceId = safeInstanceId(instance == null ? null : instance.getId());
+        Path directory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(directory, vantaDirectory);
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return List.of();
 
         List<RecoveryPoint> points = new ArrayList<>();
         try (var files = Files.list(directory)) {
             for (Path archive : files.filter(path ->
-                    path.getFileName().toString().matches("[0-9]{13}-[a-f0-9]{8}\\.zip")).toList()) {
+                    path.getFileName().toString().matches("[0-9]{13}-[a-f0-9]{8}\\.zip")
+                            && !Files.isSymbolicLink(path)
+                            && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)).toList()) {
                 try {
                     points.add(readPoint(archive));
                 } catch (IOException invalid) {
@@ -668,6 +674,8 @@ public final class InstanceRecoveryService {
 
     private static void pruneRecoveryPoints(String instanceId, int retention, Path vantaDirectory) throws IOException {
         Path directory = recoveryDirectory(instanceId, vantaDirectory);
+        validateRecoveryStoragePath(directory, vantaDirectory);
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return;
         try (var files = Files.list(directory)) {
             List<Path> archives = files.filter(path -> path.getFileName().toString().matches("[0-9]{13}-[a-f0-9]{8}\\.zip"))
                     .sorted(Comparator.comparing((Path path) -> path.getFileName().toString()).reversed())
