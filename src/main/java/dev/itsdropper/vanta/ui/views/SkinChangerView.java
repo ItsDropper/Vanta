@@ -600,6 +600,9 @@ public final class SkinChangerView extends VBox implements dev.itsdropper.vanta.
     }
 
     private static void upload(Account account, Path file, String variant) throws Exception {
+        if (account == null || !account.isMicrosoft()) {
+            throw new IOException("Skin uploads require a Microsoft-authenticated Minecraft account.");
+        }
         String boundary = "VantaSkin" + UUID.randomUUID().toString().replace("-", "");
         byte[] png = Files.readAllBytes(file);
         ByteArrayOutputStream body = new ByteArrayOutputStream();
