@@ -1100,7 +1100,7 @@ public class ModsView extends VBox {
                 UiExecutor.shared().dispatchToUi(() -> {
                     sourceButton.setDisable(false);
                     sourceButton.setText("Versions");
-                    statusLabel.setText("Could not load versions: " + getErrorMessage(failure));
+                    statusLabel.setText("Could not load versions: " + (failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()));
                 });
             }
         });
