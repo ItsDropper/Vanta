@@ -42,6 +42,44 @@ public final class LauncherSettings {
         setBoolean("animationsEnabled", value);
     }
 
+    public static String getMotionProfile() {
+        String profile = getString("motionProfile", "Balanced");
+        return switch (profile) {
+            case "Subtle", "Balanced", "Expressive" -> profile;
+            default -> "Balanced";
+        };
+    }
+
+    public static void setMotionProfile(String profile) {
+        if ("Subtle".equals(profile) || "Balanced".equals(profile) || "Expressive".equals(profile)) {
+            setString("motionProfile", profile);
+        }
+    }
+
+    public static boolean isGlassUiEnabled() {
+        return getBoolean("glassUiEnabled", true);
+    }
+
+    public static void setGlassUiEnabled(boolean enabled) {
+        setBoolean("glassUiEnabled", enabled);
+    }
+
+    public static int getGlassStrength() {
+        return getInt("glassStrength", 62, 0, 100);
+    }
+
+    public static void setGlassStrength(int strength) {
+        setInt("glassStrength", Math.max(0, Math.min(100, strength)));
+    }
+
+    public static boolean isAmbientSceneEnabled() {
+        return getBoolean("ambientSceneEnabled", true);
+    }
+
+    public static void setAmbientSceneEnabled(boolean enabled) {
+        setBoolean("ambientSceneEnabled", enabled);
+    }
+
     public static boolean isOverengineeredUiEnabled() {
         return getBoolean("overengineeredUi", false);
     }
