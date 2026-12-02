@@ -219,9 +219,10 @@ public class AccountService implements AutoCloseable {
         accountLock.lock();
         try {
             Account offline = Account.offline(username);
+            String requestedUsername = offline.getUsername();
             Account existing = accounts.stream()
                     .filter(Account::isOffline)
-                    .filter(account -> account.getUsername().equalsIgnoreCase(offline.getUsername()))
+                    .filter(account -> account.getUsername().equalsIgnoreCase(requestedUsername))
                     .findFirst().orElse(null);
             if (existing != null) {
                 offline = existing;
