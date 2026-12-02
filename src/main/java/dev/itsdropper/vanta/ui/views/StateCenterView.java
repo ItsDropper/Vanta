@@ -1045,7 +1045,17 @@ public final class StateCenterView extends VBox implements dev.itsdropper.vanta.
         area.setPrefColumnCount(76);
         area.setPrefRowCount(Math.min(20, Math.max(5, report.diagnostics().size() * 3)));
         alert.getDialogPane().setExpandableContent(area);
-        alert.show();
+
+        boolean hasRepairableError = report.diagnostics().stream().anyMatch(item ->
+                item.severity() == EnvironmentDiagnosticService.Severity.ERROR && item.repairable());
+        ButtonType repairAction = new ButtonType("Review repair…", ButtonBar.ButtonData.OTHER);
+        if (hasRepairableError) alert.getButtonTypes().add(repairAction);
+        alert.showAndWait().ifPresent(result -> {
+            if (result == repairAction) {
+                Button repairButton = new Button("Repair");
+                repairInstanceManually(instance, repairButton);
+            }
+        });
     }
 
     private boolean confirmInstanceRepair(Instance instance) {
