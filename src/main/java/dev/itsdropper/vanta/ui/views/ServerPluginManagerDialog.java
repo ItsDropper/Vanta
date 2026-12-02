@@ -248,8 +248,14 @@ public final class ServerPluginManagerDialog {
                 ? "Not specified" : String.join(", ", version.getGameVersions());
         String loaders = version.getLoaders() == null || version.getLoaders().isEmpty()
                 ? "Not specified" : String.join(", ", version.getLoaders());
+        long requiredDependencies = version.getDependencies() == null ? 0
+                : version.getDependencies().stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(dependency -> dependency.isRequired())
+                .count();
         releaseDetails.setText("Minecraft: " + games + "\nServer software: " + loaders
                 + "\nDownloads: " + String.format(Locale.ROOT, "%,d", version.getDownloads())
+                + "\nRequired dependencies: " + requiredDependencies
                 + "\n" + Localization.text("serverPlugins.compatibilityNotice"));
     }
 
