@@ -205,3 +205,33 @@
     -fx-font-size: 11px;
     -fx-text-fill: -fx-vantamuted;
 }
+
+
+/* Configurable glass and ambient presentation controls. */
+.settings-glass-card {
+    -fx-spacing: 12px;
+}
+
+.settings-glass-card .settings-value-label {
+    -fx-min-width: 44px;
+    -fx-alignment: center-right;
+    -fx-text-fill: -fx-vantaaccent;
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 12px;
+}
+
+.settings-glass-card .slider {
+    -fx-cursor: hand;
+}
+
+.settings-glass-card .slider .track {
+    -fx-background-color: -fx-v-hair-strong, -fx-v-well;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 99;
+}
+
+.settings-glass-card .slider .thumb {
+    -fx-background-color: -fx-vantatext;
+    -fx-background-radius: 99;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.28), 5, 0.1, 0, 1);
+}
