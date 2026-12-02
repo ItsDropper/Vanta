@@ -109,7 +109,16 @@ public final class ServerPluginManagerService {
             ModrinthVersion requestedVersion,
             Consumer<String> progress
     ) throws IOException, InterruptedException {
-        ensureStopped(serverId);
+        return servers.withServerStopped(serverId,
+                () -> installWhileStopped(serverId, projectId, requestedVersion, progress));
+    }
+
+    private Path installWhileStopped(
+            String serverId,
+            String projectId,
+            ModrinthVersion requestedVersion,
+            Consumer<String> progress
+    ) throws IOException, InterruptedException {
         if (projectId == null || projectId.isBlank() || requestedVersion == null
                 || requestedVersion.getId() == null || requestedVersion.getId().isBlank()) {
             throw new IllegalArgumentException("A plugin project and release are required.");
@@ -194,7 +203,18 @@ public final class ServerPluginManagerService {
     }
 
     public void remove(String serverId, String filename) throws IOException {
-        ensureStopped(serverId);
+        try {
+            servers.withServerStopped(serverId, () -> {
+                removeWhileStopped(serverId, filename);
+                return null;
+            });
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Plugin removal was interrupted.", interrupted);
+        }
+    }
+
+    private void removeWhileStopped(String serverId, String filename) throws IOException {
         if (filename == null || filename.isBlank() || !filename.toLowerCase(Locale.ROOT).endsWith(".jar")) {
             throw new IllegalArgumentException("Choose a plugin JAR to remove.");
         }
@@ -215,14 +235,6 @@ public final class ServerPluginManagerService {
             try { saveRegistry(profile, registry); }
             catch (IOException rollback) { failure.addSuppressed(rollback); }
             throw failure;
-        }
-    }
-
-    private void ensureStopped(String serverId) {
-        ServerManagerService.Snapshot snapshot = servers.snapshot(serverId);
-        if (snapshot.state() != ServerManagerService.State.STOPPED
-                && snapshot.state() != ServerManagerService.State.CRASHED) {
-            throw new IllegalStateException("Stop the server before installing or removing plugins.");
         }
     }
 
@@ -264,7 +276,7 @@ public final class ServerPluginManagerService {
         if (value == null || value.isBlank() || value.length() > 180) {
             throw new IOException("Modrinth returned an invalid plugin filename.");
         }
-        if (value.contains("/") || value.contains("\\\\")) {
+        if (value.contains("/") || value.contains("\\")) {
             throw new IOException("Modrinth returned a plugin filename containing a path.");
         }
         String filename = value.replaceAll("[^A-Za-z0-9._-]", "_");
