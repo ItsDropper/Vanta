@@ -429,7 +429,7 @@ public final class LauncherSettings {
         save(properties);
     }
 
-    static synchronized boolean replaceSettings(Properties replacement) {
+    public static synchronized boolean replaceSettings(Properties replacement) {
         if (replacement == null) return false;
         Properties snapshot = new Properties();
         snapshot.putAll(replacement);
