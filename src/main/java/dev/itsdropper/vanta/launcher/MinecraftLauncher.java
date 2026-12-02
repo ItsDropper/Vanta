@@ -28,12 +28,12 @@ public class MinecraftLauncher {
     ) throws Exception {
 
         if (account == null) {
-            throw new IllegalArgumentException("A Microsoft account is required to launch Minecraft.");
+            throw new IllegalArgumentException("A Minecraft account is required to launch Minecraft.");
         }
         if (account.getUsername() == null || account.getUsername().isBlank()
                 || account.getUuid() == null || account.getUuid().isBlank()
-                || account.getAccessToken() == null || account.getAccessToken().isBlank()) {
-            throw new IllegalStateException("The active Microsoft account session is incomplete. Sign in again before launching.");
+                || account.getAccessTokenForLaunch() == null || account.getAccessTokenForLaunch().isBlank()) {
+            throw new IllegalStateException("The active Minecraft account identity is incomplete. Select or add a valid account before launching.");
         }
         if (data == null || data.minecraftDirectory == null) {
             throw new IllegalArgumentException("Minecraft launch data or instance directory is missing.");
@@ -431,12 +431,12 @@ public class MinecraftLauncher {
             command.add("--accessToken");
     
             command.add(
-                    account.getAccessToken()
+                    account.getAccessTokenForLaunch()
             );
     
             command.add("--userType");
     
-            command.add("msa");
+            command.add(account.getUserType());
     
             // =============================================================
             // USER PROPERTIES
@@ -773,13 +773,13 @@ public class MinecraftLauncher {
             Path assetsDirectory
     ) {
         String uuid = account.getUuid().replace("-", "");
-        String session = "token:" + account.getAccessToken() + ":" + uuid;
+        String session = "token:" + account.getAccessTokenForLaunch() + ":" + uuid;
 
         java.util.Map<String, String> values = java.util.Map.ofEntries(
                 java.util.Map.entry("auth_player_name", account.getUsername()),
                 java.util.Map.entry("auth_session", session),
                 java.util.Map.entry("auth_uuid", uuid),
-                java.util.Map.entry("auth_access_token", account.getAccessToken()),
+                java.util.Map.entry("auth_access_token", account.getAccessTokenForLaunch()),
                 java.util.Map.entry("game_directory", gameDirectory.toString()),
                 java.util.Map.entry("game_assets",
                         assetsDirectory.resolve("virtual").resolve(
@@ -794,7 +794,7 @@ public class MinecraftLauncher {
                 java.util.Map.entry("version_type",
                         data.versionType == null || data.versionType.isBlank()
                                 ? "release" : data.versionType),
-                java.util.Map.entry("user_type", "msa"),
+                java.util.Map.entry("user_type", account.getUserType()),
                 java.util.Map.entry("user_properties", "{}")
         );
 
