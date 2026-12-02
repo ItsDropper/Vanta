@@ -249,7 +249,8 @@ public final class ServerPluginManagerDialog {
         String loaders = version.getLoaders() == null || version.getLoaders().isEmpty()
                 ? "Not specified" : String.join(", ", version.getLoaders());
         releaseDetails.setText("Minecraft: " + games + "\nServer software: " + loaders
-                + "\nDownloads: " + String.format(Locale.ROOT, "%,d", version.getDownloads()));
+                + "\nDownloads: " + String.format(Locale.ROOT, "%,d", version.getDownloads())
+                + "\n" + Localization.text("serverPlugins.compatibilityNotice"));
     }
 
     private void installSelected() {
