@@ -178,8 +178,8 @@ class InstanceRecoveryServiceTest {
         assertThrows(java.io.IOException.class,
                 () -> InstanceRecoveryService.restoreRecoveryPoint(instance, point.id(), temporaryDirectory));
         assertEquals("keep-current", Files.readString(mods.resolve("current.jar")));
-        assertEquals(1, InstanceRecoveryService.listRecoveryPoints(instance, temporaryDirectory).size(),
-                "A rejected symlink must not create a pre-restore snapshot.");
+        assertEquals(0, InstanceRecoveryService.listRecoveryPoints(instance, temporaryDirectory).size(),
+                "A symlink must not be listed as a recovery point or create a pre-restore snapshot.");
     }
 
     @Test
