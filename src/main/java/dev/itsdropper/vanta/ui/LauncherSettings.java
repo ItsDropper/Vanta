@@ -12,6 +12,12 @@ import java.util.Properties;
 
 public final class LauncherSettings {
 
+    public enum CrashIsolationMode {
+        ASK,
+        ALWAYS_ALLOW,
+        OFF
+    }
+
     private static final Path SETTINGS_FILE =
             MinecraftLocator.getVantaDirectory().resolve("settings.properties");
     private static volatile boolean animationsEnabledCache = getBoolean("animationsEnabled", true);
@@ -380,6 +386,20 @@ public final class LauncherSettings {
     public static void setVerifyDownloadsEnabled(boolean value) { setBoolean("verifyDownloads", value); }
     public static boolean isAutoRepairOnLaunchEnabled() { return getBoolean("autoRepairOnLaunch", true); }
     public static void setAutoRepairOnLaunchEnabled(boolean value) { setBoolean("autoRepairOnLaunch", value); }
+
+    /** Permission policy for automated crash-triggered mod isolation. Defaults to explicit consent. */
+    public static CrashIsolationMode getCrashIsolationMode() {
+        String value = getString("crashIsolationMode", "ASK");
+        try {
+            return CrashIsolationMode.valueOf(value);
+        } catch (IllegalArgumentException invalid) {
+            return CrashIsolationMode.ASK;
+        }
+    }
+
+    public static void setCrashIsolationMode(CrashIsolationMode mode) {
+        setString("crashIsolationMode", (mode == null ? CrashIsolationMode.ASK : mode).name());
+    }
     public static boolean isShowModrinthDownloadsEnabled() { return getBoolean("showModrinthDownloads", true); }
     public static void setShowModrinthDownloadsEnabled(boolean value) { setBoolean("showModrinthDownloads", value); }
 
