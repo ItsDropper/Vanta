@@ -39,6 +39,17 @@ public class NotificationView extends VBox {
             Type type,
             Runnable onClose
     ) {
+        this(title, message, type, onClose, null, null);
+    }
+
+    public NotificationView(
+            String title,
+            String message,
+            Type type,
+            Runnable onClose,
+            String actionLabel,
+            Runnable onAction
+    ) {
         setPrefWidth(360);
         setMinWidth(0);
         setMaxWidth(Double.MAX_VALUE);
@@ -109,6 +120,19 @@ public class NotificationView extends VBox {
         header.getChildren().addAll(accent, text, progressIndicator, closeButton);
 
         getChildren().addAll(header, progressBar);
+        if (actionLabel != null && onAction != null) {
+            Button approve = new Button(actionLabel);
+            approve.getStyleClass().add("primary-button");
+            approve.setOnAction(event -> onAction.run());
+            Button reject = new Button("Not now");
+            reject.getStyleClass().add("secondary-button");
+            reject.setOnAction(event -> {
+                if (onClose != null) onClose.run();
+            });
+            HBox actions = new HBox(8, approve, reject);
+            actions.setAlignment(Pos.CENTER_RIGHT);
+            getChildren().add(actions);
+        }
         setType(type);
     }
 
