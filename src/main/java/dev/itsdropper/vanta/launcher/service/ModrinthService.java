@@ -471,8 +471,9 @@ public class ModrinthService {
                             && filename.toLowerCase(Locale.ROOT).endsWith(".jar")) {
                         Path disabledPath = installedPath.resolveSibling(filename + ".DISABLED");
                         if (Files.exists(disabledPath)) {
-                            disabledPath = installedPath.resolveSibling(filename + "."
-                                    + java.util.UUID.randomUUID() + ".DISABLED");
+                            String modName = filename.substring(0, filename.length() - 4);
+                            disabledPath = installedPath.resolveSibling(modName + "."
+                                    + java.util.UUID.randomUUID() + ".jar.DISABLED");
                         }
                         try {
                             try {
