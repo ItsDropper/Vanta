@@ -1010,20 +1010,24 @@ public class LaunchService {
                     BiConsumer<Instance, Runnable> approvalHandler = crashIsolationApprovalHandler;
                     if (approvalHandler != null) {
                         approvalHandler.accept(exitedInstance, () -> {
-                            if (recoveryGeneration != automaticRecoveryGeneration) return;
-                            try {
-                                if (AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
-                                    launch(exitedInstance);
-                                }
-                            } catch (Exception approvalFailure) {
-                                System.err.println("[Vanta Auto Repair] Approved mod isolation could not start: "
-                                        + approvalFailure.getClass().getSimpleName());
+                            Thread approvedRecovery = new Thread(() -> {
+                                if (recoveryGeneration != automaticRecoveryGeneration) return;
                                 try {
-                                    AutomaticModCrashRecovery.cancel(exitedInstance);
-                                } catch (IOException rollbackFailure) {
-                                    approvalFailure.addSuppressed(rollbackFailure);
+                                    if (AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
+                                        launch(exitedInstance);
+                                    }
+                                } catch (Exception approvalFailure) {
+                                    System.err.println("[Vanta Auto Repair] Approved mod isolation could not start: "
+                                            + approvalFailure.getClass().getSimpleName());
+                                    try {
+                                        AutomaticModCrashRecovery.cancel(exitedInstance);
+                                    } catch (IOException rollbackFailure) {
+                                        approvalFailure.addSuppressed(rollbackFailure);
+                                    }
                                 }
-                            }
+                            }, "Vanta-Approved-Mod-Crash-Recovery");
+                            approvedRecovery.setDaemon(true);
+                            approvedRecovery.start();
                         });
                     }
                 }
