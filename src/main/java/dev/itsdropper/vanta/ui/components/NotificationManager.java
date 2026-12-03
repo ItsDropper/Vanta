@@ -128,6 +128,31 @@ public class NotificationManager {
         });
     }
 
+    /**
+     * Shows a persistent approval request. Unlike informational toasts, this
+     * prompt remains visible until the user explicitly approves or declines,
+     * and is shown even when ordinary launcher notifications are disabled.
+     */
+    public void confirm(String title, String message, String approveLabel, Runnable onApprove) {
+        if (onApprove == null) return;
+        runOnFxThread(() -> {
+            cancelDismissTimer();
+            removeCurrent();
+            currentNotification = new NotificationView(
+                    title,
+                    message,
+                    NotificationView.Type.CONFIRM,
+                    this::dismiss,
+                    approveLabel,
+                    () -> {
+                        dismiss();
+                        onApprove.run();
+                    }
+            );
+            container.getChildren().setAll(currentNotification);
+        });
+    }
+
     public void dismiss() {
         runOnFxThread(() -> {
             cancelDismissTimer();

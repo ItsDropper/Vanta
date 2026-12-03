@@ -5,7 +5,6 @@ import dev.itsdropper.vanta.launcher.model.Instance;
 import dev.itsdropper.vanta.launcher.repair.CrashCaseRepository;
 import dev.itsdropper.vanta.launcher.repair.FailureCategory;
 import dev.itsdropper.vanta.launcher.repair.RepairDiagnosticEngine;
-import dev.itsdropper.vanta.ui.LauncherSettings;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,12 +34,28 @@ public final class AutomaticModCrashRecovery {
     }
 
     /**
-     * Starts isolation only for a diagnosed mod crash or mixin failure.
-     * The session itself switches only files present in Vanta's install registry.
+     * Checks whether the evidence identifies a mod crash that can be offered
+     * for managed-mod isolation. This method does not modify the instance.
+     */
+    public static boolean isEligibleCrash(Instance instance, String evidence) {
+        if (instance == null || instance.getDirectory() == null
+                || evidence == null || evidence.isBlank()
+                || isActive(instance) || ModBisectService.hasSavedSearch(instance)) {
+            return false;
+        }
+        FailureCategory primaryCategory = RepairDiagnosticEngine.diagnose(evidence).stream()
+                .map(diagnosis -> diagnosis.category())
+                .findFirst().orElse(FailureCategory.UNKNOWN);
+        return primaryCategory == FailureCategory.MOD_CRASH
+                || primaryCategory == FailureCategory.MOD_MIXIN_FAILURE;
+    }
+
+    /**
+     * Starts isolation only after the caller's permission policy has authorized it.
+     * The session switches only files present in Vanta's install registry.
      */
     public static boolean startForCrash(Instance instance, String evidence) throws IOException {
-        if (!LauncherSettings.isAutoRepairOnLaunchEnabled()
-                || instance == null || instance.getDirectory() == null
+        if (instance == null || instance.getDirectory() == null
                 || evidence == null || evidence.isBlank()) {
             return false;
         }

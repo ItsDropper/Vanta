@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 public class LaunchService {
 
@@ -93,6 +94,11 @@ public class LaunchService {
     private static final long AUTOMATIC_MOD_TEST_STABILITY_MILLIS = 20_000L;
     private volatile Process automaticModTestCompletionScheduledFor;
     private volatile Process automaticModTestCompletionRequestedFor;
+    private volatile BiConsumer<Instance, Runnable> crashIsolationApprovalHandler;
+
+    public void setCrashIsolationApprovalHandler(BiConsumer<Instance, Runnable> handler) {
+        crashIsolationApprovalHandler = handler;
+    }
 
     public LaunchService(AccountService accountService) {
         this(accountService, new LaunchHistoryRepository());
@@ -880,6 +886,7 @@ public class LaunchService {
                 String currentTestEvidence;
                 AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
                 boolean automaticTest = false;
+                boolean crashIsolationApprovalRequested = false;
                 long recoveryGeneration;
 
                 synchronized (this) {
@@ -921,10 +928,15 @@ public class LaunchService {
                                         exitedInstance, exitCode, intentionalClose, currentTestEvidence,
                                         automaticTestStartupVerified);
                             } else if (!intentionalClose && exitCode != 0
-                                    && AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
-                                // The original crash triggered a managed-only search.
-                                // Its first test is the no-mod baseline.
-                                recoveryResult = AutomaticModCrashRecovery.Result.NEXT_TEST;
+                                    && AutomaticModCrashRecovery.isEligibleCrash(exitedInstance, diagnosticContext)) {
+                                LauncherSettings.CrashIsolationMode mode = LauncherSettings.getCrashIsolationMode();
+                                if (mode == LauncherSettings.CrashIsolationMode.ALWAYS_ALLOW) {
+                                    if (AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
+                                        recoveryResult = AutomaticModCrashRecovery.Result.NEXT_TEST;
+                                    }
+                                } else if (mode == LauncherSettings.CrashIsolationMode.ASK) {
+                                    crashIsolationApprovalRequested = true;
+                                }
                             }
                         } catch (IOException | RuntimeException recoveryFailure) {
                             System.err.println("[Vanta Auto Repair] Mod crash isolation stopped safely: "
@@ -992,6 +1004,39 @@ public class LaunchService {
                             startedAt,
                             previousCrashReports
                     ).exceptionally(ignored -> null);
+                }
+
+                if (crashIsolationApprovalRequested && exitedInstance != null) {
+                    BiConsumer<Instance, Runnable> approvalHandler = crashIsolationApprovalHandler;
+                    if (approvalHandler != null) {
+                        approvalHandler.accept(exitedInstance, () -> {
+                            Thread approvedRecovery = new Thread(() -> {
+                                try {
+                                    synchronized (this) {
+                                        // A fresh user launch or shutdown while the prompt was open
+                                        // invalidates this approval; never isolate mods under a live JVM.
+                                        if (recoveryGeneration != automaticRecoveryGeneration
+                                                || (minecraftProcess != null && minecraftProcess.isAlive())) {
+                                            return;
+                                        }
+                                        if (AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
+                                            launch(exitedInstance);
+                                        }
+                                    }
+                                } catch (Exception approvalFailure) {
+                                    System.err.println("[Vanta Auto Repair] Approved mod isolation could not start: "
+                                            + approvalFailure.getClass().getSimpleName());
+                                    try {
+                                        AutomaticModCrashRecovery.cancel(exitedInstance);
+                                    } catch (IOException rollbackFailure) {
+                                        approvalFailure.addSuppressed(rollbackFailure);
+                                    }
+                                }
+                            }, "Vanta-Approved-Mod-Crash-Recovery");
+                            approvedRecovery.setDaemon(true);
+                            approvedRecovery.start();
+                        });
+                    }
                 }
 
                 if ((recoveryResult == AutomaticModCrashRecovery.Result.NEXT_TEST

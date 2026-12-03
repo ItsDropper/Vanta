@@ -189,6 +189,14 @@ public class LauncherView {
                 new MultiLaunchService(
                         accountService
                 );
+        launchService.setCrashIsolationApprovalHandler((instance, approve) ->
+                notifications.confirm(
+                        "Allow automatic mod isolation?",
+                        "Possible mod crash in " + instance.getName()
+                                + ". Allow controlled isolation tests? No mod files will be deleted.",
+                        "Allow isolation",
+                        approve
+                ));
 
         environmentGuardianService = new EnvironmentGuardianService(launchService);
 
