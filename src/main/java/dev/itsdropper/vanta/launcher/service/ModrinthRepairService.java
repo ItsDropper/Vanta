@@ -705,7 +705,8 @@ private void removeInstalledMod(
         }
 
         for (Path file : filesToDisable) {
-            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(file)) {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(file)
+                    || file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".disabled")) {
                 continue;
             }
             Path disabled = disabledPath(file);
