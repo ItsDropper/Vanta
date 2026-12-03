@@ -2167,7 +2167,7 @@ public class LauncherView {
                             );
                         }
                         System.out.println("[Vanta Repair] Managed mods updated: "
-                                + reconciliation.updated() + ", disabled: " + reconciliation.DISABLED());
+                                + reconciliation.updated() + ", disabled: " + reconciliation.disabled());
                         continue;
                     }
 
