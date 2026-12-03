@@ -60,7 +60,7 @@ class AutomaticModCrashRecoveryTest {
             assertFalse(Files.exists(mods.resolve("suspect.jar")));
             assertTrue(Files.exists(mods.resolve("other-managed.jar")));
             assertTrue(Files.exists(mods.resolve("manual.jar")));
-            assertTrue(Files.exists(mods.resolve("suspect.jar.disabled")));
+            assertTrue(Files.exists(mods.resolve("suspect.jar.DISABLED")));
             assertFalse(AutomaticModCrashRecovery.startForCrash(
                     instance, "Mod suspect failed to initialize during startup"));
         } finally {
@@ -94,7 +94,7 @@ class AutomaticModCrashRecoveryTest {
 
             assertEquals(AutomaticModCrashRecovery.Result.FIXED, result);
             assertFalse(AutomaticModCrashRecovery.isActive(instance));
-            assertTrue(Files.exists(mods.resolve("managed.jar.disabled")));
+            assertTrue(Files.exists(mods.resolve("managed.jar.DISABLED")));
             assertTrue(Files.exists(mods.resolve("manual.jar")));
         } finally {
             LauncherSettings.setAutoRepairOnLaunchEnabled(previousSetting);
@@ -127,8 +127,8 @@ class AutomaticModCrashRecoveryTest {
             assertFalse(AutomaticModCrashRecovery.isActive(instance));
             assertTrue(Files.exists(mods.resolve("managed-a.jar")));
             assertTrue(Files.exists(mods.resolve("managed-b.jar")));
-            assertFalse(Files.exists(mods.resolve("managed-a.jar.disabled")));
-            assertFalse(Files.exists(mods.resolve("managed-b.jar.disabled")));
+            assertFalse(Files.exists(mods.resolve("managed-a.jar.DISABLED")));
+            assertFalse(Files.exists(mods.resolve("managed-b.jar.DISABLED")));
         } finally {
             LauncherSettings.setAutoRepairOnLaunchEnabled(previousSetting);
         }
@@ -160,7 +160,7 @@ class AutomaticModCrashRecoveryTest {
                     instance, "Mod managed_a failed to initialize during startup"));
             assertTrue(AutomaticModCrashRecovery.isActive(instance));
             assertFalse(Files.exists(mods.resolve("managed-a.jar")));
-            assertTrue(Files.exists(mods.resolve("managed-a.jar.disabled")));
+            assertTrue(Files.exists(mods.resolve("managed-a.jar.DISABLED")));
             assertTrue(Files.exists(mods.resolve("managed-b.jar")));
             AutomaticModCrashRecovery.cancel(instance);
             assertTrue(Files.exists(mods.resolve("managed-a.jar")));
