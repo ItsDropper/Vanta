@@ -22,6 +22,7 @@ public class NotificationView extends VBox {
     public enum Type {
         PROGRESS,
         SUCCESS,
+        CONFIRM,
         ERROR
     }
 
@@ -201,6 +202,16 @@ public class NotificationView extends VBox {
                 closeButton.setVisible(false);
                 closeButton.setManaged(false);
                 setAccentStyle("notification-accent-success");
+                messageLabel.getStyleClass().remove("notification-message-error");
+            }
+            case CONFIRM -> {
+                progressIndicator.setVisible(false);
+                progressIndicator.setManaged(false);
+                progressBar.setVisible(false);
+                progressBar.setManaged(false);
+                closeButton.setVisible(true);
+                closeButton.setManaged(true);
+                setAccentStyle("notification-accent-progress");
                 messageLabel.getStyleClass().remove("notification-message-error");
             }
             case ERROR -> {
