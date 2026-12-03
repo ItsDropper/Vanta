@@ -225,8 +225,11 @@ private void removeInstalledMod(
             throws IOException {
         Path disabled = originalPath.resolveSibling(originalPath.getFileName() + ".DISABLED");
         if (Files.exists(disabled)) {
+            String originalName = originalPath.getFileName().toString();
+            String modName = originalName.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")
+                    ? originalName.substring(0, originalName.length() - 4) : originalName;
             disabled = originalPath.resolveSibling(
-                    originalPath.getFileName() + "." + UUID.randomUUID() + ".DISABLED");
+                    modName + "." + UUID.randomUUID() + ".jar.DISABLED");
         }
         ModrinthGraphInstallTransaction.registerManagedPath(instance, source);
         ModrinthGraphInstallTransaction.registerManagedPath(instance, disabled);
