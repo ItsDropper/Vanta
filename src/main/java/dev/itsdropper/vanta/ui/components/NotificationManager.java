@@ -141,7 +141,7 @@ public class NotificationManager {
             currentNotification = new NotificationView(
                     title,
                     message,
-                    NotificationView.Type.SUCCESS,
+                    NotificationView.Type.CONFIRM,
                     this::dismiss,
                     approveLabel,
                     () -> {
