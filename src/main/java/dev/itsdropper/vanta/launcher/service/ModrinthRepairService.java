@@ -831,12 +831,6 @@ private void removeInstalledMod(
     ) throws IOException {
         Path modsDirectory = instance.getDirectory().resolve("mods").toAbsolutePath().normalize();
         Path retained = retainedFile.toAbsolutePath().normalize();
-        Path backupDirectory = instance.getDirectory()
-                .resolve(".vanta-repair-backups")
-                .resolve("sodium")
-                .toAbsolutePath()
-                .normalize();
-
         if (!retained.startsWith(modsDirectory) || !Files.isRegularFile(retained)) {
             throw new IOException("The repaired Sodium JAR is outside the instance mods directory.");
         }
@@ -874,16 +868,17 @@ private void removeInstalledMod(
                     continue;
                 }
 
-                Files.createDirectories(backupDirectory);
-                Path backup = backupDirectory.resolve(
-                        filename + "." + UUID.randomUUID() + ".bak"
-                );
-                Files.move(candidate, backup);
+                Path disabled = disabledPath(candidate);
+                try {
+                    Files.move(candidate, disabled, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException unsupported) {
+                    Files.move(candidate, disabled);
+                }
                 System.out.println(
-                        "[Vanta Repair] Quarantined stale Sodium JAR "
+                        "[Vanta Repair] Disabled stale Sodium JAR "
                                 + filename
                                 + " -> "
-                                + backup
+                                + disabled.getFileName()
                 );
             }
         }
