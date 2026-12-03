@@ -825,11 +825,11 @@ public class ModsView extends VBox {
         return switch (selectedType) {
 
             case ALL ->
-                    name.endsWith(".jar") || name.endsWith(".jar.disabled") || name.endsWith(".zip");
+                    name.endsWith(".jar") || name.toLowerCase().endsWith(".jar.disabled") || name.endsWith(".zip");
 
             case MODS ->
                     name.endsWith(".jar")
-                            || name.endsWith(".jar.disabled");
+                            || name.toLowerCase().endsWith(".jar.disabled");
 
             case RESOURCE_PACKS, SHADERS ->
                     name.endsWith(".zip");
@@ -1823,10 +1823,10 @@ public class ModsView extends VBox {
 
             if (name.toLowerCase().endsWith(".jar.disabled")) {
                 target = file.resolveSibling(
-                        name.substring(0, name.length() - ".disabled".length())
+                        name.substring(0, name.length() - ".DISABLED".length())
                 );
             } else {
-                target = file.resolveSibling(name + ".disabled");
+                target = file.resolveSibling(name + ".DISABLED");
             }
 
             Files.move(file, target);
@@ -1934,7 +1934,7 @@ public class ModsView extends VBox {
                 filename.toLowerCase();
 
         if (lower.endsWith(".jar.disabled")) {
-            return filename.substring(0, filename.length() - ".jar.disabled".length());
+            return filename.substring(0, filename.length() - ".jar.DISABLED".length());
         }
         if (lower.endsWith(".jar")
                 || lower.endsWith(".zip")) {

@@ -202,27 +202,39 @@ private void removeInstalledMod(
             return;
         }
 
-        InstalledModRecord existing =
-                InstalledModManager.findByProjectId(
-                        instance,
-                        projectId
-                );
-
+        InstalledModRecord existing = InstalledModManager.findByProjectId(instance, projectId);
         if (existing != null && existing.getFilename() != null) {
-            Path modsDirectory =
-                    instance.getDirectory()
-                            .resolve("mods");
-
-            Path installedFile =
-                    modsDirectory.resolve(existing.getFilename());
-
-            Files.deleteIfExists(installedFile);
+            Path modsDirectory = instance.getDirectory().resolve("mods").toAbsolutePath().normalize();
+            Path installedFile = resolveTrackedModPath(modsDirectory, existing.getFilename());
+            if (Files.isRegularFile(installedFile)
+                    && !installedFile.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
+                    .endsWith(".disabled")) {
+                quarantineManagedFile(instance, installedFile, installedFile);
+            }
         }
 
-        InstalledModManager.removeByProjectId(
-                instance,
-                projectId
-        );
+        InstalledModManager.removeByProjectId(instance, projectId);
+    }
+
+    /**
+     * Retains a superseded or excluded managed JAR as a disabled file.
+     * Both paths are journaled before the move so an interrupted graph transaction
+     * restores the original file rather than losing it.
+     */
+    private static Path quarantineManagedFile(Instance instance, Path source, Path originalPath)
+            throws IOException {
+        Path disabled = originalPath.resolveSibling(originalPath.getFileName() + ".DISABLED");
+        if (Files.exists(disabled)) {
+            String originalName = originalPath.getFileName().toString();
+            String modName = originalName.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")
+                    ? originalName.substring(0, originalName.length() - 4) : originalName;
+            disabled = originalPath.resolveSibling(
+                    modName + "." + UUID.randomUUID() + ".jar.DISABLED");
+        }
+        ModrinthGraphInstallTransaction.registerManagedPath(instance, source);
+        ModrinthGraphInstallTransaction.registerManagedPath(instance, disabled);
+        moveFile(source, disabled);
+        return disabled;
     }
 
 private Path installResolvedVersion(
@@ -325,14 +337,16 @@ private Path installResolvedVersion(
                     installedFile.getFileName().toString()
             ));
 
-            // Registry now points to the new file; only now is the previous file disposable.
-            if (rollbackFile != null) {
-                try { Files.deleteIfExists(rollbackFile); }
-                catch (IOException cleanupFailure) { System.err.println("Could not clean up mod rollback file: " + cleanupFailure.getMessage()); }
-            }
-            if (previousFile != null && !previousFile.equals(installedFile)) {
-                try { Files.deleteIfExists(previousFile); }
-                catch (IOException cleanupFailure) { System.err.println("Could not clean up previous mod file: " + cleanupFailure.getMessage()); }
+            // Keep the superseded release available for manual recovery. It is
+            // moved out of the active JAR set only after the new registry entry exists.
+            if (rollbackFile != null && Files.isRegularFile(rollbackFile)) {
+                String previousName = previousFile.getFileName().toString();
+                if (previousName.toLowerCase(java.util.Locale.ROOT).endsWith(".disabled")) {
+                    // Preserve an already-disabled release without stacking suffixes.
+                    moveFile(rollbackFile, previousFile);
+                } else {
+                    quarantineManagedFile(instance, rollbackFile, previousFile);
+                }
             }
             reportProgress(progress, "Installed " + filename + ".");
             return installedFile;

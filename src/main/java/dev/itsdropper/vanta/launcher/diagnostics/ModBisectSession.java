@@ -47,7 +47,7 @@ public final class ModBisectSession {
     private record Saved(String engine, Map<String, String> units, List<String> originallyEnabled) {
     }
 
-    private static final String DISABLED = ".disabled";
+    private static final String DISABLED = ".DISABLED";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     private final Path modsDirectory;

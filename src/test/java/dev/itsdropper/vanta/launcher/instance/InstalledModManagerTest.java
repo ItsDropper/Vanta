@@ -44,11 +44,11 @@ class InstalledModManagerTest {
         ));
 
         assertEquals(1, InstalledModManager.renameByFilename(
-                instance, "mod-a.jar", "mod-a.jar.disabled"));
-        assertEquals("mod-a.jar.disabled",
+                instance, "mod-a.jar", "mod-a.jar.DISABLED"));
+        assertEquals("mod-a.jar.DISABLED",
                 InstalledModManager.load(instance).get(0).getFilename());
         assertEquals(0, InstalledModManager.renameByFilename(
-                instance, "unknown.jar", "unknown.jar.disabled"));
+                instance, "unknown.jar", "unknown.jar.DISABLED"));
     }
 
     @Test

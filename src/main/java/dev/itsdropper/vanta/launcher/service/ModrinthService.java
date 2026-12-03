@@ -379,7 +379,13 @@ public class ModrinthService {
             return installed;
         }
 
-        Path disabled = installed.resolveSibling(installed.getFileName() + ".disabled");
+        Path disabled = installed.resolveSibling(installed.getFileName() + ".DISABLED");
+        if (Files.exists(disabled)) {
+            String filename = installed.getFileName().toString();
+            String modName = filename.toLowerCase(Locale.ROOT).endsWith(".jar")
+                    ? filename.substring(0, filename.length() - 4) : filename;
+            disabled = installed.resolveSibling(modName + "." + java.util.UUID.randomUUID() + ".jar.DISABLED");
+        }
         try {
             try {
                 Files.move(installed, disabled, StandardCopyOption.ATOMIC_MOVE);
@@ -463,10 +469,11 @@ public class ModrinthService {
                     boolean alreadyDisabled = filename.toLowerCase(Locale.ROOT).endsWith(".jar.disabled");
                     if (!alreadyDisabled && Files.isRegularFile(installedPath)
                             && filename.toLowerCase(Locale.ROOT).endsWith(".jar")) {
-                        Path disabledPath = installedPath.resolveSibling(filename + ".disabled");
+                        Path disabledPath = installedPath.resolveSibling(filename + ".DISABLED");
                         if (Files.exists(disabledPath)) {
-                            throw new IOException("Cannot disable mod because the target filename already exists: "
-                                    + disabledPath.getFileName());
+                            String modName = filename.substring(0, filename.length() - 4);
+                            disabledPath = installedPath.resolveSibling(modName + "."
+                                    + java.util.UUID.randomUUID() + ".jar.DISABLED");
                         }
                         try {
                             try {
