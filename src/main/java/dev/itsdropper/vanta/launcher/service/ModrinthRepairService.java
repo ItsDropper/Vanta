@@ -751,7 +751,10 @@ private void removeInstalledMod(
         }
         // Never overwrite an earlier quarantine. Keep the conventional suffix so
         // it remains visibly disabled and cannot be loaded as a JAR.
-        return file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".DISABLED");
+        String filename = file.getFileName().toString();
+        String modName = filename.toLowerCase(Locale.ROOT).endsWith(".jar")
+                ? filename.substring(0, filename.length() - 4) : filename;
+        return file.resolveSibling(modName + "." + UUID.randomUUID() + ".jar.DISABLED");
     }
 
     private Path repairPinnedSodiumForNeoForge263(
