@@ -189,6 +189,15 @@ public class LauncherView {
                 new MultiLaunchService(
                         accountService
                 );
+        launchService.setCrashIsolationApprovalHandler((instance, approve) ->
+                notifications.confirm(
+                        "Allow automatic mod isolation?",
+                        "Vanta diagnosed a possible mod crash in " + instance.getName()
+                                + ". It can run controlled startup tests to identify the cause. "
+                                + "Only Vanta-managed mods may be temporarily disabled; no mod files are deleted.",
+                        "Allow isolation",
+                        approve
+                ));
 
         environmentGuardianService = new EnvironmentGuardianService(launchService);
 
