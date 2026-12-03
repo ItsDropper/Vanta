@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 public final class MultiLaunchService {
 
@@ -18,6 +19,7 @@ public final class MultiLaunchService {
     private volatile Instance latestInstance;
     private volatile LaunchFailure lastFailure;
     private volatile Instance failedInstance;
+    private volatile BiConsumer<Instance, Runnable> crashIsolationApprovalHandler;
 
     public MultiLaunchService(AccountService accountService) {
         this.accountService = accountService;
@@ -34,6 +36,7 @@ public final class MultiLaunchService {
     private LaunchService serviceFor(Instance instance) {
         return services.computeIfAbsent(instance.getId(), id -> {
             LaunchService service = new LaunchService(accountService);
+            service.setCrashIsolationApprovalHandler(crashIsolationApprovalHandler);
             service.addOutputListener(line -> {
                 for (Consumer<String> l : outputListeners) l.accept(line);
             });
@@ -72,6 +75,11 @@ public final class MultiLaunchService {
 
             return service;
         });
+    }
+
+    public void setCrashIsolationApprovalHandler(BiConsumer<Instance, Runnable> handler) {
+        crashIsolationApprovalHandler = handler;
+        services.values().forEach(service -> service.setCrashIsolationApprovalHandler(handler));
     }
 
     public void addStateListener(Consumer<LaunchService.LaunchState> listener) {
