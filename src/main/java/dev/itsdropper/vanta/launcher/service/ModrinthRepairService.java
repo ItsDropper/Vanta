@@ -662,129 +662,95 @@ private void removeInstalledMod(
             String projectId
     ) throws IOException, InterruptedException {
 
-        Path modsDirectory =
-                instance.getDirectory()
-                        .resolve("mods");
-
+        Path modsDirectory = instance.getDirectory().resolve("mods").toAbsolutePath().normalize();
         if (!Files.isDirectory(modsDirectory)) {
-            InstalledModManager.removeByProjectId(
-                    instance,
-                    projectId
-            );
+            InstalledModManager.removeByProjectId(instance, projectId);
             return;
         }
 
-        /*
-         * First get the mod ID from the registry.
-         */
+        List<InstalledModRecord> records = InstalledModManager.load(instance);
         String modId = null;
-
-        List<InstalledModRecord> records =
-                InstalledModManager.load(instance);
-
         if (records != null) {
-
             for (InstalledModRecord record : records) {
-
-                if (record == null
-                        || !projectId.equals(
-                        record.getProjectId()
-                )) {
-                    continue;
-                }
-
-                if (record.getModId() != null
-                        && !record.getModId().isBlank()) {
-
+                if (record != null && projectId.equals(record.getProjectId())
+                        && record.getModId() != null && !record.getModId().isBlank()) {
                     modId = record.getModId();
                     break;
                 }
             }
         }
 
-        /*
-         * Delete every physical JAR belonging to that mod ID.
-         */
-        if (modId != null
-                && !modId.isBlank()) {
-
-            List<InstalledMod> installed =
-                    installedModScanner.scan(instance);
-
+        // A repair may replace or exclude a mod, but it must never destroy the user's
+        // previous JAR. Quarantine every matching physical file as a disabled JAR.
+        Set<Path> filesToDisable = new LinkedHashSet<>();
+        if (modId != null && !modId.isBlank()) {
+            List<InstalledMod> installed = installedModScanner.scan(instance);
             if (installed != null) {
-
                 for (InstalledMod mod : installed) {
-
-                    if (mod == null
-                            || !modId.equals(
-                            mod.getModId()
-                    )
-                            || mod.getFilename() == null) {
-
+                    if (mod == null || !modId.equals(mod.getModId()) || mod.getFilename() == null) {
                         continue;
                     }
-
-                    Path file =
-                            modsDirectory.resolve(
-                                    catalog.sanitizeFilename(
-                                            mod.getFilename()
-                                    )
-                            );
-
-                    if (Files.isRegularFile(file)) {
-                        ModrinthGraphInstallTransaction.registerManagedPath(instance, file);
-
-                        System.out.println(
-                                "[Vanta Repair] Deleting old mod: "
-                                        + file.getFileName()
-                        );
-
-                        Files.deleteIfExists(file);
-                    }
+                    filesToDisable.add(resolveModFile(modsDirectory, mod.getFilename()));
                 }
             }
         }
-
-        /*
-         * Also delete any files tracked by the Modrinth project.
-         */
         if (records != null) {
-
             for (InstalledModRecord record : records) {
-
-                if (record == null
-                        || !projectId.equals(
-                        record.getProjectId()
-                )
-                        || record.getFilename() == null) {
-
+                if (record == null || !projectId.equals(record.getProjectId())
+                        || record.getFilename() == null || record.getFilename().isBlank()) {
                     continue;
                 }
-
-                Path file =
-                        modsDirectory.resolve(
-                                catalog.sanitizeFilename(
-                                        record.getFilename()
-                                )
-                        );
-
-                if (Files.isRegularFile(file)) {
-                    ModrinthGraphInstallTransaction.registerManagedPath(instance, file);
-
-                    System.out.println(
-                            "[Vanta Repair] Deleting tracked mod: "
-                                    + file.getFileName()
-                    );
-
-                    Files.deleteIfExists(file);
-                }
+                filesToDisable.add(resolveModFile(modsDirectory, record.getFilename()));
             }
         }
 
-        InstalledModManager.removeByProjectId(
-                instance,
-                projectId
-        );
+        for (Path file : filesToDisable) {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(file)) {
+                continue;
+            }
+            Path disabled = disabledPath(file);
+            // Register both sides before moving so an interrupted graph transaction
+            // can restore the original enabled JAR and remove only its quarantine output.
+            ModrinthGraphInstallTransaction.registerManagedPath(instance, file);
+            ModrinthGraphInstallTransaction.registerManagedPath(instance, disabled);
+            try {
+                Files.move(file, disabled, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(file, disabled);
+            }
+            System.out.println("[Vanta Repair] Disabled old mod: " + file.getFileName()
+                    + " -> " + disabled.getFileName());
+        }
+
+        InstalledModManager.removeByProjectId(instance, projectId);
+    }
+
+    private static Path resolveModFile(Path modsDirectory, String filename) throws IOException {
+        Path supplied;
+        try {
+            supplied = Path.of(filename);
+        } catch (InvalidPathException invalid) {
+            throw new IOException("Installed-mod registry contains an invalid filename: " + filename, invalid);
+        }
+        if (supplied.isAbsolute() || supplied.getNameCount() != 1
+                || ".".equals(filename) || "..".equals(filename)) {
+            throw new IOException("Installed-mod registry contains an unsafe filename: " + filename);
+        }
+        Path resolved = modsDirectory.resolve(supplied).normalize();
+        if (!resolved.startsWith(modsDirectory) || resolved.equals(modsDirectory)) {
+            throw new IOException("Installed-mod registry contains an unsafe filename: " + filename);
+        }
+        return resolved;
+    }
+
+    private static Path disabledPath(Path file) {
+        Path candidate = file.resolveSibling(file.getFileName() + ".DISABLED");
+        if (!Files.exists(candidate, LinkOption.NOFOLLOW_LINKS)) {
+            return candidate;
+        }
+        // Never overwrite an earlier quarantine. Keep the conventional suffix so
+        // it remains visibly disabled and cannot be loaded as a JAR.
+        return file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".DISABLED");
     }
 
     private Path repairPinnedSodiumForNeoForge263(
