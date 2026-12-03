@@ -1011,10 +1011,17 @@ public class LaunchService {
                     if (approvalHandler != null) {
                         approvalHandler.accept(exitedInstance, () -> {
                             Thread approvedRecovery = new Thread(() -> {
-                                if (recoveryGeneration != automaticRecoveryGeneration) return;
                                 try {
-                                    if (AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
-                                        launch(exitedInstance);
+                                    synchronized (this) {
+                                        // A fresh user launch or shutdown while the prompt was open
+                                        // invalidates this approval; never isolate mods under a live JVM.
+                                        if (recoveryGeneration != automaticRecoveryGeneration
+                                                || (minecraftProcess != null && minecraftProcess.isAlive())) {
+                                            return;
+                                        }
+                                        if (AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
+                                            launch(exitedInstance);
+                                        }
                                     }
                                 } catch (Exception approvalFailure) {
                                     System.err.println("[Vanta Auto Repair] Approved mod isolation could not start: "
