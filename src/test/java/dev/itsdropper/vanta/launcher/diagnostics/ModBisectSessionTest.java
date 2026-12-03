@@ -46,7 +46,7 @@ class ModBisectSessionTest {
 
     private Set<String> disabledFiles() throws IOException {
         try (var files = Files.list(mods())) {
-            return files.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".jar.disabled"))
+            return files.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".jar.DISABLED"))
                     .collect(java.util.stream.Collectors.toCollection(TreeSet::new));
         }
     }
@@ -58,7 +58,7 @@ class ModBisectSessionTest {
         ModBisectSession.create(mods(), infos, (from, to) -> renames.add(from + ">" + to));
 
         assertEquals(Set.of(), enabledFiles());
-        assertEquals(Set.of("a.jar.disabled", "b.jar.disabled", "c.jar.disabled"), disabledFiles());
+        assertEquals(Set.of("a.jar.DISABLED", "b.jar.DISABLED", "c.jar.DISABLED"), disabledFiles());
         assertEquals(3, renames.size());
         assertTrue(Files.exists(ModBisectSession.journalFor(mods())));
     }
@@ -79,7 +79,7 @@ class ModBisectSessionTest {
 
         session.disableSuspects();
 
-        assertEquals(Set.of("d.jar.disabled"), disabledFiles());
+        assertEquals(Set.of("d.jar.DISABLED"), disabledFiles());
         assertEquals(5, enabledFiles().size());
         assertFalse(Files.exists(ModBisectSession.journalFor(mods())));
     }
@@ -115,25 +115,25 @@ class ModBisectSessionTest {
     @Test
     void modsTheUserAlreadySwitchedOffAreNeverTouched() throws IOException {
         List<ModInfo> infos = install("a", "b", "c");
-        Files.writeString(mods().resolve("old.jar.disabled"), "old");
+        Files.writeString(mods().resolve("old.jar.DISABLED"), "old");
 
         ModBisectSession session = ModBisectSession.create(mods(), infos, null);
         session.stop();
 
-        assertEquals(Set.of("old.jar.disabled"), disabledFiles());
-        assertEquals("old", Files.readString(mods().resolve("old.jar.disabled")));
+        assertEquals(Set.of("old.jar.DISABLED"), disabledFiles());
+        assertEquals("old", Files.readString(mods().resolve("old.jar.DISABLED")));
     }
 
     @Test
     void aNameClashRollsBackWithoutLosingAnyMod() throws IOException {
         List<ModInfo> infos = install("a", "b");
-        Files.writeString(mods().resolve("b.jar.disabled"), "an older copy");
+        Files.writeString(mods().resolve("b.jar.DISABLED"), "an older copy");
 
         assertThrows(IOException.class, () -> ModBisectSession.create(mods(), infos, null));
 
         assertEquals(Set.of("a.jar", "b.jar"), enabledFiles());
         assertEquals("b", Files.readString(mods().resolve("b.jar")));
-        assertEquals("an older copy", Files.readString(mods().resolve("b.jar.disabled")));
+        assertEquals("an older copy", Files.readString(mods().resolve("b.jar.DISABLED")));
         assertFalse(Files.exists(ModBisectSession.journalFor(mods())));
     }
 
@@ -165,7 +165,7 @@ class ModBisectSessionTest {
         ModBisectSession session = ModBisectSession.create(mods(), infos, null);
 
         assertEquals(Set.of(), enabledFiles());
-        assertEquals(Set.of("only.jar.disabled"), disabledFiles());
+        assertEquals(Set.of("only.jar.DISABLED"), disabledFiles());
 
         session.answer(Outcome.FINE);
 
@@ -174,7 +174,7 @@ class ModBisectSessionTest {
         assertEquals(List.of("only.jar"), session.culpritFilenames());
         assertEquals(Set.of("only.jar"), enabledFiles());
         session.disableSuspects();
-        assertEquals(Set.of("only.jar.disabled"), disabledFiles());
+        assertEquals(Set.of("only.jar.DISABLED"), disabledFiles());
     }
 
     @Test
