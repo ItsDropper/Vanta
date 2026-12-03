@@ -206,7 +206,9 @@ private void removeInstalledMod(
         if (existing != null && existing.getFilename() != null) {
             Path modsDirectory = instance.getDirectory().resolve("mods").toAbsolutePath().normalize();
             Path installedFile = resolveTrackedModPath(modsDirectory, existing.getFilename());
-            if (Files.isRegularFile(installedFile)) {
+            if (Files.isRegularFile(installedFile)
+                    && !installedFile.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
+                    .endsWith(".disabled")) {
                 quarantineManagedFile(instance, installedFile, installedFile);
             }
         }
