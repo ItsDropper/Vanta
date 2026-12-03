@@ -955,6 +955,35 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         autoRepairOnLaunch.getStyleClass().add("settings-checkbox");
         autoRepairOnLaunch.setOnAction(e -> LauncherSettings.setAutoRepairOnLaunchEnabled(autoRepairOnLaunch.isSelected()));
 
+        Label crashIsolationLabel = new Label("Automated crash mod isolation");
+        crashIsolationLabel.getStyleClass().add("settings-card-title");
+        ComboBox<String> crashIsolationMode = new ComboBox<>();
+        crashIsolationMode.getItems().setAll("Ask every time", "Always allow", "Off");
+        crashIsolationMode.setMaxWidth(Double.MAX_VALUE);
+        crashIsolationMode.setAccessibleText("Automated crash mod isolation permission");
+        crashIsolationMode.setTooltip(new javafx.scene.control.Tooltip(
+                "Controls whether Vanta may automatically run mod-isolation tests after a diagnosed mod crash."
+        ));
+        crashIsolationMode.setValue(switch (LauncherSettings.getCrashIsolationMode()) {
+            case ALWAYS_ALLOW -> "Always allow";
+            case OFF -> "Off";
+            case ASK -> "Ask every time";
+        });
+        crashIsolationMode.setOnAction(event -> {
+            String selected = crashIsolationMode.getValue();
+            LauncherSettings.setCrashIsolationMode(switch (selected == null ? "Ask every time" : selected) {
+                case "Always allow" -> LauncherSettings.CrashIsolationMode.ALWAYS_ALLOW;
+                case "Off" -> LauncherSettings.CrashIsolationMode.OFF;
+                default -> LauncherSettings.CrashIsolationMode.ASK;
+            });
+        });
+        Label crashIsolationHelp = new Label(
+                "Ask shows an approval notification before any mod is isolated. Dismissing it leaves the instance unchanged. "
+                        + "Isolation only disables Vanta-managed mod files; it does not delete them."
+        );
+        crashIsolationHelp.getStyleClass().add("settings-card-description");
+        crashIsolationHelp.setWrapText(true);
+
         CheckBox notifications = new CheckBox("Show launcher notifications");
         notifications.setSelected(LauncherSettings.isNotificationsEnabled());
         notifications.getStyleClass().add("settings-checkbox");
@@ -991,7 +1020,8 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         stateScan.getStyleClass().add("settings-checkbox");
         stateScan.setOnAction(e -> LauncherSettings.setStateScanOnOpenEnabled(stateScan.isSelected()));
         workspace.getChildren().addAll(
-                playtime, compact, modrinthDownloads, autoRepairOnLaunch, notifications,
+                playtime, compact, modrinthDownloads, autoRepairOnLaunch,
+                crashIsolationLabel, crashIsolationMode, crashIsolationHelp, notifications,
                 new Label("Success notification duration"), notificationDurationLabel,
                 notificationDuration, saveNotificationDuration, remember, stateScan
         );
@@ -2386,6 +2416,7 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
                 LauncherSettings.setCompactInstancesEnabled(false);
                 LauncherSettings.setShowModrinthDownloadsEnabled(true);
                 LauncherSettings.setAutoRepairOnLaunchEnabled(true);
+                LauncherSettings.setCrashIsolationMode(LauncherSettings.CrashIsolationMode.ASK);
                 LauncherSettings.setNotificationsEnabled(true);
                 LauncherSettings.setNotificationDurationSeconds(3);
                 LauncherSettings.setRememberLastSettingsPageEnabled(true);
