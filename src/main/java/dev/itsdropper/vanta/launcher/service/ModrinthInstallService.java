@@ -335,7 +335,13 @@ private Path installResolvedVersion(
             // Keep the superseded release available for manual recovery. It is
             // moved out of the active JAR set only after the new registry entry exists.
             if (rollbackFile != null && Files.isRegularFile(rollbackFile)) {
-                quarantineManagedFile(instance, rollbackFile, previousFile);
+                String previousName = previousFile.getFileName().toString();
+                if (previousName.toLowerCase(java.util.Locale.ROOT).endsWith(".disabled")) {
+                    // Preserve an already-disabled release without stacking suffixes.
+                    moveFile(rollbackFile, previousFile);
+                } else {
+                    quarantineManagedFile(instance, rollbackFile, previousFile);
+                }
             }
             reportProgress(progress, "Installed " + filename + ".");
             return installedFile;
