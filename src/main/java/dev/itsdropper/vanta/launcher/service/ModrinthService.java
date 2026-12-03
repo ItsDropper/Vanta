@@ -373,7 +373,7 @@ public class ModrinthService {
         }
 
         boolean wasDisabled = previous.getFilename() != null
-                && previous.getFilename().toLowerCase(java.util.Locale.ROOT).endsWith(".jar.DISABLED");
+                && previous.getFilename().toLowerCase(java.util.Locale.ROOT).endsWith(".jar.disabled");
         Path installed = installer.installModVersion(instance, previous.getProjectId(), update.latest(), progress);
         if (!wasDisabled) {
             return installed;
@@ -460,7 +460,7 @@ public class ModrinthService {
 
                 if (compatible == null || compatible.getId() == null || compatible.getId().isBlank()) {
                     String filename = installedPath.getFileName().toString();
-                    boolean alreadyDisabled = filename.toLowerCase(Locale.ROOT).endsWith(".jar.DISABLED");
+                    boolean alreadyDisabled = filename.toLowerCase(Locale.ROOT).endsWith(".jar.disabled");
                     if (!alreadyDisabled && Files.isRegularFile(installedPath)
                             && filename.toLowerCase(Locale.ROOT).endsWith(".jar")) {
                         Path disabledPath = installedPath.resolveSibling(filename + ".DISABLED");
