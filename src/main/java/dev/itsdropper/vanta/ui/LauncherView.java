@@ -192,9 +192,8 @@ public class LauncherView {
         launchService.setCrashIsolationApprovalHandler((instance, approve) ->
                 notifications.confirm(
                         "Allow automatic mod isolation?",
-                        "Vanta diagnosed a possible mod crash in " + instance.getName()
-                                + ". It can run controlled startup tests to identify the cause. "
-                                + "Only Vanta-managed mods may be temporarily disabled; no mod files are deleted.",
+                        "Possible mod crash in " + instance.getName()
+                                + ". Allow controlled isolation tests? No mod files will be deleted.",
                         "Allow isolation",
                         approve
                 ));
