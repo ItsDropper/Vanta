@@ -60,6 +60,17 @@ public List<ModrinthProject> search(
             );
         }
 
+        if (contentType == ModrinthContentType.RESOURCE_PACK) {
+            // Resource packs are not loader-bound and should not disappear just
+            // because their author omitted the current Minecraft version tag.
+            // Modrinth allows up to 100 results per search request.
+            List<ModrinthSearchHit> hits = client.searchPage(
+                    query, contentType, List.of(), List.of(), List.of(),
+                    "relevance", 100, 0
+            ).getHits();
+            return mapSearchHits(hits);
+        }
+
         List<ModrinthSearchHit> hits =
                 client.search(
                         query,
@@ -93,6 +104,15 @@ public List<ModrinthProject> getMostDownloaded(
             String loader,
             String minecraftVersion
     ) throws IOException, InterruptedException {
+
+        if (contentType == ModrinthContentType.RESOURCE_PACK) {
+            // Do not filter resource packs by the active instance version.
+            List<ModrinthSearchHit> hits = client.searchPage(
+                    null, contentType, List.of(), List.of(), List.of(),
+                    "downloads", 100, 0
+            ).getHits();
+            return mapSearchHits(hits);
+        }
 
         List<ModrinthSearchHit> hits =
                 client.getMostDownloaded(
@@ -154,6 +174,21 @@ public ModrinthProject getProjectBySlug(
         }
 
         return client.getProject(slug);
+    }
+
+private List<ModrinthProject> mapSearchHits(List<ModrinthSearchHit> hits) {
+        if (hits == null || hits.isEmpty()) {
+            return List.of();
+        }
+        List<ModrinthProject> projects = new ArrayList<>(hits.size());
+        for (ModrinthSearchHit hit : hits) {
+            ModrinthProject project = ModrinthProject.fromSearchHit(hit);
+            if (project != null && project.getProjectId() != null
+                    && !project.getProjectId().isBlank()) {
+                projects.add(project);
+            }
+        }
+        return projects;
     }
 
 private List<ModrinthProject> resolveProjects(
