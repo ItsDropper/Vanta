@@ -133,6 +133,31 @@ public final class ModrinthProjectCard extends VBox {
         }
     }
 
+    private static boolean hasBannerArtwork(String iconUrl, String bannerUrl) {
+        return (bannerUrl != null && !bannerUrl.isBlank())
+                || (iconUrl != null && !iconUrl.isBlank());
+    }
+
+    private static StackPane createBannerHeader(String iconUrl, String bannerUrl) {
+        StackPane banner = new StackPane();
+        banner.getStyleClass().add("modrinth-banner");
+        banner.setMinHeight(BANNER_HEIGHT);
+        banner.setPrefHeight(BANNER_HEIGHT);
+        banner.setMaxHeight(BANNER_HEIGHT);
+        java.util.function.Consumer<javafx.scene.image.Image> apply = image ->
+                banner.setBackground(new Background(new BackgroundImage(image,
+                        BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT, BackgroundPosition.CENTER,
+                        new BackgroundSize(1, 1, true, true, false, true))));
+        if (bannerUrl != null && !bannerUrl.isBlank()) {
+            RemoteImage.load(bannerUrl, 420, (int) BANNER_HEIGHT, 11, RemoteImage.Shape.BANNER,
+                    apply, () -> RemoteImage.load(iconUrl, 420, (int) BANNER_HEIGHT, 11,
+                            RemoteImage.Shape.BANNER, apply));
+        } else {
+            RemoteImage.load(iconUrl, 420, (int) BANNER_HEIGHT, 11, RemoteImage.Shape.BANNER, apply);
+        }
+        return banner;
+    }
+
     private static boolean isInsideButton(Object target) {
         Node node = target instanceof Node n ? n : null;
         while (node != null) {
@@ -153,6 +178,26 @@ public final class ModrinthProjectCard extends VBox {
             int downloads,
             int followers,
             String updated,
+            Button menuButton,
+            Button installButton,
+            boolean grid,
+            Runnable onOpen
+    ) {
+        this(icon, title, author, description, tags, downloads, followers, updated,
+                null, null, menuButton, installButton, grid, onOpen);
+    }
+
+    public ModrinthProjectCard(
+            Node icon,
+            Label title,
+            Label author,
+            Label description,
+            Node tags,
+            int downloads,
+            int followers,
+            String updated,
+            String iconUrl,
+            String bannerUrl,
             Button menuButton,
             Button installButton,
             boolean grid,
@@ -201,6 +246,9 @@ public final class ModrinthProjectCard extends VBox {
             HBox.setHgrow(footerSpace, Priority.ALWAYS);
             HBox footer = new HBox(10, stats, footerSpace, installButton);
             footer.setAlignment(Pos.CENTER_LEFT);
+            if (hasBannerArtwork(iconUrl, bannerUrl)) {
+                getChildren().add(createBannerHeader(iconUrl, bannerUrl));
+            }
             getChildren().addAll(heading, tags, grow, footer);
             getStyleClass().add("modrinth-project-grid-card");
         } else {
@@ -212,6 +260,9 @@ public final class ModrinthProjectCard extends VBox {
             HBox row = new HBox(14, icon, information, right);
             row.setAlignment(Pos.CENTER_LEFT);
             HBox.setHgrow(information, Priority.ALWAYS);
+            if (hasBannerArtwork(iconUrl, bannerUrl)) {
+                getChildren().add(createBannerHeader(iconUrl, bannerUrl));
+            }
             getChildren().add(row);
         }
 
