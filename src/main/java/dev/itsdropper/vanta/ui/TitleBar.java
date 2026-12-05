@@ -2,7 +2,6 @@ package dev.itsdropper.vanta.ui;
 
 import dev.itsdropper.vanta.ui.Localization;
 import javafx.geometry.Pos;
-import javafx.application.Platform;
 import javafx.scene.control.Button;
 import javafx.scene.control.Tooltip;
 import javafx.scene.Node;
@@ -39,12 +38,13 @@ public class TitleBar extends HBox {
                 "title-bar"
         );
 
-        // The application disables implicit exit while the window is hidden
-        // for Minecraft. Explicit window-manager close must still exit Vanta.
-        stage.setOnCloseRequest(event -> {
-            accountService.close();
-            Platform.exit();
-        });
+        // Vanta disables JavaFX implicit exit while its window is hidden
+        // during Minecraft gameplay. Closing the window must therefore use
+        // the application shutdown path, which also stops services and reaps
+        // launcher-owned helper processes before terminating the JVM.
+        stage.setOnCloseRequest(event ->
+                dev.itsdropper.vanta.LauncherProcessLifecycle.exit(accountService::close)
+        );
 
         setAlignment(
                 Pos.CENTER_RIGHT
