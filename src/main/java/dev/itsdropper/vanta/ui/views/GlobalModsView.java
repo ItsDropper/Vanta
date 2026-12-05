@@ -2092,6 +2092,7 @@ public class GlobalModsView extends VBox {
                 iconBox, title, author, description, tags,
                 project.getDownloads(), project.getFollows(),
                 relativeUpdateTime(project.getDateModified()),
+                project.getIconUrl(), project.getBannerUrl(),
                 menuButton, installButton, browserToolbar.isGridLayout(),
                 () -> {
                     if (project.getProjectId() != null && !project.getProjectId().isBlank()) {
