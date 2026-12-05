@@ -11,6 +11,7 @@ on:
       - 'src/test/java/dev/itsdropper/vanta/launcher/update/**'
       - 'src/test/java/dev/itsdropper/vanta/LauncherProcessLifecycleTest.java'
       - 'build.gradle'
+      - 'settings.gradle'
       - '.github/workflows/auto-update-process-exit.yml'
   push:
     branches:
