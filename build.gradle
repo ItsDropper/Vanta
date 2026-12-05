@@ -90,6 +90,9 @@ tasks.named('test') {
 shadowJar {
     archiveClassifier = 'all'
 
+    // Preserve ImageIO and other ServiceLoader providers in the packaged launcher.
+    mergeServiceFiles()
+
     // Do NOT use minimize().
     // MinecraftAuth, Gson, JNA and JavaFX-related code
     // can rely on reflection/runtime discovery.
