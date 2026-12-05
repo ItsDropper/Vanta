@@ -43,7 +43,7 @@ public class TitleBar extends HBox {
         // the application shutdown path, which also stops services and reaps
         // launcher-owned helper processes before terminating the JVM.
         stage.setOnCloseRequest(event ->
-                dev.itsdropper.vanta.LauncherProcessLifecycle.exit(accountService::close)
+                dev.itsdropper.vanta.LauncherProcessLifecycle.exit()
         );
 
         setAlignment(
