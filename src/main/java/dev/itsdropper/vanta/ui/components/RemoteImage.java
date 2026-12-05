@@ -4,11 +4,6 @@ import dev.itsdropper.vanta.ui.async.UiExecutor;
 import javafx.scene.image.Image;
 
 import javax.imageio.ImageIO;
-import org.apache.batik.transcoder.TranscoderException;
-import org.apache.batik.transcoder.TranscoderInput;
-import org.apache.batik.transcoder.TranscoderOutput;
-import org.apache.batik.transcoder.SVGAbstractTranscoder;
-import org.apache.batik.transcoder.image.PNGTranscoder;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Area;
@@ -16,12 +11,9 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.util.zip.GZIPInputStream;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -181,58 +173,12 @@ public final class RemoteImage {
     }
 
     /**
-     * Decodes the formats accepted by Modrinth's gallery uploader. The bundled
-     * ImageIO provider handles WebP; Batik rasterizes SVG/SVGZ into a bounded
-     * PNG before the normal crop/fit pipeline.
+     * Decodes raster formats supported by the bundled ImageIO providers,
+     * including WebP. Unsupported formats leave the caller's placeholder intact.
      */
     static BufferedImage decode(byte[] encoded, URI sourceUri, int width, int height) throws IOException {
         if (encoded == null || encoded.length == 0) return null;
-
-        BufferedImage raster = ImageIO.read(new ByteArrayInputStream(encoded));
-        if (raster != null) return raster;
-
-        String path = sourceUri == null || sourceUri.getPath() == null
-                ? "" : sourceUri.getPath().toLowerCase(java.util.Locale.ROOT);
-        boolean gzip = path.endsWith(".svgz")
-                || (encoded.length >= 2 && (encoded[0] & 0xff) == 0x1f && (encoded[1] & 0xff) == 0x8b);
-        byte[] svgBytes = encoded;
-        if (gzip) {
-            try (GZIPInputStream input = new GZIPInputStream(new ByteArrayInputStream(encoded));
-                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                input.transferTo(output);
-                svgBytes = output.toByteArray();
-            }
-        }
-
-        if (!gzip && !looksLikeSvg(svgBytes, path)) return null;
-
-        PNGTranscoder transcoder = new PNGTranscoder();
-        // Never allow an untrusted gallery SVG to load remote/local resources.
-        transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_ALLOW_EXTERNAL_RESOURCES, Boolean.FALSE);
-        transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_EXECUTE_ONLOAD, Boolean.FALSE);
-        transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_MAX_WIDTH,
-                Float.valueOf(Math.max(1, width * (float) SCALE)));
-        transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_MAX_HEIGHT,
-                Float.valueOf(Math.max(1, height * (float) SCALE)));
-
-        try (ByteArrayInputStream svgInput = new ByteArrayInputStream(svgBytes);
-             ByteArrayOutputStream pngOutput = new ByteArrayOutputStream()) {
-            transcoder.transcode(new TranscoderInput(svgInput), new TranscoderOutput(pngOutput));
-            return ImageIO.read(new ByteArrayInputStream(pngOutput.toByteArray()));
-        } catch (TranscoderException failure) {
-            throw new IOException("Could not decode Modrinth SVG artwork.", failure);
-        }
-    }
-
-    private static boolean looksLikeSvg(byte[] bytes, String path) {
-        if (path.endsWith(".svg")) return true;
-        int length = Math.min(bytes.length, 2048);
-        String prefix = new String(bytes, 0, length, StandardCharsets.UTF_8)
-                .replace("\uFEFF", "")
-                .stripLeading()
-                .toLowerCase(java.util.Locale.ROOT);
-        return prefix.startsWith("<svg")
-                || (prefix.startsWith("<?xml") && prefix.contains("<svg"));
+        return ImageIO.read(new ByteArrayInputStream(encoded));
     }
 
     /** Scales to cover the box at 2x, then cuts the corners. Package-visible for tests. */
