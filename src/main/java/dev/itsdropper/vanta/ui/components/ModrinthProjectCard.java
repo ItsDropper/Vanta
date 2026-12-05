@@ -71,12 +71,17 @@ public final class ModrinthProjectCard extends VBox {
         banner.setMinHeight(BANNER_HEIGHT);
         banner.setPrefHeight(BANNER_HEIGHT);
         banner.setMaxHeight(BANNER_HEIGHT);
-        java.util.function.Consumer<javafx.scene.image.Image> applyBanner = image ->
-                banner.setBackground(new Background(new BackgroundImage(image,
-                        BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT, BackgroundPosition.CENTER,
-                        new BackgroundSize(1, 1, true, true, false, true))));
+        // Keep artwork in an ImageView child instead of setting StackPane's
+        // Background: the .modrinth-banner CSS background-color otherwise
+        // overrides the programmatically assigned image background.
+        ImageView bannerImage = new ImageView();
+        bannerImage.setPreserveRatio(false);
+        bannerImage.setSmooth(true);
+        bannerImage.setMouseTransparent(true);
+        bannerImage.fitWidthProperty().bind(banner.widthProperty());
+        bannerImage.setFitHeight(BANNER_HEIGHT);
+        java.util.function.Consumer<javafx.scene.image.Image> applyBanner = bannerImage::setImage;
         if (bannerUrl != null && !bannerUrl.isBlank()) {
-            // A failed gallery image must not leave the card banner empty.
             RemoteImage.load(bannerUrl, 420, (int) BANNER_HEIGHT, 11, RemoteImage.Shape.BANNER,
                     applyBanner, () -> RemoteImage.load(iconUrl, 420, (int) BANNER_HEIGHT, 11,
                             RemoteImage.Shape.BANNER, applyBanner));
@@ -89,7 +94,7 @@ public final class ModrinthProjectCard extends VBox {
         Node icon = iconNode(iconUrl, (int) ICON_SIZE);
         StackPane.setAlignment(icon, Pos.BOTTOM_LEFT);
         StackPane.setMargin(icon, new Insets(0, 0, 10, 14));
-        banner.getChildren().addAll(fade, icon);
+        banner.getChildren().addAll(bannerImage, fade, icon);
 
         title.getStyleClass().add("modrinth-project-title");
         title.setMinWidth(0);
@@ -144,10 +149,13 @@ public final class ModrinthProjectCard extends VBox {
         banner.setMinHeight(BANNER_HEIGHT);
         banner.setPrefHeight(BANNER_HEIGHT);
         banner.setMaxHeight(BANNER_HEIGHT);
-        java.util.function.Consumer<javafx.scene.image.Image> apply = image ->
-                banner.setBackground(new Background(new BackgroundImage(image,
-                        BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT, BackgroundPosition.CENTER,
-                        new BackgroundSize(1, 1, true, true, false, true))));
+        ImageView bannerImage = new ImageView();
+        bannerImage.setPreserveRatio(false);
+        bannerImage.setSmooth(true);
+        bannerImage.setMouseTransparent(true);
+        bannerImage.fitWidthProperty().bind(banner.widthProperty());
+        bannerImage.setFitHeight(BANNER_HEIGHT);
+        java.util.function.Consumer<javafx.scene.image.Image> apply = bannerImage::setImage;
         if (bannerUrl != null && !bannerUrl.isBlank()) {
             RemoteImage.load(bannerUrl, 420, (int) BANNER_HEIGHT, 11, RemoteImage.Shape.BANNER,
                     apply, () -> RemoteImage.load(iconUrl, 420, (int) BANNER_HEIGHT, 11,
@@ -155,6 +163,7 @@ public final class ModrinthProjectCard extends VBox {
         } else {
             RemoteImage.load(iconUrl, 420, (int) BANNER_HEIGHT, 11, RemoteImage.Shape.BANNER, apply);
         }
+        banner.getChildren().add(bannerImage);
         return banner;
     }
 
