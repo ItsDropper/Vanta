@@ -883,6 +883,7 @@ public class BrowseModsView extends VBox {
                 iconBox, title, author, description, projectTags,
                 project.getDownloads(), project.getFollows(),
                 relativeUpdateTime(project.getDateModified()),
+                project.getIconUrl(), project.getBannerUrl(),
                 menuButton, installButton, browserToolbar.isGridLayout(),
                 () -> onModSelected.accept(project));
     }
