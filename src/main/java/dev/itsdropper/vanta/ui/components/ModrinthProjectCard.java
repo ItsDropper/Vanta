@@ -2,6 +2,7 @@ package dev.itsdropper.vanta.ui.components;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -75,11 +76,16 @@ public final class ModrinthProjectCard extends VBox {
         // Background: the .modrinth-banner CSS background-color otherwise
         // overrides the programmatically assigned image background.
         ImageView bannerImage = new ImageView();
-        bannerImage.setPreserveRatio(false);
+        bannerImage.setPreserveRatio(true);
         bannerImage.setSmooth(true);
         bannerImage.setMouseTransparent(true);
         bannerImage.fitWidthProperty().bind(banner.widthProperty());
         bannerImage.setFitHeight(BANNER_HEIGHT);
+        // Crop the source to the card's actual aspect ratio, then scale it
+        // without distortion. Recalculate when the responsive card resizes.
+        Runnable updateViewport = () -> updateBannerViewport(bannerImage, banner);
+        banner.widthProperty().addListener((obs, oldWidth, newWidth) -> updateViewport.run());
+        bannerImage.imageProperty().addListener((obs, oldImage, newImage) -> updateViewport.run());
         java.util.function.Consumer<javafx.scene.image.Image> applyBanner = bannerImage::setImage;
         if (bannerUrl != null && !bannerUrl.isBlank()) {
             RemoteImage.load(bannerUrl, 420, (int) BANNER_HEIGHT, 11, RemoteImage.Shape.BANNER,
@@ -165,6 +171,31 @@ public final class ModrinthProjectCard extends VBox {
         }
         banner.getChildren().add(bannerImage);
         return banner;
+    }
+
+    private static void updateBannerViewport(ImageView imageView, StackPane banner) {
+        javafx.scene.image.Image image = imageView.getImage();
+        double targetWidth = banner.getWidth();
+        double targetHeight = BANNER_HEIGHT;
+        if (image == null || image.getWidth() <= 0 || image.getHeight() <= 0
+                || targetWidth <= 0 || targetHeight <= 0) {
+            imageView.setViewport(null);
+            return;
+        }
+
+        double imageWidth = image.getWidth();
+        double imageHeight = image.getHeight();
+        double targetRatio = targetWidth / targetHeight;
+        double imageRatio = imageWidth / imageHeight;
+        if (imageRatio > targetRatio) {
+            double cropWidth = imageHeight * targetRatio;
+            imageView.setViewport(new Rectangle2D(
+                    (imageWidth - cropWidth) / 2.0, 0, cropWidth, imageHeight));
+        } else {
+            double cropHeight = imageWidth / targetRatio;
+            imageView.setViewport(new Rectangle2D(
+                    0, (imageHeight - cropHeight) / 2.0, imageWidth, cropHeight));
+        }
     }
 
     private static boolean isInsideButton(Object target) {
