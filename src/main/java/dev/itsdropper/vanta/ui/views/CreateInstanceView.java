@@ -43,6 +43,8 @@ import java.time.Duration;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Future;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 
@@ -58,6 +60,12 @@ public class CreateInstanceView extends VBox {
             HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(10))
                     .build();
+
+    // Instance installation has its own worker so long downloads, archive
+    // extraction and loader setup cannot occupy the shared UI I/O pool.
+    private static final ExecutorService INSTANCE_CREATION_EXECUTOR =
+            Executors.newSingleThreadExecutor(
+                    UiExecutor.namedDaemonThreadFactory("vanta-instance-creation"));
 
     private final TextField nameField;
     private final ComboBox<String> versionBox;
@@ -852,7 +860,7 @@ public class CreateInstanceView extends VBox {
         InstanceCreationProgressDialog progressDialog =
                 new InstanceCreationProgressDialog(name, version, loader, onCreated);
         progressDialog.show();
-        UiExecutor.shared().execute(() -> {
+        INSTANCE_CREATION_EXECUTOR.execute(() -> {
             try {
                 InstanceInstallationProgress.withListener(update ->
                         UiExecutor.shared().dispatchToUi(() -> progressDialog.update(update)), () -> {
