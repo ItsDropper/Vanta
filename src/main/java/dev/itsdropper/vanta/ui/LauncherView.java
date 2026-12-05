@@ -264,6 +264,9 @@ public class LauncherView {
                 );
 
         dev.itsdropper.vanta.LauncherProcessLifecycle.registerCleanup(
+                accountService::close
+        );
+        dev.itsdropper.vanta.LauncherProcessLifecycle.registerCleanup(
                 environmentGuardianService::close
         );
         dev.itsdropper.vanta.LauncherProcessLifecycle.registerCleanup(
