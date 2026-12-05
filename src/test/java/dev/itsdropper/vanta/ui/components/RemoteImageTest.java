@@ -3,7 +3,12 @@ package dev.itsdropper.vanta.ui.components;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 
+import javax.imageio.ImageIO;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RemoteImageTest {
@@ -48,6 +53,34 @@ class RemoteImageTest {
         }
         assertTrue(hasSmoothTransition,
                 "Low-resolution icon fallbacks should be smoothly resampled, not enlarged with pixel-art nearest-neighbor scaling");
+    }
+
+    @Test
+    void svgGalleryArtworkIsRasterizedIntoAUsableBannerImage() throws Exception {
+        String svg = """
+                <svg xmlns="http://www.w3.org/2000/svg" width="64" height="32" viewBox="0 0 64 32">
+                  <rect width="64" height="32" fill="#2878d0"/>
+                  <circle cx="32" cy="16" r="10" fill="#ffffff"/>
+                </svg>
+                """;
+
+        BufferedImage decoded = RemoteImage.decode(
+                svg.getBytes(StandardCharsets.UTF_8),
+                URI.create("https://cdn.modrinth.com/data/example/gallery/banner.svg"),
+                420,
+                92
+        );
+
+        assertNotNull(decoded, "SVG gallery images must be rasterized before display");
+        assertTrue(decoded.getWidth() > 0);
+        assertTrue(decoded.getHeight() > 0);
+    }
+
+    @Test
+    void bundledImageIoProvidersIncludeWebpSupport() {
+        ImageIO.scanForPlugins();
+        assertTrue(ImageIO.getImageReadersByFormatName("webp").hasNext(),
+                "The bundled WebP ImageIO provider must be registered");
     }
 
     private static int luminance(int rgb) {
