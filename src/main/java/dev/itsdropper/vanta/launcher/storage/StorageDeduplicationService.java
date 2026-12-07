@@ -106,6 +106,7 @@ public final class StorageDeduplicationService {
         Progress listener = progress == null ? (phase, done, total) -> { } : progress;
         BooleanSupplier stop = cancelled == null ? () -> false : cancelled;
 
+        // Size is the cheapest filter: files with different lengths cannot be byte-for-byte duplicates.
         Map<Long, List<Candidate>> bySize = new LinkedHashMap<>();
         long[] scanned = {0};
         for (Path root : roots) {
@@ -144,12 +145,14 @@ public final class StorageDeduplicationService {
         long hashed = 0;
         List<DuplicateGroup> groups = new ArrayList<>();
 
+        // Cancellation is checked between groups so a long scan can stop without changing any files.
         for (List<Candidate> sizeGroup : sizeGroups) {
             if (stop.getAsBoolean()) {
                 break;
             }
             Map<String, List<Candidate>> byPrefix = new LinkedHashMap<>();
             for (Candidate candidate : sizeGroup) {
+                // Hash only the first block here; most same-size files can be ruled out without a full read.
                 String prefix = hashOrNull(candidate.path(), PREFIX_BYTES);
                 if (prefix != null) {
                     byPrefix.computeIfAbsent(prefix, key -> new ArrayList<>()).add(candidate);
@@ -164,6 +167,7 @@ public final class StorageDeduplicationService {
                     if (stop.getAsBoolean()) {
                         break;
                     }
+                    // Full SHA-256 is only calculated for files that survived both cheaper filters.
                     String digest = hashOrNull(candidate.path(), Long.MAX_VALUE);
                     if (digest != null) {
                         byContent.computeIfAbsent(digest, key -> new ArrayList<>()).add(candidate);
@@ -199,6 +203,7 @@ public final class StorageDeduplicationService {
                 notes.add("Stopped before finishing. Files already merged stay merged.");
                 break;
             }
+            // Recheck the proposed source too; the scan report may be old by the time reclaim starts.
             Path canonical = firstUsable(group.files().get(0), group);
             if (canonical == null) {
                 skipped += group.files().size() - 1;
@@ -258,6 +263,7 @@ public final class StorageDeduplicationService {
             Object identity = candidate.fileKey() != null ? candidate.fileKey() : candidate.path();
             byIdentity.computeIfAbsent(identity, key -> new ArrayList<>()).add(candidate.path());
         }
+        // Without stable file keys, use the filesystem's identity check to avoid counting hard links twice.
         if (matches.get(0).fileKey() == null) {
             mergeByFileIdentity(byIdentity);
         }
@@ -301,12 +307,14 @@ public final class StorageDeduplicationService {
 
     private static boolean isTransient(Path file) {
         String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        // In-flight files can change during the scan, so they are not safe deduplication candidates.
         return name.endsWith(".tmp") || name.endsWith(".part") || name.endsWith(".lock")
                 || name.endsWith(".partial") || name.endsWith(".download");
     }
 
     /** SHA-256 of up to {@code limit} bytes, or null when the file cannot be read. */
     static String hashOrNull(Path path, long limit) {
+        // A null digest means the file could not be read; callers leave it out of the candidate set.
         try (InputStream input = Files.newInputStream(path)) {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] buffer = new byte[BUFFER_BYTES];
