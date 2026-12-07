@@ -82,16 +82,19 @@ public final class BisectEngine {
      * @param requires for each mod, the other mods it cannot load without; unknown ids are ignored
      */
     public static BisectEngine start(Collection<String> mods, Map<String, ? extends Collection<String>> requires) {
+        // Sorting makes the same mod set produce the same test sequence across sessions.
         List<String> sorted = new ArrayList<>(new TreeSet<>(mods));
         Set<String> known = new HashSet<>(sorted);
         Map<String, List<String>> graph = new LinkedHashMap<>();
         for (String mod : sorted) {
+            // Dependencies outside the selected test universe cannot be toggled by this session.
             Collection<String> needed = requires.get(mod) == null ? List.<String>of() : requires.get(mod);
             graph.put(mod, needed.stream().filter(known::contains).filter(id -> !id.equals(mod))
                     .distinct().sorted().toList());
         }
         Map<String, Outcome> results = new LinkedHashMap<>();
         // The user starts a session because the problem happens with everything enabled.
+        // The starting configuration is already known to reproduce the issue; don't ask for it again.
         results.put(key(closureOf(sorted, graph)), Outcome.PROBLEM);
         Snapshot first = new Snapshot(sorted, 2, 0, 0, Status.BASELINE, List.of(), results, 0, false);
         return new BisectEngine(List.copyOf(sorted), Map.copyOf(graph), first);
@@ -151,10 +154,12 @@ public final class BisectEngine {
         if (isFinished()) {
             throw new IllegalStateException("The search is already finished");
         }
+        // Keep the previous immutable snapshot so Undo restores the pending test and cached answers together.
         history.add(current);
         Snapshot s = current;
         Map<String, Outcome> results = new LinkedHashMap<>(s.results());
         results.put(key(s.pending()), outcome);
+        // Once an answer is uncertain, later results cannot make the final diagnosis fully certain again.
         boolean unsure = s.unsure() || outcome == Outcome.UNSURE;
         int tests = s.tests() + 1;
 
@@ -201,9 +206,11 @@ public final class BisectEngine {
             if (culprits.size() <= 1) {
                 return verify(s);
             }
+            // The same partition is used for both halves of a delta-debugging round.
             List<List<String>> chunks = split(culprits, s.granularity());
             if (s.phase() == 0 && s.index() < chunks.size()) {
                 List<String> test = closure(chunks.get(s.index()));
+                // Reuse earlier answers instead of launching the same enabled set twice.
                 Outcome known = s.results().get(key(test));
                 if (known == null) {
                     return withPending(s, test);
@@ -237,6 +244,7 @@ public final class BisectEngine {
     private Snapshot verify(Snapshot s) {
         List<String> test = closure(s.culprits());
         Outcome known = s.results().get(key(test));
+        // Report a culprit set only after the dependency-closed set reproduces the problem.
         if (known == Outcome.PROBLEM) {
             return finished(s, Status.FOUND, s.culprits(), s.results(), s.tests(), s.unsure());
         }
@@ -266,6 +274,7 @@ public final class BisectEngine {
 
     /** The mods plus everything they require, directly or indirectly, in a stable order. */
     private static List<String> closureOf(Collection<String> mods, Map<String, List<String>> requires) {
+        // A sorted set prevents dependency cycles from looping and keeps the returned order stable.
         Set<String> result = new TreeSet<>();
         List<String> queue = new ArrayList<>(mods);
         while (!queue.isEmpty()) {
@@ -281,6 +290,7 @@ public final class BisectEngine {
         List<List<String>> chunks = new ArrayList<>();
         int size = items.size();
         int start = 0;
+        // Divide the remaining items across the remaining slots so chunk sizes stay balanced.
         for (int i = 0; i < parts; i++) {
             int end = start + (size - start) / (parts - i);
             if (end > start) {
