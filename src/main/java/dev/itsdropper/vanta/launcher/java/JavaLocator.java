@@ -30,6 +30,7 @@ public class JavaLocator {
          * Always use Vanta's managed Java 25 instead of whatever
          * Java 25 happens to be installed on the machine.
          */
+        // Java 25 is pinned to Vanta's managed runtime rather than whichever installation appears first on PATH.
         if (requiredVersion == 25) {
 
             Path managed =
@@ -72,6 +73,7 @@ public class JavaLocator {
         int currentVersion =
                 getCurrentJavaVersion();
 
+        // Matching the feature version alone is not enough for trimmed jpackage runtimes.
         if (currentVersion == requiredVersion
                 && hasSystemModule("jdk.httpserver")) {
 
@@ -99,6 +101,7 @@ public class JavaLocator {
         /*
          * Then check Vanta's own managed runtime.
          */
+        // Prefer a runtime Vanta installed itself before searching unrelated system locations.
         Path managed =
                 getManagedJava(
                         requiredVersion
@@ -251,6 +254,7 @@ public class JavaLocator {
                 Path.of("/Library/Java/JavaVirtualMachines")
         };
 
+        // Check common vendor and package-manager locations before falling back to PATH.
         for (Path location : locations) {
 
             if (location == null
@@ -302,6 +306,7 @@ public class JavaLocator {
                                  3
                          )) {
 
+                // Keep the search shallow; this is a locator, not a recursive scan of the whole drive.
                 return stream
                         .filter(Files::isDirectory)
                         .map(path ->
@@ -336,6 +341,7 @@ public class JavaLocator {
 
         try {
 
+            // JAVA_HOME and directory names are hints only; verify the executable before accepting it.
             JavaVerifier.verify(
                     java,
                     requiredVersion
