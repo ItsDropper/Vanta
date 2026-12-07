@@ -44,8 +44,10 @@ public class UpdateDownloader {
     ) throws IOException, InterruptedException {
         if (updateInfo == null) throw new IllegalArgumentException("Update information is required.");
 
+        // Validate release metadata before using the version in any temporary or final filename.
         String version = normalizeVersion(updateInfo.getLatestVersion());
         URI archiveUri = validateInitialDownloadUrl(updateInfo.getDownloadUrl());
+        // Prefer the hash already covered by the release manifest; otherwise fetch the checksum file.
         URI checksumUri = updateInfo.getSha256() == null
                 ? validateInitialDownloadUrl(updateInfo.getChecksumUrl()) : null;
 
@@ -53,6 +55,7 @@ public class UpdateDownloader {
         Files.createDirectories(updateDirectory);
 
         String downloadId = UUID.randomUUID().toString();
+        // Each run gets its own temporary file so an interrupted transfer cannot be mistaken for a release.
         Path temporaryZip = updateDirectory.resolve("Vanta-" + version + "-" + downloadId + ".zip.download");
         Path zip = updateDirectory.resolve("Vanta-" + version + ".zip");
         Path checksumFile = updateDirectory.resolve("Vanta-" + version + "-" + downloadId + ".zip.sha256");
@@ -68,6 +71,7 @@ public class UpdateDownloader {
 
             String expectedHash = updateInfo.getSha256() == null
                     ? readExpectedHash(checksumFile) : updateInfo.getSha256();
+            // A completed transfer is not trusted until its size and SHA-256 match the release metadata.
             boolean verified = false;
             for (int verificationAttempt = 1; verificationAttempt <= 3; verificationAttempt++) {
                 downloadFile(archiveUri, temporaryZip, MAX_ARCHIVE_BYTES, progress, progressValue);
@@ -75,6 +79,7 @@ public class UpdateDownloader {
                 report(progress, "Verifying update...");
                 if (progressValue != null) progressValue.accept(-1.0);
 
+                // Older manifests may omit the size, but the digest is still required.
                 boolean sizeMatches = updateInfo.getSizeBytes() <= 0
                         || Files.size(temporaryZip) == updateInfo.getSizeBytes();
                 String actualHash = calculateSha256(temporaryZip);
@@ -100,6 +105,7 @@ public class UpdateDownloader {
             if (!verified) throw new IOException("The update could not be verified.");
 
             report(progress, "Update verified successfully.");
+            // Publish only the verified archive; until this move the previous downloaded release remains untouched.
             try {
                 Files.move(temporaryZip, zip, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
@@ -128,6 +134,7 @@ public class UpdateDownloader {
 
     static URI validateInitialDownloadUrl(String value) throws IOException {
         URI uri = parseHttpsUri(value);
+        // The manifest URL must start at GitHub; redirected asset hosts are checked separately.
         if (!"github.com".equalsIgnoreCase(uri.getHost())) {
             throw new IOException("Update downloads must originate from GitHub releases.");
         }
@@ -136,6 +143,7 @@ public class UpdateDownloader {
 
     private static URI validateResponseUri(URI uri) throws IOException {
         URI checked = parseHttpsUri(uri == null ? null : uri.toString());
+        // GitHub release assets use separate hosts, but redirects outside this allowlist are rejected.
         if (!DOWNLOAD_HOSTS.contains(checked.getHost().toLowerCase(Locale.ROOT))) {
             throw new IOException("The update download redirected to an untrusted host.");
         }
@@ -230,12 +238,14 @@ public class UpdateDownloader {
                                 "The update connection ended during transfer.", networkFailure);
                     }
                     if (read == -1) break;
+                    // Subtract before comparing to avoid overflow when checking an untrusted response size.
                     if (downloaded > maximumBytes - read) {
                         throw new IOException("The update download exceeded the allowed file size.");
                     }
                     output.write(buffer, 0, read);
                     downloaded += read;
 
+                    // Throttle UI updates; reporting every network chunk would flood the FX event queue.
                     if (progress != null && (downloaded - lastUpdate >= 262_144
                             || (contentLength >= 0 && downloaded == contentLength))) {
                         lastUpdate = downloaded;
