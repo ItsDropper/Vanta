@@ -71,6 +71,7 @@ public final class EnvironmentLockfileService {
     public EnvironmentLockfile capture(Instance instance) throws IOException {
         validateInstance(instance);
 
+        // Normalize once so the path checks below use the same instance root.
         Path instanceDirectory = instance.getDirectory().toAbsolutePath().normalize();
         Path modsDirectory = instanceDirectory.resolve("mods");
 
@@ -82,6 +83,7 @@ public final class EnvironmentLockfileService {
             throw new IOException("Refusing to scan a symbolic-link mods directory.");
         }
 
+        // Keep the mod list separate from runtime libraries and config/resource files.
         List<EnvironmentLockfile.ModArtifact> artifacts = new ArrayList<>();
         if (Files.isDirectory(modsDirectory, LinkOption.NOFOLLOW_LINKS)) {
             List<Path> files;
@@ -116,6 +118,7 @@ public final class EnvironmentLockfileService {
         List<EnvironmentLockfile.EnvironmentArtifact> environmentFiles = new ArrayList<>(
                 captureEnvironmentFiles(instanceDirectory));
         environmentFiles.addAll(captureRuntimeArtifacts(instanceDirectory));
+        // Refuse to write a partial baseline; it would make later comparisons report false removals.
         if (environmentFiles.size() > MAX_ENVIRONMENT_FILES) {
             throw new IOException("Environment contains more than " + MAX_ENVIRONMENT_FILES
                     + " tracked files; refusing an incomplete baseline.");
@@ -151,6 +154,7 @@ public final class EnvironmentLockfileService {
     ) throws IOException {
         validateInstance(instance);
         validateLockfile(baseline);
+        // A lockfile copied from another instance is not a valid baseline, even if its contents look similar.
         if (!baseline.instanceId().equals(instance.getId())) {
             throw new IOException("The saved environment baseline belongs to a different instance.");
         }
@@ -499,6 +503,7 @@ public final class EnvironmentLockfileService {
         }
         String relativePath = relative.toString().replace(java.io.File.separatorChar, '/');
         String identity = (category + "/" + relativePath).toLowerCase(java.util.Locale.ROOT);
+        // The manifest can reference the same resolved file more than once; record it only once.
         if (!seen.add(identity)) {
             return;
         }
@@ -557,6 +562,7 @@ public final class EnvironmentLockfileService {
             throw new IOException("Refusing to replace a symbolic-link environment lockfile.");
         }
 
+        // Write beside the destination so the final rename stays on the same filesystem.
         Path temporary = Files.createTempFile(metadataDirectory, "environment-", ".tmp");
         try {
             MAPPER.writeValue(temporary.toFile(), lockfile);
@@ -610,6 +616,7 @@ public final class EnvironmentLockfileService {
         if (lockfilePath == null) {
             throw new IllegalArgumentException("Lockfile path cannot be null.");
         }
+        // Baselines are user-controlled files; never follow a link outside the instance metadata directory.
         if (Files.isSymbolicLink(lockfilePath)) {
             throw new IOException("Refusing to read a symbolic-link environment lockfile.");
         }
@@ -696,6 +703,7 @@ public final class EnvironmentLockfileService {
      * rejects files that visibly change while being read.
      */
     private static FileFingerprint fingerprint(Path file) throws IOException {
+        // Compare metadata before and after hashing so a file replaced mid-capture is not recorded halfway.
         BasicFileAttributes before = Files.readAttributes(
                 file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!before.isRegularFile()) {
