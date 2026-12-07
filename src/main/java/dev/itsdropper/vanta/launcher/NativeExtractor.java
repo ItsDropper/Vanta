@@ -35,6 +35,7 @@ public class NativeExtractor {
         }
         Files.createDirectories(outputFolder);
 
+        // Count every entry, including ones we discard, so non-native files cannot bypass the archive limit.
         long expandedBytes = 0L;
         int entryCount = 0;
         byte[] buffer = new byte[COPY_BUFFER_BYTES];
@@ -45,8 +46,10 @@ public class NativeExtractor {
                     if (++entryCount > MAX_ARCHIVE_ENTRIES) {
                         throw new IllegalStateException("Native archive contains too many entries.");
                     }
+                    // Check the ZIP directory's size first, then enforce the limit again while streaming.
                     validateDeclaredEntrySize(entry.getSize());
                     String name = entry.getName();
+                    // Non-native entries are still drained below so their expanded bytes count toward the archive limit.
                     boolean nativeFile = !entry.isDirectory()
                             && name != null && isNativeFileForCurrentPlatform(name);
                     Path output = nativeFile ? outputFolder.resolve(safeNativeFileName(name)) : null;
@@ -92,12 +95,14 @@ public class NativeExtractor {
                 || entryName.indexOf(':') >= 0) {
             throw new IllegalStateException("Native archive contains an invalid native filename.");
         }
+        // ZIP paths may use either separator; normalize before checking each component.
         String normalized = entryName.replace((char) 92, '/');
         if (normalized.startsWith("/")
                 || java.util.Arrays.stream(normalized.split("/", -1))
                 .anyMatch(segment -> segment.equals(".") || segment.equals(".."))) {
             throw new IllegalStateException("Native archive contains a path traversal entry.");
         }
+        // Native libraries are flattened into one output directory, so only the validated basename is written.
         String fileName = normalized.substring(normalized.lastIndexOf('/') + 1);
         if (fileName.isBlank() || fileName.equals(".") || fileName.equals("..")
                 || fileName.chars().anyMatch(Character::isISOControl)) {
@@ -134,6 +139,7 @@ public class NativeExtractor {
         Files.createDirectories(parent);
 
         String suffix = java.util.UUID.randomUUID().toString();
+        // Build the complete native directory beside the live one; publish it only after every archive succeeds.
         Path staging = parent.resolve(target.getFileName() + ".staging-" + suffix);
         Path backup = parent.resolve(target.getFileName() + ".backup-" + suffix);
         boolean backedUp = false;
@@ -147,6 +153,7 @@ public class NativeExtractor {
                 }
             }
 
+            // Keep the previous native set until the staged replacement is ready to move into place.
             if (Files.exists(target)) {
                 moveDirectory(target, backup);
                 backedUp = true;
@@ -164,6 +171,7 @@ public class NativeExtractor {
             }
             throw failure;
         } finally {
+            // A failed extraction leaves the old target intact; discard only the temporary staging tree here.
             deleteTreeQuietly(staging);
             if (published && backedUp) deleteTreeQuietly(backup);
         }
