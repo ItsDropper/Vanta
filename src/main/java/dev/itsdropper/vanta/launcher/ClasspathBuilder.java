@@ -41,6 +41,7 @@ public class ClasspathBuilder {
         VersionReader.clearCache();
     }
 
+    // The version manifest attributes invalidate this key when the installed profile changes.
     private static CacheKey cacheKey(Instance instance) {
         try {
             Path directory = instance.getDirectory().toAbsolutePath().normalize();
@@ -58,6 +59,7 @@ public class ClasspathBuilder {
     private static List<Path> cached(Map<CacheKey, List<Path>> cache, CacheKey key, boolean allowDirectories) {
         if (key == null || !LauncherSettings.isExperimentalLaunchCacheEnabled()) return null;
         List<Path> value = cache.get(key);
+        // A cached path is only useful while every entry still exists in the expected form.
         if (value == null || value.stream().anyMatch(path -> {
             if (Files.isRegularFile(path)) return false;
             return !allowDirectories || !Files.isDirectory(path)
@@ -73,6 +75,7 @@ public class ClasspathBuilder {
 
     private static void store(Map<CacheKey, List<Path>> cache, CacheKey key, List<Path> value) {
         if (key == null || !LauncherSettings.isExperimentalLaunchCacheEnabled()) return;
+        // Keep the experimental cache bounded; old instance entries are cheaper to rebuild than retain.
         if (cache.size() > 64) cache.clear();
         cache.put(key, List.copyOf(value));
     }
@@ -91,6 +94,7 @@ public class ClasspathBuilder {
         List<Path> cached = cached(CLASSPATH_CACHE, key, true);
         if (cached != null) return cached;
 
+        // Preserve manifest order while avoiding duplicate library paths.
         LinkedHashSet<Path> classpath =
                 new LinkedHashSet<>();
 
@@ -178,6 +182,7 @@ public class ClasspathBuilder {
                         .resolve("minecraft")
                         .resolve("client.jar");
 
+        // The game JAR is appended after the libraries resolved from the version manifest.
         if (!Files.exists(gameJar)) {
             throw new IllegalStateException(
                     "Minecraft client JAR not found: "
@@ -187,6 +192,7 @@ public class ClasspathBuilder {
 
         classpath.add(gameJar);
 
+        // Cache an immutable snapshot, but return a caller-owned list.
         List<Path> result = new ArrayList<>(classpath);
         store(CLASSPATH_CACHE, key, result);
         return result;
