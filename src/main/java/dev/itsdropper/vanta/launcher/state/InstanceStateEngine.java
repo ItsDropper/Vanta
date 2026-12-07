@@ -41,6 +41,7 @@ public final class InstanceStateEngine {
             var paths = stream.filter(Files::isRegularFile).toList();
             files = paths.size();
 
+            // Archive checks are independent per file; the dedicated pool keeps this scan off the common pool.
             AtomicInteger brokenFiles = new AtomicInteger();
             ForkJoinPool pool = new ForkJoinPool(Math.max(1, workers));
             try {
@@ -106,6 +107,7 @@ public final class InstanceStateEngine {
             configs = configsFuture.get();
             emptyMod = emptyModFuture.get();
         } catch (Exception ignored) {
+            // Counts are still useful if the parallel scan fails; fall back to the simple path rather than hiding them.
             mods = countFiles(root.resolve("mods"));
             configs = countFiles(root.resolve("config"));
             emptyMod = findZeroByteFiles(root.resolve("mods"));
@@ -113,6 +115,7 @@ public final class InstanceStateEngine {
             pool.shutdown();
         }
 
+        // Empty mod files are checked separately from the directory counts above.
         total++;
         if(!emptyMod) passed++;
         else problems.add("Empty mod file detected");
@@ -150,6 +153,7 @@ public final class InstanceStateEngine {
                 roots.add(root.resolve(name));
             }
 
+            // Only the folders that affect the installed setup are fingerprinted; saves and logs can be very large.
             for(Path target:roots){
                 if(Files.isRegularFile(target)){
                     updateFingerprint(digest,root,target);

@@ -61,6 +61,7 @@ public final class VantaBundleResolver {
             selectedBundles.addAll(requestedBundles);
         }
 
+        // A project can be referenced by more than one bundle, but it can only resolve to one pinned artifact.
         Map<String, ResolvedMod> resolved = new LinkedHashMap<>();
         Set<String> knownProjects = new LinkedHashSet<>();
         for (String bundleId : selectedBundles) {
@@ -75,6 +76,7 @@ public final class VantaBundleResolver {
                 ResolvedMod candidate = new ResolvedMod(
                         mod.projectId(), mod.versionId(), bundle.id(), mod.required(), mod.githubRelease());
                 ResolvedMod previous = resolved.get(mod.projectId());
+                // Don't silently pick one bundle's version when two enabled bundles pin the same project differently.
                 if (previous != null && (!java.util.Objects.equals(previous.versionId(), candidate.versionId())
                         || !java.util.Objects.equals(previous.githubRelease(), candidate.githubRelease()))) {
                     throw new IOException("Conflicting pinned versions or artifact sources for profile component "
@@ -82,6 +84,7 @@ public final class VantaBundleResolver {
                 }
                 if (previous == null) {
                     resolved.put(mod.projectId(), candidate);
+                // If either bundle requires the shared mod, keep it marked required in the final selection.
                 } else if (candidate.required() && !previous.required()) {
                     resolved.put(mod.projectId(), new ResolvedMod(
                             previous.projectId(), previous.versionId(), previous.bundleId(), true,
@@ -90,6 +93,7 @@ public final class VantaBundleResolver {
             }
         }
 
+        // Validate against enabled bundles, not the whole manifest, so hidden bundle contents cannot be selected.
         for (String projectId : requestedMods) {
             if (!knownProjects.contains(projectId)) {
                 throw new IOException("Selected mod is not part of an enabled bundle: " + projectId);

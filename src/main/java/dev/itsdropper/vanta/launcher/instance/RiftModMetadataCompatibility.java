@@ -79,6 +79,7 @@ public final class RiftModMetadataCompatibility {
                     + ": root must be a JSON object.");
         }
 
+        // Only listener objects need the missing-side workaround; leave other metadata untouched.
         JsonNode listenersNode = root.get("listeners");
         if (!(listenersNode instanceof ArrayNode listeners)) {
             return false;
@@ -107,6 +108,7 @@ public final class RiftModMetadataCompatibility {
                 byte[] buffer = new byte[BUFFER_SIZE];
                 while (entries.hasMoreElements()) {
                     ZipEntry sourceEntry = entries.nextElement();
+                    // Rewriting any entry invalidates the archive's original signature.
                     if (isSignatureFile(sourceEntry.getName())) {
                         // The archive is being transformed; stale JAR signatures
                         // must not remain and cause verification failures.
@@ -135,10 +137,12 @@ public final class RiftModMetadataCompatibility {
             }
 
             // Preserve the exact pre-normalization mod before replacing it.
+            // Keep the first original only; a later run must not replace the recovery copy with patched bytes.
             if (!Files.exists(backup)) {
                 Files.copy(jarPath, backup);
             }
 
+            // The temp file lives beside the JAR, so the replacement can usually stay on the same filesystem.
             try {
                 Files.move(temporary, jarPath, StandardCopyOption.REPLACE_EXISTING,
                         StandardCopyOption.ATOMIC_MOVE);

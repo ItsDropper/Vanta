@@ -105,6 +105,7 @@ public final class LoaderCompatibilityService {
                         ? "nightly" : null)
         );
 
+        // These endpoints are independent, but keeping the pool small avoids a burst of requests on startup.
         int workers = Math.min(6, probes.size());
         ExecutorService executor = Executors.newFixedThreadPool(
                 workers, UiExecutorThreadFactory.create());
@@ -114,6 +115,7 @@ public final class LoaderCompatibilityService {
                 futures.add(executor.submit(() -> evaluate(probe.lookup())));
             }
 
+            // Futures are read in probe order so the UI gets the same loader ordering on every run.
             Map<String, Result> results = new LinkedHashMap<>();
             for (int i = 0; i < probes.size(); i++) {
                 try {
@@ -140,6 +142,7 @@ public final class LoaderCompatibilityService {
                     ? new Result(Status.UNSUPPORTED, null)
                     : new Result(Status.AVAILABLE, version);
         } catch (IllegalArgumentException unsupported) {
+            // Some installers wrap network errors as bad arguments; don't report an outage as incompatibility.
             if (hasIOExceptionCause(unsupported)) {
                 return new Result(Status.CHECK_FAILED, null);
             }

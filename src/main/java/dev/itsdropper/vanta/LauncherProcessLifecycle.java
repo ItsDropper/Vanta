@@ -40,6 +40,7 @@ public final class LauncherProcessLifecycle {
             return;
         }
         CHILD_PROCESSES.add(process);
+        // exit() may have started between the first check and add(); check again after registering.
         process.onExit().thenRun(() -> CHILD_PROCESSES.remove(process));
         if (EXITING.get() && CHILD_PROCESSES.remove(process)) {
             terminateChildProcess(process);
@@ -89,11 +90,13 @@ public final class LauncherProcessLifecycle {
         } catch (RuntimeException unavailable) {
             descendants = List.of();
         }
+        // Stop descendants first; otherwise a helper can outlive its parent and keep Vanta busy.
         descendants.forEach(ProcessHandle::destroyForcibly);
 
         if (process.isAlive()) process.destroy();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
         try {
+            // Give the parent a short chance to exit cleanly before escalating.
             if (process.isAlive() && !process.waitFor(500, TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly();
             }

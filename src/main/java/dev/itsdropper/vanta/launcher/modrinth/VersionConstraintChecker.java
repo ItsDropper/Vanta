@@ -22,6 +22,7 @@ public final class VersionConstraintChecker {
             return true;
         }
 
+        // || separates alternatives; each alternative is checked as its own set of requirements.
         String[] alternatives =
                 constraint.split("\\|\\|");
 
@@ -46,6 +47,7 @@ public final class VersionConstraintChecker {
             return true;
         }
 
+        // Whitespace means AND, so one failed part rejects this alternative.
         String[] parts =
                 constraint.split("\\s+");
 
@@ -144,6 +146,7 @@ public final class VersionConstraintChecker {
         ) == 0;
     }
 
+    // A wildcard only needs the version components that appear before the first x/*.
     private static boolean matchesWildcard(
             String version,
             String requirement
@@ -182,6 +185,7 @@ public final class VersionConstraintChecker {
         return true;
     }
 
+    // Caret ranges stop at the next non-zero compatibility component (major, then minor, then patch).
     private static boolean matchesCaret(
             String version,
             String minimum
@@ -234,6 +238,7 @@ public final class VersionConstraintChecker {
         return true;
     }
 
+    // Tilde keeps the major fixed and advances the minor component (or major for a one-part version).
     private static boolean matchesTilde(
             String version,
             String minimum
@@ -276,6 +281,7 @@ public final class VersionConstraintChecker {
                 normalize(b)
                         .split("\\.");
 
+        // Missing trailing components compare as zero, so 1.21 and 1.21.0 are equivalent here.
         int length =
                 Math.max(
                         aParts.length,
@@ -352,6 +358,7 @@ public final class VersionConstraintChecker {
         String result =
                 version.trim();
 
+        // Build metadata does not affect the version range comparison.
         int plus =
                 result.indexOf('+');
 

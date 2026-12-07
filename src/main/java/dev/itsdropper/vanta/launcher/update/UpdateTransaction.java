@@ -54,6 +54,7 @@ public final class UpdateTransaction {
         Path expectedActive = ApplicationLocator.getApplicationPayloadDirectoryForRecovery(app);
         Path expectedStaged = stage.resolve(ApplicationLocator.getApplicationPayloadRelativePath(app)).normalize();
 
+        // The helper may only swap the payload Vanta itself would locate; journal paths are checked again on recovery.
         if (parent == null || !parent.equals(stage.getParent())
                 || !active.equals(expectedActive) || !staged.equals(expectedStaged)
                 || !backup.equals(active.resolveSibling(active.getFileName() + ".backup"))
@@ -103,6 +104,7 @@ public final class UpdateTransaction {
                 StandardOpenOption.CREATE, StandardOpenOption.WRITE);
         try {
             FileLock lock;
+            // tryLock() also catches a second updater running inside this same JVM via OverlappingFileLockException.
             try {
                 lock = channel.tryLock();
             } catch (OverlappingFileLockException alreadyLocked) {
@@ -211,11 +213,13 @@ public final class UpdateTransaction {
         }
 
         boolean installedPayloadValid = ApplicationLocator.isSupportedInstallation(app);
+        // A health marker is written only after the new launcher has reached its normal startup path.
         if (isHealthyMarker(marker) && installedPayloadValid) {
             cleanupCommitted(stage, backup, marker, journal);
             return;
         }
 
+        // Without a verified backup there is nothing safe to roll back to, so leave the journal for diagnosis.
         if (Files.exists(backup)) {
             deleteTree(active);
             moveDirectory(backup, active);
@@ -271,11 +275,13 @@ public final class UpdateTransaction {
         try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.CREATE,
                 StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
             properties.store(Channels.newOutputStream(channel), "Vanta payload update transaction");
+            // Flush the journal before publishing it; recovery relies on this state after a process or power loss.
             channel.force(true);
         }
         try {
             Files.move(temporary, journal, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+            // Some filesystems cannot rename atomically; keep the replacement path for those installs.
             Files.move(temporary, journal, StandardCopyOption.REPLACE_EXISTING);
         }
     }
