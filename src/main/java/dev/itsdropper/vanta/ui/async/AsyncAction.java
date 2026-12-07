@@ -58,17 +58,20 @@ public final class AsyncAction<T> implements AutoCloseable {
     public synchronized RequestToken.Ticket start(Work<T> work) {
         Objects.requireNonNull(work, "work");
 
+        // Interrupt the previous worker, then issue a new ticket so queued callbacks from it are ignored too.
         Future<?> previous = task;
         if (previous != null) {
             previous.cancel(true);
         }
 
+        // This ticket gates every progress, success and failure callback from the new run.
         RequestToken.Ticket ticket = requestToken.next();
         running.set(true);
 
         try {
             task = executor.execute(() -> execute(work, ticket));
         } catch (RejectedExecutionException rejected) {
+            // Executor shutdown is reported through the same FX-thread failure path as work errors.
             running.set(false);
             dispatch(ticket, () -> onFailure.accept(rejected));
         }
@@ -94,6 +97,7 @@ public final class AsyncAction<T> implements AutoCloseable {
     private void execute(Work<T> work, RequestToken.Ticket ticket) {
         try {
             T result = work.run((fraction, message) -> {
+                // Progress sources are not all under our control; keep invalid values out of progress controls.
                 double boundedFraction = Double.isNaN(fraction)
                         ? 0.0
                         : Math.max(0.0, Math.min(1.0, fraction));
@@ -103,6 +107,7 @@ public final class AsyncAction<T> implements AutoCloseable {
         } catch (Exception failure) {
             dispatch(ticket, () -> onFailure.accept(failure));
         } finally {
+            // An older worker must not clear the running flag for a newer request.
             if (ticket.isCurrent()) {
                 running.set(false);
                 task = null;
