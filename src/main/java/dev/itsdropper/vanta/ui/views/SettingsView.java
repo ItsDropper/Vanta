@@ -361,7 +361,7 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         Runnable refreshThemePreview = () -> {
             String selected = themeBox.getValue();
             if (selected != null) {
-                themePreview.setText(selected + "  ·  " + ThemeManager.getTheme(selected).accent());
+                themePreview.setText(ThemeManager.getTheme(selected).name() + "  ·  " + ThemeManager.getTheme(selected).accent());
             }
         };
         refreshThemePreview.run();
@@ -689,6 +689,25 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
             }
         });
 
+        Button savePalette = new Button("Save palette to selected");
+        savePalette.getStyleClass().add("secondary-button");
+        savePalette.setOnAction(event -> {
+            String selectedTheme = themeBox.getValue();
+            if (selectedTheme == null || ThemeManager.isBuiltIn(selectedTheme)) {
+                showThemeError("Save a custom theme first",
+                        new IOException("Choose one of your saved or imported themes."));
+                return;
+            }
+            try {
+                ThemeManager.savePaletteToInstalledTheme(selectedTheme);
+                NotificationManager manager = NotificationManager.getGlobal();
+                if (manager != null) manager.success("Theme palette saved",
+                        "Your current color settings are now part of " + selectedTheme + ".");
+            } catch (IOException failure) {
+                showThemeError("Could not save theme palette", failure);
+            }
+        });
+
         Button deleteButton = new Button("Delete selected");
         deleteButton.getStyleClass().add("danger-button");
         deleteButton.setOnAction(event -> {
@@ -717,7 +736,7 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
             }
         });
 
-        actions.getChildren().addAll(save, importButton, exportButton, deleteButton);
+        actions.getChildren().addAll(save, importButton, exportButton, savePalette, deleteButton);
         managerBox.getChildren().addAll(heading, description, actions, buildThemeComponentEditor(themeBox));
         return managerBox;
     }
