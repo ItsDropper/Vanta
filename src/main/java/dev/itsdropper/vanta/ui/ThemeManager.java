@@ -161,6 +161,28 @@ public final class ThemeManager {
         installedCache = null;
     }
 
+    public static void savePaletteToInstalledTheme(String themeId) throws IOException {
+        ThemePackageService.LoadedTheme loaded = loadInstalledThemes().get(themeId);
+        if (loaded == null) throw new IOException("Select an installed custom theme first.");
+        Theme base = getTheme(themeId);
+        Map<String, String> colors = new LinkedHashMap<>();
+        colors.put("accent", loadAccent());
+        colors.put("background", loadCustomColor("customBackground", base.background()));
+        colors.put("surface", loadCustomColor("customSurface", base.surface()));
+        colors.put("surfaceRaised", loadCustomColor("customRaisedSurface", base.surfaceRaised()));
+        colors.put("surfaceHover", loadCustomColor("customHoverSurface", base.surfaceHover()));
+        colors.put("border", loadCustomColor("customBorder", base.border()));
+        colors.put("text", loadCustomColor("customText", base.text()));
+        colors.put("muted", loadCustomColor("customMuted", base.muted()));
+        colors.put("subtle", loadCustomColor("customSubtle", base.subtle()));
+        colors.put("danger", loadCustomColor("customDanger", base.danger()));
+        colors.put("success", loadCustomColor("customSuccess", base.success()));
+        ThemePackageService.ThemeDefinition old = loaded.definition();
+        updateInstalledTheme(new ThemePackageService.ThemeDefinition(
+                old.formatVersion(), old.id(), old.name(), old.description(), old.author(),
+                colors, old.componentStyles(), old.textOverrides(), old.imageSlots()));
+    }
+
     public static void updateInstalledTheme(ThemePackageService.ThemeDefinition definition) throws IOException {
         if (definition == null) throw new IOException("Theme definition is required.");
         if (THEMES.containsKey(definition.id())) throw new IOException("Built-in themes cannot be overwritten.");
