@@ -218,6 +218,23 @@ public final class ThemePackageService {
                     && (!Double.isFinite(style.radius()) || style.radius() < 0 || style.radius() > 32)) {
                 throw new IOException("Component radius must be between 0 and 32.");
             }
+            if (style.fontSize() != null
+                    && (!Double.isFinite(style.fontSize()) || style.fontSize() < 8 || style.fontSize() > 48)) {
+                throw new IOException("Component font size must be between 8 and 48 points.");
+            }
+            if (style.fontFamily() != null && !Set.of(
+                    "Poppins", "Poppins SemiBold", "Geist", "Geist Medium", "Geist SemiBold"
+            ).contains(style.fontFamily())) {
+                throw new IOException("Theme font is not part of Vanta's supported font set.");
+            }
+            if (style.opacity() != null
+                    && (!Double.isFinite(style.opacity()) || style.opacity() < 0 || style.opacity() > 1)) {
+                throw new IOException("Component opacity must be between 0 and 1.");
+            }
+            if (style.padding() != null
+                    && (!Double.isFinite(style.padding()) || style.padding() < 0 || style.padding() > 48)) {
+                throw new IOException("Component padding must be between 0 and 48 points.");
+            }
         }
 
         Map<String, String> text = definition.textOverrides() == null ? Map.of() : definition.textOverrides();
