@@ -712,8 +712,163 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         });
 
         actions.getChildren().addAll(save, importButton, exportButton, deleteButton);
-        manager.getChildren().addAll(heading, description, actions);
+        manager.getChildren().addAll(heading, description, actions, buildThemeComponentEditor(themeBox));
         return manager;
+    }
+
+    private VBox buildThemeComponentEditor(ComboBox<String> themeBox) {
+        VBox editor = new VBox(10);
+        editor.getStyleClass().add("theme-component-editor");
+        Label title = new Label("Component editor");
+        title.getStyleClass().add("settings-info-label");
+        Label hint = new Label(
+                "Edit shared component roles or target a component by its stable JavaFX ID. Changes are stored in the selected theme.");
+        hint.getStyleClass().add("settings-card-description");
+        hint.setWrapText(true);
+
+        ComboBox<String> component = new ComboBox<>();
+        component.getItems().setAll(
+                "button.primary", "button.secondary", "button.danger",
+                "style.settings-card", "style.sidebar", "Custom component ID");
+        component.setValue("button.primary");
+        component.setMaxWidth(260);
+
+        TextField customId = new TextField();
+        customId.setPromptText("component.your-id");
+        customId.setMaxWidth(260);
+        customId.setVisible(false);
+        customId.setManaged(false);
+        component.setOnAction(event -> {
+            boolean custom = "Custom component ID".equals(component.getValue());
+            customId.setVisible(custom);
+            customId.setManaged(custom);
+        });
+
+        ColorPicker background = new ColorPicker(Color.web("#131416"));
+        ColorPicker foreground = new ColorPicker(Color.web("#ECEAE4"));
+        ColorPicker border = new ColorPicker(Color.web("#2B2C31"));
+        Slider radius = new Slider(0, 24, 8);
+        radius.setShowTickLabels(true);
+        radius.setMajorTickUnit(8);
+        radius.setBlockIncrement(1);
+        Label radiusValue = new Label("8 px");
+        radius.valueProperty().addListener((o, oldValue, value) ->
+                radiusValue.setText(Math.round(value.doubleValue()) + " px"));
+
+        Runnable loadStyle = () -> {
+            String id = "Custom component ID".equals(component.getValue())
+                    ? customId.getText().trim() : component.getValue();
+            ThemePackageService.LoadedTheme selected = ThemeManager.loadInstalledThemes().get(themeBox.getValue());
+            ThemePackageService.ComponentStyle style = selected == null
+                    || selected.definition().componentStyles() == null
+                    ? null : selected.definition().componentStyles().get(id);
+            if (style != null) {
+                if (style.background() != null) background.setValue(Color.web(style.background()));
+                if (style.foreground() != null) foreground.setValue(Color.web(style.foreground()));
+                if (style.border() != null) border.setValue(Color.web(style.border()));
+                if (style.radius() != null) radius.setValue(style.radius());
+            }
+        };
+        component.setOnAction(event -> {
+            boolean custom = "Custom component ID".equals(component.getValue());
+            customId.setVisible(custom);
+            customId.setManaged(custom);
+            loadStyle.run();
+        });
+        customId.textProperty().addListener((o, oldValue, value) -> loadStyle.run());
+
+        HBox colors = new HBox(10,
+                colorSettingRow("Background", "Component fill", background),
+                colorSettingRow("Text", "Foreground", foreground),
+                colorSettingRow("Border", "Outline", border));
+        colors.setAlignment(Pos.CENTER_LEFT);
+
+        Button saveStyle = new Button("Save component style");
+        saveStyle.getStyleClass().add("primary-button");
+        saveStyle.setOnAction(event -> {
+            String selectedId = themeBox.getValue();
+            if (selectedId == null || ThemeManager.isBuiltIn(selectedId)) {
+                showThemeError("Save a custom theme first",
+                        new IOException("Component overrides are saved into your own imported or saved theme."));
+                return;
+            }
+            String componentId = "Custom component ID".equals(component.getValue())
+                    ? customId.getText().trim() : component.getValue();
+            if (componentId.isBlank() || !componentId.matches("[a-z0-9][a-z0-9._-]{0,95}")) {
+                showThemeError("Invalid component ID",
+                        new IOException("Use a stable ID containing lowercase letters, numbers, dots, underscores or hyphens."));
+                return;
+            }
+            ThemePackageService.LoadedTheme loaded = ThemeManager.loadInstalledThemes().get(selectedId);
+            if (loaded == null) return;
+            java.util.Map<String, ThemePackageService.ComponentStyle> styles =
+                    new java.util.LinkedHashMap<>(loaded.definition().componentStyles() == null
+                            ? java.util.Map.of() : loaded.definition().componentStyles());
+            styles.put(componentId, new ThemePackageService.ComponentStyle(
+                    toHex(background.getValue()), toHex(foreground.getValue()),
+                    toHex(border.getValue()), radius.getValue()));
+            ThemePackageService.ThemeDefinition old = loaded.definition();
+            ThemePackageService.ThemeDefinition updated = new ThemePackageService.ThemeDefinition(
+                    old.formatVersion(), old.id(), old.name(), old.description(), old.author(),
+                    old.colors(), styles, old.textOverrides(), old.imageSlots());
+            try {
+                ThemeManager.updateInstalledTheme(updated);
+                applyAccent(accentColor);
+                onAccentChanged.accept(accentColor);
+                NotificationManager manager = NotificationManager.getGlobal();
+                if (manager != null) manager.success("Component style saved",
+                        componentId + " will use the saved style wherever that ID or role is present.");
+            } catch (IOException failure) {
+                showThemeError("Could not save component style", failure);
+            }
+        });
+
+        TextField textId = new TextField();
+        textId.setPromptText("text.welcome.title");
+        TextField replacement = new TextField();
+        replacement.setPromptText("Replacement text");
+        Button saveText = new Button("Save text override");
+        saveText.getStyleClass().add("secondary-button");
+        saveText.setOnAction(event -> {
+            String selectedId = themeBox.getValue();
+            String key = textId.getText().trim();
+            if (selectedId == null || ThemeManager.isBuiltIn(selectedId)) {
+                showThemeError("Save a custom theme first",
+                        new IOException("Text overrides are saved into your own theme."));
+                return;
+            }
+            if (!key.matches("[a-z0-9][a-z0-9._-]{0,95}") || replacement.getText().length() > 2048) {
+                showThemeError("Invalid text override",
+                        new IOException("Use a stable text ID and keep replacement text under 2048 characters."));
+                return;
+            }
+            ThemePackageService.LoadedTheme loaded = ThemeManager.loadInstalledThemes().get(selectedId);
+            if (loaded == null) return;
+            java.util.Map<String, String> overrides =
+                    new java.util.LinkedHashMap<>(loaded.definition().textOverrides() == null
+                            ? java.util.Map.of() : loaded.definition().textOverrides());
+            overrides.put(key, replacement.getText());
+            ThemePackageService.ThemeDefinition old = loaded.definition();
+            try {
+                ThemeManager.updateInstalledTheme(new ThemePackageService.ThemeDefinition(
+                        old.formatVersion(), old.id(), old.name(), old.description(), old.author(),
+                        old.colors(), old.componentStyles(), overrides, old.imageSlots()));
+                NotificationManager manager = NotificationManager.getGlobal();
+                if (manager != null) manager.success("Text override saved",
+                        "The override is stored and will apply to components using " + key + ".");
+            } catch (IOException failure) {
+                showThemeError("Could not save text override", failure);
+            }
+        });
+
+        HBox radiusRow = new HBox(10, new Label("Corner radius"), radius, radiusValue);
+        radiusRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(radius, Priority.ALWAYS);
+        HBox textRow = new HBox(8, textId, replacement, saveText);
+        HBox.setHgrow(textId, Priority.ALWAYS);
+        HBox.setHgrow(replacement, Priority.ALWAYS);
+        editor.getChildren().addAll(title, hint, component, customId, colors, radiusRow, saveStyle, textRow);
+        return editor;
     }
 
     private void showThemeError(String title, IOException failure) {
