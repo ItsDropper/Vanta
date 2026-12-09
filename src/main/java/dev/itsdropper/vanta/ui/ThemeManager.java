@@ -356,7 +356,10 @@ public final class ThemeManager {
                 };
                 ThemePackageService.ComponentStyle style =
                         active.definition().componentStyles().get(stableId);
-                if (style != null) applyStyle(node, style);
+                if (style != null) {
+                    COMPONENT_BASE_STYLES.putIfAbsent(node, node.getStyle() == null ? "" : node.getStyle());
+                    applyStyle(node, style);
+                }
             }
         }
         if (node instanceof Parent parent) {
