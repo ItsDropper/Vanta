@@ -1,61 +1,58 @@
 # Vanta Theme Engine
 
-## Product contract
+## Identity and defaults
 
-The built-in **Vanta** theme remains the first-run default. Its identity is:
+The built-in **Vanta** theme is the first-run and reset default:
 
-- Background: `#0C0D0F`
-- Accent: `#0F6BFF` (Vanta Blue)
+- Vanta Blue accent: `#0F6BFF`
+- Window background: `#0C0D0F`
+- Dark charcoal surfaces and readable neutral text.
 
-Themes are user-owned appearance packages. Selecting or importing one must never change launcher behavior, instance data, accounts, or other settings. Existing explicit appearance preferences remain intact unless the user applies or resets a theme.
+Existing installations that inherited the previous accidental gold default are migrated once to Vanta Blue. Users can still select gold manually as an accent.
+
+**Winter Alya** is an optional built-in, image-free preset. It retains Vanta Blue as its accent and uses deep navy surfaces, icy blue/white text, cool silver-muted tones, and restrained contrast. No character artwork or remote assets are bundled.
+
+## User-facing manager
+
+The Appearance page provides:
+- Built-in and installed theme selection.
+- Save current appearance as a named custom theme.
+- Import and export of `.vantatheme` packages.
+- Safe deletion of installed themes, with automatic fallback before deleting the active theme.
+- A component editor for stable component IDs and shared roles.
+- Text override authoring by stable text ID.
+- Existing palette controls for window, surfaces, borders, text and status colors.
+
+Custom themes are stored locally under the Vanta data directory in `themes/`. Theme selection and edits persist across restarts. Imported themes do not silently activate.
 
 ## Package format
 
 A `.vantatheme` file is a ZIP containing:
-
 - `theme.json`: versioned declarative manifest.
 - `assets/*`: optional images referenced by stable image-slot IDs.
 
-The manifest supports:
-- semantic palette tokens (accent, surfaces, text and status colors);
-- per-component style overrides keyed by stable Vanta-owned IDs;
-- text replacements keyed by stable text IDs;
-- image replacements keyed by stable image-slot IDs.
+The manifest supports semantic palette tokens, component style overrides, text replacements and image slots. Component IDs are stable Vanta-owned identifiers, not CSS selectors.
 
-Themes must not contain Java, JavaScript, CSS, FXML, executable content, external URLs, arbitrary selectors, or filesystem paths. The package reader validates paths, format version, metadata, color values, component IDs, image references, archive entry count, compressed/expanded size, image type and dimensions before accepting a package. Assets are read into memory and are not extracted using archive-provided paths.
+Theme packages cannot contain Java, JavaScript, CSS, FXML, scripts, external URLs, arbitrary selectors or arbitrary filesystem paths. The package reader validates paths, format version, metadata, color values, component IDs, image references, archive entry count, compressed/expanded size, image type and image dimensions. Assets are read into memory and never extracted using archive-provided paths.
 
-## Component integration contract
+## Component contract
 
-A component must opt into customization with a stable ID owned by Vanta. IDs are part of the theme compatibility contract and must not be derived from translated labels, list positions, or runtime-generated object hashes.
+Components can opt in through `ThemeManager.registerComponent(node, stableId)`. Nodes with explicit JavaFX IDs are also addressable as `component.<id>`. Shared style roles map to stable theme IDs:
+- `button.primary`
+- `button.secondary`
+- `button.danger`
+- `button.swatch`
+- `style.<style-class>`
 
-The engine should expose a small set of safe properties per component (text, visibility, foreground, background, border and bounded corner radius). It must not expose arbitrary CSS or arbitrary node construction. Image slots are explicit image-bearing locations, not arbitrary filesystem paths.
+Text overrides are keyed as `text.<javafx-node-id>`. Image slots are resolved through `ThemeManager.image(slotId)`. IDs must not be derived from translated labels, list positions or runtime object hashes.
 
-When a component ID is renamed or removed, keep a compatibility alias or ignore the stale override safely. Unknown IDs are harmless and must not prevent a theme from loading.
-
-## User experience
-
-The theme workflow should make the safe path obvious:
-
-1. Choose a built-in or imported theme.
-2. Preview it before applying.
-3. Edit global palette tokens and supported component overrides.
-4. Save a copy or export a shareable `.vantatheme` package.
-5. Import a package with a clear validation error if it is unsupported.
-
-The Vanta theme is always available as a reset target. Importing a package must not silently activate it or overwrite an existing theme.
-
-## Implementation stages
-
-1. **Foundation:** package model, strict validation, safe archive reader/writer, and restore Vanta Blue as the built-in default.
-2. **Runtime:** load installed packages, apply palette tokens consistently to every themed root, and add stable component/text/image slot registration.
-3. **Editor:** searchable component catalogue, live preview, accessible property controls, and per-component reset.
-4. **Sharing:** import/export UI, duplicate handling, package preview, and compatibility diagnostics.
-5. **Alya winter preset:** a no-image preset using icy blues, cool silver/white highlights, dark navy surfaces and restrained winter styling. Artwork remains absent until explicitly requested.
+When a component ID is renamed or removed, stale overrides are ignored safely. Unknown IDs do not prevent a theme from loading. Vanta should preserve aliases when changing IDs that have shipped in a release.
 
 ## Compatibility and safety
 
-- Unknown manifest fields and stale component IDs must be ignored or reported without crashing the launcher.
-- Invalid packages are rejected before any installed theme or user setting is changed.
-- Applying a theme must update open launcher roots and popup/dialog roots consistently.
-- Theme loading must remain local and offline.
-- Theme application must not perform network requests or execute package content.
+- Invalid packages are rejected before installed themes or user settings are changed.
+- Built-in themes cannot be overwritten or deleted.
+- A damaged package does not prevent Vanta from starting or loading other themes.
+- Package content is local and offline. Theme loading never executes package content or performs network requests.
+- Image bytes remain inside the package and are only exposed through declared image slots.
+- Theme application must not alter accounts, instances, launch configuration or other non-appearance settings.
