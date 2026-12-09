@@ -154,6 +154,15 @@ public final class ThemeManager {
         installedCache = null;
     }
 
+    public static void updateInstalledTheme(ThemePackageService.ThemeDefinition definition) throws IOException {
+        if (definition == null) throw new IOException("Theme definition is required.");
+        ThemePackageService.LoadedTheme existing = loadInstalledThemes().get(definition.id());
+        if (existing == null) throw new IOException("The selected theme is not installed.");
+        ThemePackageService.write(definition, existing.assets(),
+                THEME_DIRECTORY.resolve(definition.id() + ThemePackageService.FILE_EXTENSION));
+        installedCache = null;
+    }
+
     public static void exportTheme(String themeId, Path destination) throws IOException {
         ThemePackageService.LoadedTheme installed = loadInstalledThemes().get(themeId);
         if (installed == null) throw new IOException("Only installed custom themes can be exported.");
@@ -245,7 +254,39 @@ public final class ThemeManager {
     }
 
     private static void applyComponentStylesRecursively(Node node) {
+        if (!COMPONENT_IDS.containsKey(node)) {
+            String explicitId = node.getId();
+            if (explicitId != null && !explicitId.isBlank()
+                    && explicitId.matches("[A-Za-z0-9._-]{1,96}")) {
+                COMPONENT_IDS.put(node, "component." + explicitId.toLowerCase(java.util.Locale.ROOT));
+                COMPONENT_BASE_STYLES.put(node, node.getStyle() == null ? "" : node.getStyle());
+            }
+        }
         applyComponentStyle(node);
+        ThemePackageService.LoadedTheme active = loadInstalledThemes().get(loadThemeName());
+        if (active != null && active.definition().componentStyles() != null) {
+            for (String styleClass : node.getStyleClass()) {
+                String stableId = switch (styleClass) {
+                    case "primary-button" -> "button.primary";
+                    case "secondary-button" -> "button.secondary";
+                    case "danger-button" -> "button.danger";
+                    case "accent-swatch" -> "button.swatch";
+                    default -> "style." + styleClass.toLowerCase(java.util.Locale.ROOT);
+                };
+                ThemePackageService.ComponentStyle style =
+                        active.definition().componentStyles().get(stableId);
+                if (style != null) {
+                    String base = COMPONENT_BASE_STYLES.computeIfAbsent(node,
+                            ignored -> node.getStyle() == null ? "" : node.getStyle());
+                    StringBuilder css = new StringBuilder(base);
+                    if (style.background() != null) css.append("-fx-background-color:").append(style.background()).append(';');
+                    if (style.foreground() != null) css.append("-fx-text-fill:").append(style.foreground()).append(';');
+                    if (style.border() != null) css.append("-fx-border-color:").append(style.border()).append(';');
+                    if (style.radius() != null) css.append("-fx-background-radius:").append(style.radius()).append("px;");
+                    node.setStyle(css.toString());
+                }
+            }
+        }
         if (node instanceof Parent parent) {
             for (Node child : parent.getChildrenUnmodifiable()) applyComponentStylesRecursively(child);
         }
