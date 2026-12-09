@@ -827,7 +827,7 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         });
         customId.textProperty().addListener((o, oldValue, value) -> loadStyle.run());
 
-        HBox colors = new HBox(10,
+        FlowPane colors = new FlowPane(10, 8,
                 colorSettingRow("Background", "Component fill", background),
                 colorSettingRow("Text", "Foreground", foreground),
                 colorSettingRow("Border", "Outline", border));
@@ -919,12 +919,12 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
                 new Label("Size"), fontSize);
         fontRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(fontSize, Priority.ALWAYS);
-        HBox spacingRow = new HBox(10, new Label("Opacity"), opacity,
+        FlowPane spacingRow = new FlowPane(10, 8, new Label("Opacity"), opacity,
                 new Label("Padding"), padding, visible);
         spacingRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(opacity, Priority.ALWAYS);
         HBox.setHgrow(padding, Priority.ALWAYS);
-        HBox textRow = new HBox(8, textId, replacement, saveText);
+        FlowPane textRow = new FlowPane(8, 8, textId, replacement, saveText);
         HBox.setHgrow(textId, Priority.ALWAYS);
         HBox.setHgrow(replacement, Priority.ALWAYS);
         editor.getChildren().addAll(title, hint, component, customId, colors, radiusRow, fontRow, spacingRow, saveStyle, textRow);
