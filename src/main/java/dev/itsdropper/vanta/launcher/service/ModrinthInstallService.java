@@ -265,7 +265,17 @@ private Path installResolvedVersion(
         if (existing != null && version.getId().equals(existing.getVersionId())
                 && existing.getFilename() != null) {
             Path existingFile = resolveTrackedModPath(modsDirectory, existing.getFilename());
-            if (Files.isRegularFile(existingFile)) return existingFile;
+            if (Files.isRegularFile(existingFile)) {
+                try {
+                    ModrinthFileIntegrity.verify(existingFile, file);
+                    return existingFile;
+                } catch (IOException integrityFailure) {
+                    // A registry match is not proof that the bytes are still intact.
+                    // Keep the old file in the transaction rollback path and reinstall.
+                    System.err.println("Installed Modrinth artifact failed checksum verification; reinstalling "
+                            + existingFile.getFileName());
+                }
+            }
         }
 
         String filename = catalog.sanitizeFilename(file.getFilename());
