@@ -6,8 +6,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Labeled;
 import javafx.scene.paint.Color;
-import javafx.geometry.Insets;
-import javafx.scene.layout.Region;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -51,7 +49,6 @@ public final class ThemeManager {
     private static final Map<Node, Double> COMPONENT_BASE_OPACITY = new WeakHashMap<>();
     private static final Map<Node, Boolean> COMPONENT_BASE_VISIBILITY = new WeakHashMap<>();
     private static final Map<Node, Boolean> COMPONENT_BASE_MANAGED = new WeakHashMap<>();
-    private static final Map<Node, Insets> COMPONENT_BASE_PADDING = new WeakHashMap<>();
     private static volatile Map<String, ThemePackageService.LoadedTheme> installedCache;
     private static final Path THEME_DIRECTORY =
             dev.itsdropper.vanta.launcher.MinecraftLocator.getVantaDirectory().resolve("themes");
@@ -301,8 +298,13 @@ public final class ThemeManager {
         if (style.fontFamily() != null) css.append("-fx-font-family:'").append(style.fontFamily()).append("';");
         if (style.padding() != null) css.append("-fx-padding:").append(style.padding()).append("px;");
         node.setStyle(css.toString());
-        if (style.opacity() != null) node.setOpacity(style.opacity());
+        if (style.opacity() != null) {
+            COMPONENT_BASE_OPACITY.putIfAbsent(node, node.getOpacity());
+            node.setOpacity(style.opacity());
+        }
         if (style.visible() != null) {
+            COMPONENT_BASE_VISIBILITY.putIfAbsent(node, node.isVisible());
+            COMPONENT_BASE_MANAGED.putIfAbsent(node, node.isManaged());
             node.setVisible(style.visible());
             node.setManaged(style.visible());
         }
@@ -311,18 +313,12 @@ public final class ThemeManager {
     private static void restoreComponentBaseProperties(Node node) {
         String baseStyle = COMPONENT_BASE_STYLES.get(node);
         if (baseStyle != null) node.setStyle(baseStyle);
-        COMPONENT_BASE_OPACITY.putIfAbsent(node, node.getOpacity());
-        COMPONENT_BASE_VISIBILITY.putIfAbsent(node, node.isVisible());
-        COMPONENT_BASE_MANAGED.putIfAbsent(node, node.isManaged());
-        if (node instanceof Region region) {
-            COMPONENT_BASE_PADDING.putIfAbsent(node, region.getPadding());
-        }
-        node.setOpacity(COMPONENT_BASE_OPACITY.get(node));
-        node.setVisible(COMPONENT_BASE_VISIBILITY.get(node));
-        node.setManaged(COMPONENT_BASE_MANAGED.get(node));
-        if (node instanceof Region region) {
-            region.setPadding(COMPONENT_BASE_PADDING.get(node));
-        }
+        Double baseOpacity = COMPONENT_BASE_OPACITY.get(node);
+        if (baseOpacity != null) node.setOpacity(baseOpacity);
+        Boolean baseVisibility = COMPONENT_BASE_VISIBILITY.get(node);
+        if (baseVisibility != null) node.setVisible(baseVisibility);
+        Boolean baseManaged = COMPONENT_BASE_MANAGED.get(node);
+        if (baseManaged != null) node.setManaged(baseManaged);
     }
 
     private static void applyComponentStylesRecursively(Node node) {
