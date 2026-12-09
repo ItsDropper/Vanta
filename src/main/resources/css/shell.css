@@ -611,3 +611,36 @@
 .game-log .log-chip:selected { -fx-background-color: -fx-vantaaccent-a18; -fx-text-fill: -fx-vantaaccent; }
 .game-log .log-status { -fx-text-fill: -fx-vantamuted; }
 .game-log .log-jump { -fx-background-color: -fx-vantaaccent; -fx-text-fill: -fx-vantaaccentforeground; -fx-background-radius: 999; -fx-padding: 6 14; -fx-cursor: hand; }
+
+
+/* Winter Alya details, isolated from the default Vanta theme. */
+.winter-alya .sidebar {
+    -fx-background-color: linear-gradient(to bottom, #0B1B30, -fx-v-frame 72%);
+    -fx-border-color: transparent rgba(157, 202, 244, 0.13) transparent transparent;
+    -fx-border-width: 0 1px 0 0;
+}
+.winter-alya .sidebar-logo,
+.winter-alya .sidebar-build { -fx-text-fill: #BFD9F4; }
+.winter-alya .sidebar-button { -fx-font-family: "Poppins Medium"; }
+.winter-alya .sidebar-button-active,
+.winter-alya .sidebar-button-active:hover {
+    -fx-background-color: rgba(118, 177, 235, 0.17), rgba(15, 107, 255, 0.08);
+    -fx-background-insets: 0, 1;
+    -fx-border-color: transparent transparent transparent #9CCBFA;
+    -fx-border-width: 0 0 0 2px;
+    -fx-border-radius: 9;
+}
+.winter-alya .sidebar-winter-edition {
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 9px;
+    -fx-text-fill: #B7D8F7;
+    -fx-background-color: rgba(119, 174, 231, 0.12);
+    -fx-background-radius: 7px;
+    -fx-border-color: rgba(170, 211, 250, 0.24);
+    -fx-border-radius: 7px;
+    -fx-padding: 6px 9px;
+}
+.winter-alya .page-title,
+.winter-alya .page-header-title { -fx-font-family: "Poppins SemiBold"; }
+.winter-alya .section-title,
+.winter-alya .card-title { -fx-font-family: "Poppins Medium"; }
