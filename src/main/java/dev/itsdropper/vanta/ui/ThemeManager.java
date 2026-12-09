@@ -42,6 +42,8 @@ public final class ThemeManager {
 
     private static final Map<String, Theme> THEMES = new LinkedHashMap<>();
     private static final Map<Node, String> COMPONENT_IDS = new WeakHashMap<>();
+    private static final Map<Node, String> COMPONENT_BASE_STYLES = new WeakHashMap<>();
+    private static volatile Map<String, ThemePackageService.LoadedTheme> installedCache;
     private static final Path THEME_DIRECTORY =
             dev.itsdropper.vanta.launcher.MinecraftLocator.getVantaDirectory().resolve("themes");
 
@@ -116,6 +118,8 @@ public final class ThemeManager {
     }
 
     public static Map<String, ThemePackageService.LoadedTheme> loadInstalledThemes() {
+        Map<String, ThemePackageService.LoadedTheme> cached = installedCache;
+        if (cached != null) return cached;
         Map<String, ThemePackageService.LoadedTheme> installed = new LinkedHashMap<>();
         if (!Files.isDirectory(THEME_DIRECTORY)) return Map.of();
         try (var files = Files.list(THEME_DIRECTORY)) {
@@ -131,7 +135,8 @@ public final class ThemeManager {
         } catch (IOException ignored) {
             return Map.of();
         }
-        return Map.copyOf(installed);
+        installedCache = Map.copyOf(installed);
+        return installedCache;
     }
 
     public static void installTheme(Path source) throws IOException {
@@ -144,6 +149,7 @@ public final class ThemeManager {
         }
         if (Files.exists(destination)) throw new IOException("A theme with this ID is already installed.");
         ThemePackageService.write(loaded.definition(), loaded.assets(), destination);
+        installedCache = null;
     }
 
     public static void exportTheme(String themeId, Path destination) throws IOException {
@@ -162,6 +168,7 @@ public final class ThemeManager {
         Path target = THEME_DIRECTORY.resolve(themeId + ThemePackageService.FILE_EXTENSION).normalize();
         if (!target.getParent().equals(THEME_DIRECTORY.normalize())) throw new IOException("Invalid theme ID.");
         if (!Files.deleteIfExists(target)) throw new IOException("Theme is not installed.");
+        installedCache = null;
     }
 
     public static boolean isBuiltIn(String id) {
@@ -171,6 +178,7 @@ public final class ThemeManager {
     public static void registerComponent(Node node, String stableId) {
         if (node == null || stableId == null || !stableId.matches("[a-z0-9][a-z0-9._-]{0,95}")) return;
         COMPONENT_IDS.put(node, stableId);
+        COMPONENT_BASE_STYLES.putIfAbsent(node, node.getStyle() == null ? "" : node.getStyle());
         applyComponentStyle(node);
     }
 
@@ -193,7 +201,7 @@ public final class ThemeManager {
         if (id == null || active == null || active.definition().componentStyles() == null) return;
         ThemePackageService.ComponentStyle style = active.definition().componentStyles().get(id);
         if (style == null) return;
-        StringBuilder css = new StringBuilder(node.getStyle() == null ? "" : node.getStyle());
+        StringBuilder css = new StringBuilder(COMPONENT_BASE_STYLES.getOrDefault(node, ""));
         if (style.background() != null) css.append("-fx-background-color:").append(style.background()).append(';');
         if (style.foreground() != null) css.append("-fx-text-fill:").append(style.foreground()).append(';');
         if (style.border() != null) css.append("-fx-border-color:").append(style.border()).append(';');
