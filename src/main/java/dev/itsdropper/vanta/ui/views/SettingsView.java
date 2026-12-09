@@ -904,6 +904,8 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
                 ThemeManager.updateInstalledTheme(new ThemePackageService.ThemeDefinition(
                         old.formatVersion(), old.id(), old.name(), old.description(), old.author(),
                         old.colors(), old.componentStyles(), overrides, old.imageSlots()));
+                applyAccent(accentColor);
+                onAccentChanged.accept(accentColor);
                 NotificationManager manager = NotificationManager.getGlobal();
                 if (manager != null) manager.success("Text override saved",
                         "The override is stored and will apply to components using " + key + ".");
