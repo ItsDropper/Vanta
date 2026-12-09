@@ -92,7 +92,9 @@ public final class ThemeManager {
     public static Map<String, Theme> getThemes() {
         Map<String, Theme> result = new LinkedHashMap<>(THEMES);
         for (ThemePackageService.LoadedTheme installed : loadInstalledThemes().values()) {
-            result.put(installed.definition().id(), toTheme(installed.definition()));
+            if (!THEMES.containsKey(installed.definition().id())) {
+                result.put(installed.definition().id(), toTheme(installed.definition()));
+            }
         }
         return Map.copyOf(result);
     }
@@ -145,6 +147,9 @@ public final class ThemeManager {
 
     public static void installTheme(Path source) throws IOException {
         ThemePackageService.LoadedTheme loaded = ThemePackageService.read(source);
+        if (THEMES.containsKey(loaded.definition().id())) {
+            throw new IOException("A built-in Vanta theme cannot be replaced.");
+        }
         Files.createDirectories(THEME_DIRECTORY);
         Path destination = THEME_DIRECTORY.resolve(
                 loaded.definition().id() + ThemePackageService.FILE_EXTENSION).normalize();
@@ -158,6 +163,7 @@ public final class ThemeManager {
 
     public static void updateInstalledTheme(ThemePackageService.ThemeDefinition definition) throws IOException {
         if (definition == null) throw new IOException("Theme definition is required.");
+        if (THEMES.containsKey(definition.id())) throw new IOException("Built-in themes cannot be overwritten.");
         ThemePackageService.LoadedTheme existing = loadInstalledThemes().get(definition.id());
         if (existing == null) throw new IOException("The selected theme is not installed.");
         ThemePackageService.write(definition, existing.assets(),
