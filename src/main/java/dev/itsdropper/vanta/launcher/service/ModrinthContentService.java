@@ -3,12 +3,19 @@ package dev.itsdropper.vanta.launcher.service;
 import dev.itsdropper.vanta.launcher.instance.DownloadUtil;
 import dev.itsdropper.vanta.launcher.instance.MrpackInstaller;
 import dev.itsdropper.vanta.launcher.model.Instance;
-import dev.itsdropper.vanta.launcher.modrinth.*;
+import dev.itsdropper.vanta.launcher.modrinth.ModrinthClient;
+import dev.itsdropper.vanta.launcher.modrinth.ModrinthContentType;
+import dev.itsdropper.vanta.launcher.modrinth.ModrinthFile;
+import dev.itsdropper.vanta.launcher.modrinth.ModrinthProject;
+import dev.itsdropper.vanta.launcher.modrinth.ModrinthSearchResult;
+import dev.itsdropper.vanta.launcher.modrinth.ModrinthVersion;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class ModrinthContentService {
 
@@ -25,13 +32,7 @@ public class ModrinthContentService {
             ModrinthContentType type,
             String minecraftVersion
     ) throws IOException, InterruptedException {
-
-        return modrinthService.search(
-                query,
-                type,
-                null,
-                minecraftVersion
-        );
+        return modrinthService.search(query, type, null, minecraftVersion);
     }
 
     public List<ModrinthProject> search(
@@ -40,66 +41,40 @@ public class ModrinthContentService {
             String loader,
             String minecraftVersion
     ) throws IOException, InterruptedException {
-
-        return modrinthService.search(
-                query,
-                type,
-                loader,
-                minecraftVersion
-        );
+        return modrinthService.search(query, type, loader, minecraftVersion);
     }
-
-
 
     public List<ModrinthProject> getMostDownloaded(
             ModrinthContentType type,
             String loader,
             String minecraftVersion
     ) throws IOException, InterruptedException {
-
-        ModrinthSearchResult result =
-                client.getMostDownloaded(
-                        type,
-                        loader,
-                        minecraftVersion
-                );
-
+        ModrinthSearchResult result = client.getMostDownloaded(type, loader, minecraftVersion);
         if (result == null || result.getHits() == null) {
             return List.of();
         }
 
-        List<ModrinthProject> projects =
-                new java.util.ArrayList<>();
-
+        List<ModrinthProject> projects = new ArrayList<>();
         for (var hit : result.getHits()) {
-
-            ModrinthProject project =
-                    client.getProject(
-                            hit.getProjectId()
-                    );
-
-            if (project != null) {
-                if (hit.getBannerUrl() != null && !hit.getBannerUrl().isBlank()) {
-                        project.setBannerUrl(hit.getBannerUrl());
-                    }
-                projects.add(project);
+            ModrinthProject project = client.getProject(hit.getProjectId());
+            if (project == null) {
+                continue;
             }
+
+            String bannerUrl = hit.getBannerUrl();
+            if (bannerUrl != null && !bannerUrl.isBlank()) {
+                project.setBannerUrl(bannerUrl);
+            }
+            projects.add(project);
         }
 
         return projects;
     }
 
-
-
-
-
-
-
     public void installResourcePack(
             Instance instance,
             ModrinthProject project
     ) throws IOException, InterruptedException {
-
         modrinthService.installResourcePack(instance, project);
     }
 
@@ -107,7 +82,6 @@ public class ModrinthContentService {
             Instance instance,
             ModrinthProject project
     ) throws IOException, InterruptedException {
-
         modrinthService.installShader(instance, project);
     }
 
@@ -118,61 +92,38 @@ public class ModrinthContentService {
         modrinthService.installDataPack(instance, project);
     }
 
-    public Instance installModpack(
-            ModrinthProject project
-    ) throws Exception {
-
+    public Instance installModpack(ModrinthProject project) throws Exception {
         List<ModrinthVersion> versions = client.getVersions(project.getProjectId());
-
         if (versions == null || versions.isEmpty()) {
             throw new IOException("No versions found for modpack: " + project.getTitle());
         }
 
         ModrinthVersion selectedVersion = findModpackVersion(versions);
-
         if (selectedVersion == null) {
-            throw new IOException(
-                    "No .mrpack file found for modpack: " + project.getTitle()
-            );
+            throw new IOException("No .mrpack file found for modpack: " + project.getTitle());
         }
 
         ModrinthFile file = findMrpackFile(selectedVersion);
-
-        Path tempFile = Files.createTempFile(
-                "vanta-modpack-",
-                ".mrpack"
-        );
+        Path tempFile = Files.createTempFile("vanta-modpack-", ".mrpack");
 
         try {
-            DownloadUtil.downloadFile(
-                    file.getUrl(),
-                    tempFile
-            );
-
+            DownloadUtil.downloadFile(file.getUrl(), tempFile);
             return MrpackInstaller.importMrpack(tempFile);
-
         } finally {
             Files.deleteIfExists(tempFile);
         }
     }
 
-    private ModrinthVersion findModpackVersion(
-            List<ModrinthVersion> versions
-    ) {
-
+    private ModrinthVersion findModpackVersion(List<ModrinthVersion> versions) {
         for (ModrinthVersion version : versions) {
             if (findMrpackFile(version) != null) {
                 return version;
             }
         }
-
         return null;
     }
 
-    private ModrinthFile findMrpackFile(
-            ModrinthVersion version
-    ) {
-
+    private ModrinthFile findMrpackFile(ModrinthVersion version) {
         if (version == null || version.getFiles() == null) {
             return null;
         }
@@ -181,8 +132,7 @@ public class ModrinthContentService {
             if (file == null || file.getFilename() == null) {
                 continue;
             }
-
-            if (file.getFilename().toLowerCase().endsWith(".mrpack")) {
+            if (file.getFilename().toLowerCase(Locale.ROOT).endsWith(".mrpack")) {
                 return file;
             }
         }
@@ -190,4 +140,3 @@ public class ModrinthContentService {
         return null;
     }
 }
-
