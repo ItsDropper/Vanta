@@ -270,13 +270,11 @@
     -fx-border-color: rgba(190, 220, 255, 0.18);
     -fx-border-radius: 13px;
     -fx-border-width: 1px;
-    -fx-clip: null;
 }
 .winter-alya-artwork-placeholder {
     -fx-text-fill: #B6CBE0;
     -fx-font-family: "Geist SemiBold";
     -fx-font-size: 13px;
-    -fx-letter-spacing: 2px;
 }
 .winter-alya-banner {
     -fx-opacity: 0.30;
