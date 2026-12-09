@@ -17,9 +17,9 @@ import java.util.WeakHashMap;
 /**
  * Central launcher appearance state.
  *
- * Theme colors are exposed as JavaFX looked-up colors so the same theme
- * reaches the launcher shell, every view, cards, controls, overlays and
- * popup-style components.
+ * Theme colors are exposed as JavaFX looked-up colors. Installed packages are
+ * data-only, validated and cached; component styling is keyed by stable Vanta IDs
+ * or shared semantic control roles. No theme package code is executed.
  */
 public final class ThemeManager {
 
