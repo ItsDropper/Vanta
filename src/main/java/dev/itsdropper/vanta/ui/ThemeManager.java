@@ -376,6 +376,10 @@ public final class ThemeManager {
         return getString("themePreset", DEFAULT_THEME);
     }
 
+    public static boolean isWinterAlyaActive() {
+        return "Winter Alya".equals(loadThemeName());
+    }
+
     public static void saveThemeName(String name) {
         if (THEMES.containsKey(name) || loadInstalledThemes().containsKey(name)) {
             setString("themePreset", name);
