@@ -47,6 +47,7 @@ public final class ThemeManager {
     private static final Map<Node, String> COMPONENT_IDS = new WeakHashMap<>();
     private static final Map<Node, String> COMPONENT_BASE_STYLES = new WeakHashMap<>();
     private static final Map<Node, String> COMPONENT_BASE_TEXT = new WeakHashMap<>();
+    private static final Map<Node, String> APPLIED_TEXT_OVERRIDES = new WeakHashMap<>();
     private static final Map<Node, Double> COMPONENT_BASE_OPACITY = new WeakHashMap<>();
     private static final Map<Node, Boolean> COMPONENT_BASE_VISIBILITY = new WeakHashMap<>();
     private static final Map<Node, Boolean> COMPONENT_BASE_MANAGED = new WeakHashMap<>();
@@ -337,13 +338,21 @@ public final class ThemeManager {
         applyComponentStyle(node);
         ThemePackageService.LoadedTheme active = loadInstalledThemes().get(loadThemeName());
         if (node instanceof Labeled labeled) {
-            COMPONENT_BASE_TEXT.putIfAbsent(node, labeled.getText() == null ? "" : labeled.getText());
+            String previousOverride = APPLIED_TEXT_OVERRIDES.remove(node);
+            String baseText = COMPONENT_BASE_TEXT.get(node);
+            if (previousOverride != null && baseText != null
+                    && previousOverride.equals(labeled.getText())) {
+                labeled.setText(baseText);
+            }
             String nodeId = node.getId();
-            String original = COMPONENT_BASE_TEXT.get(node);
             String override = active == null || active.definition().textOverrides() == null || nodeId == null
                     ? null : active.definition().textOverrides().get(
                     "text." + nodeId.toLowerCase(java.util.Locale.ROOT));
-            labeled.setText(override == null ? original : override);
+            if (override != null) {
+                COMPONENT_BASE_TEXT.putIfAbsent(node, labeled.getText() == null ? "" : labeled.getText());
+                labeled.setText(override);
+                APPLIED_TEXT_OVERRIDES.put(node, override);
+            }
         }
         if (active != null && active.definition().componentStyles() != null) {
             for (String styleClass : node.getStyleClass()) {
