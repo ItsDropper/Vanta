@@ -171,6 +171,39 @@ public final class ThemeManager {
         installedCache = null;
     }
 
+    public static void saveCurrentAsTheme(String name) throws IOException {
+        if (name == null || name.isBlank() || name.trim().length() > 64) {
+            throw new IOException("Theme name must be between 1 and 64 characters.");
+        }
+        String id = name.trim().toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9._-]+", "-")
+                .replaceAll("^[.-]+|[.-]+$", "");
+        if (!id.matches("[a-z0-9][a-z0-9._-]{0,95}") || THEMES.containsKey(id)
+                || loadInstalledThemes().containsKey(id)) {
+            throw new IOException("That theme name is unavailable. Choose a different name.");
+        }
+        Theme base = loadTheme();
+        Map<String, String> colors = new LinkedHashMap<>();
+        colors.put("accent", loadAccent());
+        colors.put("background", loadCustomColor("customBackground", base.background()));
+        colors.put("surface", loadCustomColor("customSurface", base.surface()));
+        colors.put("surfaceRaised", loadCustomColor("customRaisedSurface", base.surfaceRaised()));
+        colors.put("surfaceHover", loadCustomColor("customHoverSurface", base.surfaceHover()));
+        colors.put("border", loadCustomColor("customBorder", base.border()));
+        colors.put("text", loadCustomColor("customText", base.text()));
+        colors.put("muted", loadCustomColor("customMuted", base.muted()));
+        colors.put("subtle", loadCustomColor("customSubtle", base.subtle()));
+        colors.put("danger", loadCustomColor("customDanger", base.danger()));
+        colors.put("success", loadCustomColor("customSuccess", base.success()));
+        ThemePackageService.ThemeDefinition definition = new ThemePackageService.ThemeDefinition(
+                ThemePackageService.FORMAT_VERSION, id, name.trim(),
+                "Custom theme created in Vanta.", "", colors, Map.of(), Map.of(), Map.of());
+        Files.createDirectories(THEME_DIRECTORY);
+        Path destination = THEME_DIRECTORY.resolve(id + ThemePackageService.FILE_EXTENSION);
+        ThemePackageService.write(definition, Map.of(), destination);
+        installedCache = null;
+    }
+
     public static boolean isBuiltIn(String id) {
         return THEMES.containsKey(id);
     }
