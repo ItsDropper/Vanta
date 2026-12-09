@@ -9,6 +9,8 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.Rectangle;
+import dev.itsdropper.vanta.ui.ThemeManager;
+import dev.itsdropper.vanta.ui.WinterAlyaArtwork;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -73,22 +75,27 @@ public final class CoverArt extends StackPane {
 
     public CoverArt(String seed, String loader) {
         getStyleClass().add("cover-art");
+        Image themePhoto = ThemeManager.isWinterAlyaActive() ? WinterAlyaArtwork.loadCoverImage() : null;
+        Image photo = themePhoto != null ? themePhoto : PHOTO;
+        boolean alyaArtwork = themePhoto != null;
         ImageView view;
-        if (PHOTO != null) {
-            view = new ImageView(PHOTO);
+        if (photo != null) {
+            view = new ImageView(photo);
             view.setSmooth(true);
             double[] crop = CROPS[Math.floorMod((seed == null ? "" : seed).hashCode(), CROPS.length)];
-            Runnable frame = () -> frame(view, crop);
+            Runnable frame = () -> frame(view, crop, photo);
             widthProperty().addListener((o, a, b) -> frame.run());
             heightProperty().addListener((o, a, b) -> frame.run());
             frame.run();
             // Each seed gets its own mood so repeated crops do not read as the same picture.
             int h = Math.floorMod((seed == null ? "" : seed).hashCode() / 7, 1000);
             javafx.scene.effect.ColorAdjust mood = new javafx.scene.effect.ColorAdjust();
-            mood.setHue(((h % 9) - 4) * 0.025);
-            mood.setBrightness(-0.04 - (h % 5) * 0.03);
-            mood.setSaturation(0.05 + (h % 4) * 0.06);
-            view.setEffect(mood);
+            if (!alyaArtwork) {
+                mood.setHue(((h % 9) - 4) * 0.025);
+                mood.setBrightness(-0.04 - (h % 5) * 0.03);
+                mood.setSaturation(0.05 + (h % 4) * 0.06);
+                view.setEffect(mood);
+            }
         } else {
             view = new ImageView(image(seed, loader));
             view.setSmooth(false);
@@ -99,7 +106,7 @@ public final class CoverArt extends StackPane {
         view.setMouseTransparent(true);
         getChildren().add(view);
 
-        int argb = PHOTO != null ? tint(LoaderTheme.key(loader)) : 0;
+        int argb = photo != null && !alyaArtwork ? tint(LoaderTheme.key(loader)) : 0;
         if (argb != 0) {
             Region wash = new Region();
             wash.setMouseTransparent(true);
@@ -118,11 +125,11 @@ public final class CoverArt extends StackPane {
         setMinSize(0, 0);
     }
 
-    private void frame(ImageView view, double[] crop) {
+    private void frame(ImageView view, double[] crop, Image photo) {
         double w = getWidth();
         double h = getHeight();
-        double iw = PHOTO.getWidth();
-        double ih = PHOTO.getHeight();
+        double iw = photo.getWidth();
+        double ih = photo.getHeight();
         if (w <= 0 || h <= 0) {
             view.setViewport(new javafx.geometry.Rectangle2D(0, 0, iw, ih));
             return;
