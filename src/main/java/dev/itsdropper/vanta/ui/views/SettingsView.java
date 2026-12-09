@@ -697,10 +697,15 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
                 return;
             }
             try {
+                if (selected.equals(ThemeManager.loadThemeName())) {
+                    ThemeManager.saveThemeName(ThemeManager.DEFAULT_THEME);
+                    accentColor = ThemeManager.loadAccent();
+                    applyAccent(accentColor);
+                    onAccentChanged.accept(accentColor);
+                }
                 ThemeManager.deleteTheme(selected);
                 themeBox.getItems().setAll(ThemeManager.getThemes().keySet().stream().sorted().toList());
                 themeBox.setValue(ThemeManager.DEFAULT_THEME);
-                ThemeManager.saveThemeName(ThemeManager.DEFAULT_THEME);
                 accentColor = ThemeManager.loadAccent();
                 applyAccent(accentColor);
                 onAccentChanged.accept(accentColor);
