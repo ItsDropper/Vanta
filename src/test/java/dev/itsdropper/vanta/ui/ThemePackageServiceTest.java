@@ -15,6 +15,20 @@ class ThemePackageServiceTest {
     Path temporaryDirectory;
 
     @Test
+    void builtInVantaUsesTheOriginalBlueIdentity() {
+        assertEquals("#0F6BFF", ThemeManager.getTheme("Vanta").accent());
+        assertEquals("#0C0D0F", ThemeManager.getTheme("Vanta").background());
+    }
+
+    @Test
+    void winterAlyaIsAnImageFreeBuiltInPreset() {
+        ThemeManager.Theme theme = ThemeManager.getTheme("Winter Alya");
+        assertEquals("#0F6BFF", theme.accent());
+        assertEquals("#07111F", theme.background());
+        assertEquals("#F1F7FF", theme.text());
+    }
+
+    @Test
     void writesAndReadsDeclarativeThemePackage() throws Exception {
         var definition = new ThemePackageService.ThemeDefinition(
                 ThemePackageService.FORMAT_VERSION,
