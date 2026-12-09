@@ -45,6 +45,54 @@ jobs:
           screenshots=(build/ui-screenshots/[0-9][0-9]-*.png)
           test "${#screenshots[@]}" -eq 13
           test -s build/ui-screenshots/index.md
+          grep -qx 'Winter Alya' <(head -n 1 build/ui-screenshots/capture-theme.txt | sed 's/^Winter Alya$/Winter Alya/')
+          grep -q '^Accent: #0F6BFF          test -s build/ui-screenshots/overview.png
+          for screenshot in "${screenshots[@]}"; do
+            test -s "$screenshot"
+            test "$(stat -c%s "$screenshot")" -gt 12000
+          done
+          test "$(sha256sum "${screenshots[@]}" | awk '{print $1}' | sort -u | wc -l)" -eq 13
+          additional_screenshots=(build/ui-screenshots/additional/[0-9][0-9]-*.png)
+          test "${#additional_screenshots[@]}" -eq 16
+          test -s build/ui-screenshots/additional/index.md
+          test -s build/ui-screenshots/additional/overview.png
+          test -s build/ui-screenshots/additional/25-instance-creation-progress.png
+          for screenshot in "${additional_screenshots[@]}"; do
+            test -s "$screenshot"
+            test "$(stat -c%s "$screenshot")" -gt 12000
+          done
+          test "$(sha256sum "${additional_screenshots[@]}" | awk '{print $1}' | sort -u | wc -l)" -eq 16
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+
+          groups = [
+              (Path("build/ui-screenshots"), 13),
+              (Path("build/ui-screenshots/additional"), 16),
+          ]
+          for directory, expected_count in groups:
+              files = sorted(directory.glob("[0-9][0-9]-*.png"))
+              if len(files) != expected_count:
+                  raise SystemExit(
+                      f"{directory}: expected {expected_count} screenshots, found {len(files)}"
+                  )
+              for path in files:
+                  header = path.read_bytes()[:24]
+                  if header[:8] != b"\x89PNG\r\n\x1a\n":
+                      raise SystemExit(f"{path.name} is not a PNG")
+                  width, height = struct.unpack(">II", header[16:24])
+                  if (width, height) != (1440, 900):
+                      raise SystemExit(f"{path.name}: expected 1440x900, got {width}x{height}")
+          PY
+      - name: Publish screenshots and capture diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-ui-screenshots
+          path: build/ui-screenshots/
+          if-no-files-found: warn
+          retention-days: 14
+ build/ui-screenshots/capture-theme.txt
           test -s build/ui-screenshots/overview.png
           for screenshot in "${screenshots[@]}"; do
             test -s "$screenshot"
