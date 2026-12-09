@@ -800,11 +800,11 @@ public class ModsView extends VBox {
         return switch (type) {
 
             case ALL ->
-                    name.endsWith(".jar") || name.toLowerCase().endsWith(".jar.disabled") || name.endsWith(".zip");
+                    name.endsWith(".jar") || name.endsWith(".jar.disabled") || name.endsWith(".zip");
 
             case MODS ->
                     name.endsWith(".jar")
-                            || name.toLowerCase().endsWith(".jar.disabled");
+                            || name.endsWith(".jar.disabled");
 
             case RESOURCE_PACKS, SHADERS ->
                     name.endsWith(".zip");
@@ -879,7 +879,7 @@ public class ModsView extends VBox {
         );
 
         boolean disabled =
-                filename.toLowerCase().endsWith(".jar.disabled");
+                filename.toLowerCase(java.util.Locale.ROOT).endsWith(".jar.disabled");
 
         javafx.scene.control.ToggleButton toggleButton =
                 new javafx.scene.control.ToggleButton();
@@ -1250,7 +1250,7 @@ public class ModsView extends VBox {
                         : file.getParent()
                                 .getFileName()
                                 .toString()
-                                .toLowerCase();
+                                .toLowerCase(java.util.Locale.ROOT);
 
         String typeName;
 
@@ -1676,7 +1676,7 @@ public class ModsView extends VBox {
 
             String name =
                     entry.getName()
-                            .toLowerCase();
+                            .toLowerCase(java.util.Locale.ROOT);
 
             if (name.endsWith(".png")) {
 
@@ -1796,9 +1796,9 @@ public class ModsView extends VBox {
             String name = file.getFileName().toString();
             Path target;
 
-            if (name.toLowerCase().endsWith(".jar.disabled")) {
+            if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".jar.disabled")) {
                 target = file.resolveSibling(
-                        name.substring(0, name.length() - ".DISABLED".length())
+                        name.substring(0, name.length() - ".disabled".length())
                 );
             } else {
                 target = file.resolveSibling(name + ".DISABLED");
@@ -1906,10 +1906,10 @@ public class ModsView extends VBox {
     ) {
 
         String lower =
-                filename.toLowerCase();
+                filename.toLowerCase(java.util.Locale.ROOT);
 
         if (lower.endsWith(".jar.disabled")) {
-            return filename.substring(0, filename.length() - ".jar.DISABLED".length());
+            return filename.substring(0, filename.length() - ".jar.disabled".length());
         }
         if (lower.endsWith(".jar")
                 || lower.endsWith(".zip")) {
