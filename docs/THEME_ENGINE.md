@@ -56,3 +56,12 @@ When a component ID is renamed or removed, stale overrides are ignored safely. U
 - Package content is local and offline. Theme loading never executes package content or performs network requests.
 - Image bytes remain inside the package and are only exposed through declared image slots.
 - Theme application must not alter accounts, instances, launch configuration or other non-appearance settings.
+
+## Winter Alya artwork resources
+
+The Appearance page has a dedicated Winter Alya artwork composition. Keep theme artwork in the classpath resource directory:
+
+- `src/main/resources/images/themes/winter-alya-portrait.png` — transparent character portrait used in the Appearance feature panel.
+- `src/main/resources/images/themes/winter-alya-banner.png` — optional wide image with its own background; rendered as a subtle backing layer behind the portrait.
+
+The runtime looks up these exact resource names through `WinterAlyaArtwork`. If the optional banner is absent, the portrait is still rendered on the theme's navy surface. Artwork is bundled locally; no remote image requests are made.
