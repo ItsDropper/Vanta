@@ -6,6 +6,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Labeled;
 import javafx.scene.paint.Color;
+import javafx.geometry.Insets;
+import javafx.scene.layout.Region;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -45,6 +47,10 @@ public final class ThemeManager {
     private static final Map<Node, String> COMPONENT_IDS = new WeakHashMap<>();
     private static final Map<Node, String> COMPONENT_BASE_STYLES = new WeakHashMap<>();
     private static final Map<Node, String> COMPONENT_BASE_TEXT = new WeakHashMap<>();
+    private static final Map<Node, Double> COMPONENT_BASE_OPACITY = new WeakHashMap<>();
+    private static final Map<Node, Boolean> COMPONENT_BASE_VISIBILITY = new WeakHashMap<>();
+    private static final Map<Node, Boolean> COMPONENT_BASE_MANAGED = new WeakHashMap<>();
+    private static final Map<Node, Insets> COMPONENT_BASE_PADDING = new WeakHashMap<>();
     private static volatile Map<String, ThemePackageService.LoadedTheme> installedCache;
     private static final Path THEME_DIRECTORY =
             dev.itsdropper.vanta.launcher.MinecraftLocator.getVantaDirectory().resolve("themes");
@@ -274,16 +280,43 @@ public final class ThemeManager {
         ThemePackageService.LoadedTheme active = loadInstalledThemes().get(loadThemeName());
         if (id == null || active == null || active.definition().componentStyles() == null) return;
         ThemePackageService.ComponentStyle style = active.definition().componentStyles().get(id);
-        if (style == null) return;
+        if (style != null) applyStyle(node, style);
+    }
+
+    private static void applyStyle(Node node, ThemePackageService.ComponentStyle style) {
         StringBuilder css = new StringBuilder(COMPONENT_BASE_STYLES.getOrDefault(node, ""));
         if (style.background() != null) css.append("-fx-background-color:").append(style.background()).append(';');
         if (style.foreground() != null) css.append("-fx-text-fill:").append(style.foreground()).append(';');
         if (style.border() != null) css.append("-fx-border-color:").append(style.border()).append(';');
         if (style.radius() != null) css.append("-fx-background-radius:").append(style.radius()).append("px;");
+        if (style.fontSize() != null) css.append("-fx-font-size:").append(style.fontSize()).append("px;");
+        if (style.fontFamily() != null) css.append("-fx-font-family:'").append(style.fontFamily()).append("';");
+        if (style.padding() != null) css.append("-fx-padding:").append(style.padding()).append("px;");
         node.setStyle(css.toString());
+        if (style.opacity() != null) node.setOpacity(style.opacity());
+        if (style.visible() != null) {
+            node.setVisible(style.visible());
+            node.setManaged(style.visible());
+        }
+    }
+
+    private static void restoreComponentBaseProperties(Node node) {
+        COMPONENT_BASE_OPACITY.putIfAbsent(node, node.getOpacity());
+        COMPONENT_BASE_VISIBILITY.putIfAbsent(node, node.isVisible());
+        COMPONENT_BASE_MANAGED.putIfAbsent(node, node.isManaged());
+        if (node instanceof Region region) {
+            COMPONENT_BASE_PADDING.putIfAbsent(node, region.getPadding());
+        }
+        node.setOpacity(COMPONENT_BASE_OPACITY.get(node));
+        node.setVisible(COMPONENT_BASE_VISIBILITY.get(node));
+        node.setManaged(COMPONENT_BASE_MANAGED.get(node));
+        if (node instanceof Region region) {
+            region.setPadding(COMPONENT_BASE_PADDING.get(node));
+        }
     }
 
     private static void applyComponentStylesRecursively(Node node) {
+        restoreComponentBaseProperties(node);
         if (!COMPONENT_IDS.containsKey(node)) {
             String explicitId = node.getId();
             if (explicitId != null && !explicitId.isBlank()
@@ -314,16 +347,7 @@ public final class ThemeManager {
                 };
                 ThemePackageService.ComponentStyle style =
                         active.definition().componentStyles().get(stableId);
-                if (style != null) {
-                    String base = COMPONENT_BASE_STYLES.computeIfAbsent(node,
-                            ignored -> node.getStyle() == null ? "" : node.getStyle());
-                    StringBuilder css = new StringBuilder(base);
-                    if (style.background() != null) css.append("-fx-background-color:").append(style.background()).append(';');
-                    if (style.foreground() != null) css.append("-fx-text-fill:").append(style.foreground()).append(';');
-                    if (style.border() != null) css.append("-fx-border-color:").append(style.border()).append(';');
-                    if (style.radius() != null) css.append("-fx-background-radius:").append(style.radius()).append("px;");
-                    node.setStyle(css.toString());
-                }
+                if (style != null) applyStyle(node, style);
             }
         }
         if (node instanceof Parent parent) {
