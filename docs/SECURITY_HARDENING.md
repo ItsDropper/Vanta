@@ -12,6 +12,8 @@ not a penetration-test certification.
   (`settings.json`, `instance.json`, or `.installing`), including case variants.
 - Modpack paths reject Windows alternate data stream syntax, reserved device
   names, traversal components, trailing dots/spaces, and invalid path segments.
+- Modrinth mod, resource-pack, shader-pack, and data-pack artifacts are verified against published SHA-512 hashes, with SHA-1 also checked when supplied, before staged files are published. Tracked mods are revalidated before same-version reuse.
+- Forge Maven metadata and installer artifacts are checked against their Maven SHA-1 sidecars; Forge metadata XML parsing disables DTDs and external entities.
 - Modrinth index parsing is bounded to 4 MiB.
 - Modpack file declarations and archive entries are bounded to 100,000.
 - Override extraction enforces 512 MiB per file and 2 GiB aggregate expanded
@@ -48,8 +50,6 @@ updater does not automatically protect this bootstrap path.
 - Add dependency vulnerability scanning, Java SAST, and release SBOM generation.
 - Apply bounded download sizes and strict HTTPS/redirect policy to the shared
   download service, preserving explicitly documented exceptions if any.
-- Verify Modrinth file hashes for mod/resource/shader/data-pack installation
-  where the API model currently discards hash metadata.
 - Add a clear UI warning that Minecraft RCON is unencrypted and recommend
   restricting it to trusted networks or encrypted tunnels.
 
