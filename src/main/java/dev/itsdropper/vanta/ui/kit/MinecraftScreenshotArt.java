@@ -5,6 +5,8 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.Rectangle;
 import javafx.geometry.Rectangle2D;
+import dev.itsdropper.vanta.ui.ThemeManager;
+import dev.itsdropper.vanta.ui.WinterAlyaArtwork;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -48,7 +50,8 @@ public final class MinecraftScreenshotArt extends StackPane {
         fallback = new CoverArt(profileId == null ? "Minecraft" : profileId, "fabric");
         fallback.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
 
-        image = IMAGE_CACHE.computeIfAbsent(
+        Image alyaArtwork = ThemeManager.isWinterAlyaActive() ? WinterAlyaArtwork.loadCoverImage() : null;
+        image = alyaArtwork != null ? alyaArtwork : IMAGE_CACHE.computeIfAbsent(
                 url,
                 source -> new Image(source, 1280, 720, true, true, true)
         );

@@ -1,1 +1,31 @@
-/* vanta.css: to be rewritten on the new design system (see tokens.css, base.css, utilities.css). */
+/* Cross-cutting theme variants. Keep the default Vanta appearance unchanged. */
+
+.winter-alya .primary-button {
+    -fx-background-color: linear-gradient(to bottom, #237EFF, #0F6BFF);
+    -fx-border-color: rgba(190, 225, 255, 0.34);
+    -fx-border-width: 1px;
+    -fx-border-radius: 9px;
+    -fx-background-radius: 9px;
+    -fx-effect: dropshadow(gaussian, rgba(73, 155, 255, 0.18), 12, 0.08, 0, 0);
+}
+
+.winter-alya .secondary-button {
+    -fx-border-color: rgba(153, 202, 244, 0.22);
+}
+
+.winter-alya .settings-theme-card,
+.winter-alya .settings-accent-card,
+.winter-alya .settings-presentation-card,
+.winter-alya .settings-glass-card,
+.winter-alya .settings-custom-palette-card {
+    -fx-border-color: rgba(125, 190, 245, 0.18);
+}
+
+.winter-alya .settings-info-label {
+    -fx-text-fill: #DCEEFF;
+}
+
+.winter-alya .accent-preview,
+.winter-alya .accent-swatch-dot {
+    -fx-effect: dropshadow(gaussian, rgba(126, 194, 255, 0.22), 8, 0.08, 0, 0);
+}
