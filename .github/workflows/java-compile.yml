@@ -301,7 +301,7 @@ jobs:
           }
           if ($process.ExitCode -ne 0) { throw "Vanta exited with code $($process.ExitCode)" }
           $screenshots = Get-ChildItem 'build/app-image-smoke/[0-9][0-9]-*.png' -ErrorAction SilentlyContinue
-          if ($screenshots.Count -ne 14) { throw "Expected 13 screenshots, found $($screenshots.Count)" }
+          if ($screenshots.Count -ne 13) { throw "Expected 13 screenshots, found $($screenshots.Count)" }
           if (!(Test-Path 'build/app-image-smoke/index.md')) { throw 'Missing screenshot index' }
           if (!(Test-Path 'build/app-image-smoke/overview.png')) { throw 'Missing screenshot overview' }
 
@@ -379,7 +379,7 @@ jobs:
           }
           if ($process.ExitCode -ne 0) { throw "Vanta exited with code $($process.ExitCode)" }
           $screenshots = Get-ChildItem 'build/app-image-smoke/[0-9][0-9]-*.png' -ErrorAction SilentlyContinue
-          if ($screenshots.Count -ne 14) { throw "Expected 13 screenshots, found $($screenshots.Count)" }
+          if ($screenshots.Count -ne 13) { throw "Expected 13 screenshots, found $($screenshots.Count)" }
           if (!(Test-Path 'build/app-image-smoke/index.md')) { throw 'Missing screenshot index' }
           if (!(Test-Path 'build/app-image-smoke/overview.png')) { throw 'Missing screenshot overview' }
 
