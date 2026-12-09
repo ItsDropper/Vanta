@@ -420,6 +420,7 @@ public final class ThemeManager {
         boolean glassEnabled = LauncherSettings.isGlassUiEnabled();
         toggleStyleClass(node, "glass-ui", glassEnabled);
         toggleStyleClass(node, "ambient-ui", LauncherSettings.isAmbientSceneEnabled());
+        toggleStyleClass(node, "winter-alya", "Winter Alya".equals(loadThemeName()));
 
         // Read appearance settings once. Applying a theme is on the UI path
         // and can happen for many popups; repeated disk reads here add latency.
