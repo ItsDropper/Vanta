@@ -1,12 +1,17 @@
 package dev.itsdropper.vanta.ui;
 
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.paint.Color;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.WeakHashMap;
 
 /**
  * Central launcher appearance state.
@@ -36,6 +41,9 @@ public final class ThemeManager {
     ) {}
 
     private static final Map<String, Theme> THEMES = new LinkedHashMap<>();
+    private static final Map<Node, String> COMPONENT_IDS = new WeakHashMap<>();
+    private static final Path THEME_DIRECTORY =
+            dev.itsdropper.vanta.launcher.MinecraftLocator.getVantaDirectory().resolve("themes");
 
     static {
         VantaFonts.ensureLoaded();
@@ -76,11 +84,128 @@ public final class ThemeManager {
     }
 
     public static Map<String, Theme> getThemes() {
-        return Map.copyOf(THEMES);
+        Map<String, Theme> result = new LinkedHashMap<>(THEMES);
+        for (ThemePackageService.LoadedTheme installed : loadInstalledThemes().values()) {
+            result.put(installed.definition().id(), toTheme(installed.definition()));
+        }
+        return Map.copyOf(result);
     }
 
     public static Theme getTheme(String name) {
-        return THEMES.getOrDefault(name, THEMES.get(DEFAULT_THEME));
+        Theme builtIn = THEMES.get(name);
+        if (builtIn != null) return builtIn;
+        ThemePackageService.LoadedTheme installed = loadInstalledThemes().get(name);
+        return installed == null ? THEMES.get(DEFAULT_THEME) : toTheme(installed.definition());
+    }
+
+    private static Theme toTheme(ThemePackageService.ThemeDefinition definition) {
+        Map<String, String> colors = definition.colors() == null ? Map.of() : definition.colors();
+        Theme fallback = THEMES.get(DEFAULT_THEME);
+        return new Theme(definition.name(),
+                colors.getOrDefault("accent", fallback.accent()),
+                colors.getOrDefault("background", fallback.background()),
+                colors.getOrDefault("surface", fallback.surface()),
+                colors.getOrDefault("surfaceRaised", fallback.surfaceRaised()),
+                colors.getOrDefault("surfaceHover", fallback.surfaceHover()),
+                colors.getOrDefault("border", fallback.border()),
+                colors.getOrDefault("text", fallback.text()),
+                colors.getOrDefault("muted", fallback.muted()),
+                colors.getOrDefault("subtle", fallback.subtle()),
+                colors.getOrDefault("danger", fallback.danger()),
+                colors.getOrDefault("success", fallback.success()));
+    }
+
+    public static Map<String, ThemePackageService.LoadedTheme> loadInstalledThemes() {
+        Map<String, ThemePackageService.LoadedTheme> installed = new LinkedHashMap<>();
+        if (!Files.isDirectory(THEME_DIRECTORY)) return Map.of();
+        try (var files = Files.list(THEME_DIRECTORY)) {
+            files.filter(path -> path.getFileName().toString().endsWith(ThemePackageService.FILE_EXTENSION))
+                    .limit(128).forEach(path -> {
+                        try {
+                            ThemePackageService.LoadedTheme loaded = ThemePackageService.read(path);
+                            installed.put(loaded.definition().id(), loaded);
+                        } catch (IOException ignored) {
+                            // A damaged user package must not prevent Vanta from starting.
+                        }
+                    });
+        } catch (IOException ignored) {
+            return Map.of();
+        }
+        return Map.copyOf(installed);
+    }
+
+    public static void installTheme(Path source) throws IOException {
+        ThemePackageService.LoadedTheme loaded = ThemePackageService.read(source);
+        Files.createDirectories(THEME_DIRECTORY);
+        Path destination = THEME_DIRECTORY.resolve(
+                loaded.definition().id() + ThemePackageService.FILE_EXTENSION).normalize();
+        if (!destination.getParent().equals(THEME_DIRECTORY.normalize())) {
+            throw new IOException("Invalid theme package identifier.");
+        }
+        if (Files.exists(destination)) throw new IOException("A theme with this ID is already installed.");
+        ThemePackageService.write(loaded.definition(), loaded.assets(), destination);
+    }
+
+    public static void exportTheme(String themeId, Path destination) throws IOException {
+        ThemePackageService.LoadedTheme installed = loadInstalledThemes().get(themeId);
+        if (installed == null) throw new IOException("Only installed custom themes can be exported.");
+        ThemePackageService.write(installed.definition(), installed.assets(), destination);
+    }
+
+    public static void deleteTheme(String themeId) throws IOException {
+        if (themeId == null || THEMES.containsKey(themeId)) {
+            throw new IOException("Built-in themes cannot be deleted.");
+        }
+        if (themeId.equals(loadThemeName())) {
+            throw new IOException("Select another theme before deleting the active theme.");
+        }
+        Path target = THEME_DIRECTORY.resolve(themeId + ThemePackageService.FILE_EXTENSION).normalize();
+        if (!target.getParent().equals(THEME_DIRECTORY.normalize())) throw new IOException("Invalid theme ID.");
+        if (!Files.deleteIfExists(target)) throw new IOException("Theme is not installed.");
+    }
+
+    public static boolean isBuiltIn(String id) {
+        return THEMES.containsKey(id);
+    }
+
+    public static void registerComponent(Node node, String stableId) {
+        if (node == null || stableId == null || !stableId.matches("[a-z0-9][a-z0-9._-]{0,95}")) return;
+        COMPONENT_IDS.put(node, stableId);
+        applyComponentStyle(node);
+    }
+
+    public static String text(String stableId, String fallback) {
+        ThemePackageService.LoadedTheme active = loadInstalledThemes().get(loadThemeName());
+        if (active == null || active.definition().textOverrides() == null) return fallback;
+        return active.definition().textOverrides().getOrDefault(stableId, fallback);
+    }
+
+    public static byte[] image(String stableSlotId) {
+        ThemePackageService.LoadedTheme active = loadInstalledThemes().get(loadThemeName());
+        if (active == null || active.definition().imageSlots() == null) return null;
+        String path = active.definition().imageSlots().get(stableSlotId);
+        return path == null ? null : active.assets().get(path);
+    }
+
+    private static void applyComponentStyle(Node node) {
+        String id = COMPONENT_IDS.get(node);
+        ThemePackageService.LoadedTheme active = loadInstalledThemes().get(loadThemeName());
+        if (id == null || active == null || active.definition().componentStyles() == null) return;
+        ThemePackageService.ComponentStyle style = active.definition().componentStyles().get(id);
+        if (style == null) return;
+        StringBuilder css = new StringBuilder(node.getStyle() == null ? "" : node.getStyle());
+        if (style.background() != null) css.append("-fx-background-color:").append(style.background()).append(';');
+        if (style.foreground() != null) css.append("-fx-text-fill:").append(style.foreground()).append(';');
+        if (style.border() != null) css.append("-fx-border-color:").append(style.border()).append(';');
+        if (style.radius() != null) css.append("-fx-background-radius:").append(style.radius()).append("px;");
+        node.setStyle(css.toString());
+    }
+
+    private static void applyComponentStylesRecursively(Node node) {
+        applyComponentStyle(node);
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) applyComponentStylesRecursively(child);
+        }
     }
 
     public static String loadThemeName() {
@@ -88,7 +213,15 @@ public final class ThemeManager {
     }
 
     public static void saveThemeName(String name) {
-        if (THEMES.containsKey(name)) setString("themePreset", name);
+        if (THEMES.containsKey(name) || loadInstalledThemes().containsKey(name)) {
+            setString("themePreset", name);
+            clearCustomColors();
+            clearAccent();
+        }
+    }
+
+    public static void clearAccent() {
+        LauncherSettings.updateSettings(properties -> properties.remove("accentColor"));
     }
 
     public static Theme loadTheme() {
@@ -186,6 +319,7 @@ public final class ThemeManager {
                 // not reliably type custom inline lookup properties as Paint.
                 "-fx-background-color: " + (glassEnabled ? glassWindow : background) + ";"
         );
+        applyComponentStylesRecursively(node);
     }
 
     private static void toggleStyleClass(Node node, String styleClass, boolean enabled) {
@@ -222,7 +356,7 @@ public final class ThemeManager {
     }
 
     public static void applyTheme(Node node, String themeName) {
-        if (!THEMES.containsKey(themeName)) return;
+        if (!getThemes().containsKey(themeName)) return;
         saveThemeName(themeName);
         apply(node, loadAccent());
     }
