@@ -1,5 +1,7 @@
 package dev.itsdropper.vanta.ui.components;
 
+import dev.itsdropper.vanta.ui.ThemeManager;
+
 import dev.itsdropper.vanta.ui.Localization;
 import javafx.scene.Node;
 import javafx.geometry.Insets;
@@ -154,6 +156,13 @@ public class Sidebar extends VBox {
         getChildren().add(
                 spacer
         );
+
+        if (ThemeManager.isWinterAlyaActive()) {
+            Label winterEdition = new Label("❄  WINTER ALYA");
+            winterEdition.getStyleClass().add("sidebar-winter-edition");
+            winterEdition.setAccessibleText("Winter Alya theme");
+            getChildren().add(winterEdition);
+        }
 
         addButton(Page.EXPERIMENTAL);
         addButton(Page.SETTINGS);
