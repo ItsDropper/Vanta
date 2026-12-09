@@ -17,7 +17,7 @@ import java.util.Properties;
  */
 public final class ThemeManager {
 
-    public static final String DEFAULT_ACCENT = "#EBB54A";
+    public static final String DEFAULT_ACCENT = "#0F6BFF";
     public static final String DEFAULT_THEME = "Vanta";
 
     public record Theme(
@@ -39,7 +39,7 @@ public final class ThemeManager {
 
     static {
         VantaFonts.ensureLoaded();
-        register(new Theme("Vanta", "#EBB54A", "#0C0D0F", "#131416", "#1A1B1E", "#232428", "#2B2C31",
+        register(new Theme("Vanta", "#0F6BFF", "#0C0D0F", "#131416", "#1A1B1E", "#232428", "#2B2C31",
                 "#ECEAE4", "#A3A19A", "#85837C", "#EF6B6B", "#4FCB8E"));
         register(new Theme("Midnight", "#7C9CFF", "#090B12", "#121622", "#181E2C", "#222A3A", "#2B3447",
                 "#F2F5FF", "#8994AA", "#646F84", "#EF8C98", "#69D9A2"));
