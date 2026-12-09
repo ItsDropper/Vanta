@@ -207,6 +207,7 @@ public final class ThemePackageService {
         }
 
         Map<String, String> colors = definition.colors() == null ? Map.of() : definition.colors();
+        if (colors.size() > COLOR_KEYS.size()) throw new IOException("Theme contains too many color tokens.");
         for (Map.Entry<String, String> color : colors.entrySet()) {
             if (!COLOR_KEYS.contains(color.getKey()) || !ThemeManager.isValidAccent(color.getValue())) {
                 throw new IOException("Theme contains an unsupported color token: " + color.getKey());
@@ -215,6 +216,7 @@ public final class ThemePackageService {
 
         Map<String, ComponentStyle> styles =
                 definition.componentStyles() == null ? Map.of() : definition.componentStyles();
+        if (styles.size() > 512) throw new IOException("Theme contains too many component overrides.");
         for (Map.Entry<String, ComponentStyle> entry : styles.entrySet()) {
             requireIdentifier(entry.getKey(), "component ID");
             ComponentStyle style = entry.getValue();
@@ -246,6 +248,7 @@ public final class ThemePackageService {
         }
 
         Map<String, String> text = definition.textOverrides() == null ? Map.of() : definition.textOverrides();
+        if (text.size() > 512) throw new IOException("Theme contains too many text overrides.");
         for (Map.Entry<String, String> entry : text.entrySet()) {
             requireIdentifier(entry.getKey(), "text ID");
             if (entry.getValue() == null || entry.getValue().length() > 2048) {
@@ -254,6 +257,7 @@ public final class ThemePackageService {
         }
 
         Map<String, String> images = definition.imageSlots() == null ? Map.of() : definition.imageSlots();
+        if (images.size() > MAX_ENTRIES - 1) throw new IOException("Theme contains too many image slots.");
         Map<String, byte[]> availableAssets = assets == null ? Map.of() : assets;
         for (Map.Entry<String, String> image : images.entrySet()) {
             requireIdentifier(image.getKey(), "image slot ID");
@@ -278,6 +282,9 @@ public final class ThemePackageService {
                 throw new IOException("Theme assets exceed the 32 MiB package limit.");
             }
             validateImage(asset.getKey(), asset.getValue());
+        }
+        if (GSON.toJson(definition).getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_JSON_BYTES) {
+            throw new IOException("Theme manifest exceeds the 1 MiB limit.");
         }
     }
 
