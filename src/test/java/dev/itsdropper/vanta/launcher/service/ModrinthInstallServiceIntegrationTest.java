@@ -82,7 +82,9 @@ class ModrinthInstallServiceIntegrationTest {
     private byte[] modJar(String modId, String version) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (JarOutputStream jar = new JarOutputStream(bytes)) {
-            jar.putNextEntry(new JarEntry("fabric.mod.json"));
+            JarEntry metadata = new JarEntry("fabric.mod.json");
+            metadata.setTime(0L);
+            jar.putNextEntry(metadata);
             jar.write(("{\"schemaVersion\":1,\"id\":\"" + modId
                     + "\",\"version\":\"" + version + "\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             jar.closeEntry();
