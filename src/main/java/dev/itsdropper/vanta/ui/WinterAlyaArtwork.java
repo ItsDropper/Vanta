@@ -16,6 +16,8 @@ public final class WinterAlyaArtwork {
     public static final String RESOURCE_DIRECTORY = "/images/themes/";
     public static final String PORTRAIT_RESOURCE = RESOURCE_DIRECTORY + "winter-alya-portrait.png";
     public static final String BANNER_RESOURCE = RESOURCE_DIRECTORY + "winter-alya-banner.png";
+    /** Original upload name accepted so mobile users do not need to rename the banner. */
+    public static final String BANNER_UPLOAD_RESOURCE = RESOURCE_DIRECTORY + "file_0000000086ec82109a1dc3776d18c3cc.png";
 
     private WinterAlyaArtwork() {}
 
@@ -26,7 +28,7 @@ public final class WinterAlyaArtwork {
         artwork.setPrefSize(220, 250);
         artwork.setMaxSize(240, 270);
 
-        ImageView banner = image(BANNER_RESOURCE);
+        ImageView banner = firstAvailableImage(BANNER_RESOURCE, BANNER_UPLOAD_RESOURCE);
         if (banner != null) {
             banner.setFitWidth(220);
             banner.setFitHeight(250);
@@ -71,6 +73,14 @@ public final class WinterAlyaArtwork {
         hero.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(copy, javafx.scene.layout.Priority.ALWAYS);
         return hero;
+    }
+
+    private static ImageView firstAvailableImage(String... resources) {
+        for (String resource : resources) {
+            ImageView candidate = image(resource);
+            if (candidate != null) return candidate;
+        }
+        return null;
     }
 
     private static ImageView image(String resource) {
