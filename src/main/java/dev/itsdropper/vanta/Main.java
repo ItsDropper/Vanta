@@ -110,6 +110,20 @@ public class Main extends Application {
             outputDirectory = Path.of(arguments.get(captureArgument + 1));
         }
 
+        // CI screenshots are a deterministic visual review of Winter Alya,
+        // independent of the first-run Vanta default and any local appearance state.
+        ThemeManager.saveThemeName("Winter Alya");
+        ThemeManager.saveAccent(ThemeManager.DEFAULT_ACCENT);
+        ThemeManager.clearCustomColors();
+        try {
+            java.nio.file.Files.createDirectories(outputDirectory);
+            java.nio.file.Files.writeString(outputDirectory.resolve("capture-theme.txt"),
+                    "Winter Alya\\nAccent: " + ThemeManager.DEFAULT_ACCENT + "\\n");
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException("Could not prepare deterministic screenshot theme.", failure);
+        }
+        System.out.println("UI screenshot theme: " + ThemeManager.loadThemeName());
+
         LauncherView launcher = new LauncherView(stage, () -> {}, true);
         Scene scene = new Scene(launcher.getRoot(), WINDOW_WIDTH, WINDOW_HEIGHT);
         scene.setFill(Color.web("#0B0D12"));
