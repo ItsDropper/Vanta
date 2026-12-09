@@ -57,6 +57,7 @@ import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class ModsView extends VBox {
 
@@ -75,7 +76,19 @@ public class ModsView extends VBox {
     private final Button updateModsButton;
     private final ModrinthService modrinthService = new ModrinthService();
     private final AtomicBoolean updateOperationRunning = new AtomicBoolean();
+    private final AtomicLong contentLoadGeneration = new AtomicLong();
+    private final PauseTransition searchDebounce = new PauseTransition(javafx.util.Duration.millis(180));
+    private Map<Path, Long> contentFileSizes = Map.of();
     private List<ModUpdate> pendingModUpdates = List.of();
+
+    private record ProfileBannerInfo(String title, String details, Set<String> managedFilenames) {}
+
+    private record ContentScanResult(
+            List<Path> files,
+            Map<String, InstalledModRecord> managedMods,
+            Map<Path, Long> fileSizes,
+            ProfileBannerInfo profileBanner
+    ) {}
 
     private ContentType selectedType;
 
@@ -144,9 +157,10 @@ public class ModsView extends VBox {
         searchField.setPrefWidth(280);
         searchField.setMinWidth(180);
         searchField.getStyleClass().add("instances-search");
-        searchField.textProperty().addListener(
-                (observable, oldValue, newValue) -> loadInstalledContent()
-        );
+        searchDebounce.setOnFinished(event -> loadInstalledContent());
+        searchField.textProperty().addListener((observable, oldValue, newValue) -> {
+            searchDebounce.playFromStart();
+        });
 
         // =========================================================
         // NAVIGATION
@@ -548,241 +562,145 @@ public class ModsView extends VBox {
     // =============================================================
 
     private void loadInstalledContent() {
+        long requestId = contentLoadGeneration.incrementAndGet();
+        ContentType requestedType = selectedType;
+        String query = searchField.getText() == null
+                ? ""
+                : searchField.getText().trim().toLowerCase(java.util.Locale.ROOT);
 
-        contentList
-                .getChildren()
-                .clear();
-
-        Path directory;
-
-        String emptyMessage;
-
-        String statusName;
-
-        switch (selectedType) {
-
-            case ALL -> {
-                directory = instance.getDirectory();
-                emptyMessage = "No installed content.";
-                statusName = "item";
-            }
-
-            case MODS -> {
-
-                directory =
-                        instance.getDirectory()
-                                .resolve("mods");
-
-                emptyMessage =
-                        "No mods installed.";
-
-                statusName =
-                        "mod";
-            }
-
-            case RESOURCE_PACKS -> {
-
-                directory =
-                        instance.getDirectory()
-                                .resolve("resourcepacks");
-
-                emptyMessage =
-                        "No resource packs installed.";
-
-                statusName =
-                        "resource pack";
-            }
-
-            case SHADERS -> {
-
-                directory =
-                        instance.getDirectory()
-                                .resolve("shaderpacks");
-
-                emptyMessage =
-                        "No shaders installed.";
-
-                statusName =
-                        "shader";
-            }
-
-            default -> {
-                return;
-            }
-        }
+        statusLabel.setText("Loading installed content…");
 
         try {
-
-            refreshVantaProfileBanner();
-
-            Files.createDirectories(
-                    directory
-            );
-
-            List<Path> files = new ArrayList<>();
-
-            List<Path> directories =
-                    selectedType == ContentType.ALL
-                            ? List.of(
-                                    instance.getDirectory().resolve("mods"),
-                                    instance.getDirectory().resolve("resourcepacks"),
-                                    instance.getDirectory().resolve("shaderpacks")
-                            )
-                            : List.of(directory);
-
-            String query =
-                    searchField.getText()
-                            .trim()
-                            .toLowerCase();
-
-            for (Path contentDirectory : directories) {
-                Files.createDirectories(contentDirectory);
-
-                try (var stream = Files.list(contentDirectory)) {
-                    stream
-                            .filter(path -> !Files.isDirectory(path))
-                            .filter(this::isValidContentFile)
-                            .filter(path ->
-                                    query.isEmpty()
-                                            || path.getFileName().toString()
-                                            .toLowerCase()
-                                            .contains(query)
-                            )
-                            .forEach(files::add);
+            UiExecutor.shared().execute(() -> {
+                try {
+                    ContentScanResult result = scanInstalledContent(requestedType, query);
+                    UiExecutor.shared().dispatchToUi(() -> {
+                        if (requestId != contentLoadGeneration.get() || requestedType != selectedType) {
+                            return;
+                        }
+                        displayInstalledContent(result, requestedType, query);
+                    });
+                } catch (IOException failure) {
+                    UiExecutor.shared().dispatchToUi(() -> {
+                        if (requestId != contentLoadGeneration.get() || requestedType != selectedType) {
+                            return;
+                        }
+                        contentList.getChildren().clear();
+                        profileBanner.getChildren().clear();
+                        profileBanner.setVisible(false);
+                        profileBanner.setManaged(false);
+                        profileManagedFilenames = Set.of();
+                        managedModsByFilename = Map.of();
+                        contentFileSizes = Map.of();
+                        statusLabel.setText(Localization.text("mods.loadFailedPrefix")
+                                + contentStatusName(requestedType) + "s.");
+                        System.err.println("[Vanta Mods] Could not scan installed content: "
+                                + failure.getMessage());
+                    });
                 }
-            }
-
-            files.sort(java.util.Comparator.comparing(
-                    path -> path.getFileName().toString().toLowerCase()
-            ));
-
-            if (selectedType == ContentType.ALL || selectedType == ContentType.MODS) {
-                Map<String, InstalledModRecord> managed = new HashMap<>();
-                for (InstalledModRecord record : InstalledModManager.load(instance)) {
-                    if (record != null && record.getFilename() != null && !record.getFilename().isBlank()) {
-                        managed.put(record.getFilename(), record);
-                    }
-                }
-                managedModsByFilename = Map.copyOf(managed);
-            } else {
-                managedModsByFilename = Map.of();
-            }
-
-            if (files.isEmpty()) {
-
-                boolean searching = searchField.getText() != null
-                        && !searchField.getText().isBlank();
-                dev.itsdropper.vanta.ui.kit.EmptyState empty =
-                        new dev.itsdropper.vanta.ui.kit.EmptyState(
-                                IconView.Type.PACKAGE,
-                                emptyMessage,
-                                searching
-                                        ? "Nothing matches your search."
-                                        : "Browse Modrinth to add some.",
-                                searching ? null : "Browse content",
-                                browseButtonRef::fire);
-                empty.setMaxWidth(Double.MAX_VALUE);
-
-                contentList
-                        .getChildren()
-                        .add(
-                                empty
-                        );
-
-                statusLabel.setText(
-                        "0 "
-                                + statusName
-                                + "s installed."
-                );
-
-                return;
-            }
-
-            for (Path file : files) {
-
-                if (selectedType ==
-                        ContentType.MODS) {
-
-                    contentList
-                            .getChildren()
-                            .add(
-                                    createModCard(
-                                            file
-                                    )
-                            );
-
-                } else {
-
-                    contentList
-                            .getChildren()
-                            .add(
-                                    createFileCard(
-                                            file
-                                    )
-                            );
-                }
-            }
-
-            statusLabel.setText(
-                    files.size()
-                            + " "
-                            + statusName
-                            + (
-                            files.size() == 1
-                                    ? ""
-                                    : "s"
-                    )
-                            + " installed."
-            );
-
-        } catch (IOException e) {
-
-            e.printStackTrace();
-
-            statusLabel.setText(
-                    Localization.text("mods.loadFailedPrefix")
-                            + statusName
-                            + "s."
-            );
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            statusLabel.setText("Vanta is busy. Try refreshing in a moment.");
         }
     }
 
-    private void refreshVantaProfileBanner() {
-        if (selectedType != ContentType.ALL && selectedType != ContentType.MODS) {
-            profileBanner.setVisible(false);
-            profileBanner.setManaged(false);
-            profileManagedFilenames = Set.of();
-            return;
+    private ContentScanResult scanInstalledContent(ContentType type, String query) throws IOException {
+        Path instanceDirectory = instance.getDirectory();
+        Path selectedDirectory = switch (type) {
+            case ALL -> instanceDirectory;
+            case MODS -> instanceDirectory.resolve("mods");
+            case RESOURCE_PACKS -> instanceDirectory.resolve("resourcepacks");
+            case SHADERS -> instanceDirectory.resolve("shaderpacks");
+        };
+
+        List<Path> directories = type == ContentType.ALL
+                ? List.of(
+                        instanceDirectory.resolve("mods"),
+                        instanceDirectory.resolve("resourcepacks"),
+                        instanceDirectory.resolve("shaderpacks")
+                )
+                : List.of(selectedDirectory);
+
+        List<Path> files = new ArrayList<>();
+        Map<Path, Long> fileSizes = new HashMap<>();
+
+        for (Path directory : directories) {
+            Files.createDirectories(directory);
+            try (var entries = Files.list(directory)) {
+                entries.filter(path -> !Files.isDirectory(path))
+                        .filter(path -> isValidContentFile(path, type))
+                        .filter(path -> query.isEmpty()
+                                || path.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
+                                .contains(query))
+                        .forEach(path -> {
+                            files.add(path);
+                            try {
+                                fileSizes.put(path, Files.size(path));
+                            } catch (IOException ignored) {
+                                // A file can disappear while the folder is being scanned.
+                                fileSizes.put(path, 0L);
+                            }
+                        });
+            }
         }
 
+        files.sort(java.util.Comparator.comparing(
+                path -> path.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
+        ));
+
+        Map<String, InstalledModRecord> managedMods = new HashMap<>();
+        Set<String> profileManaged = Set.of();
+        ProfileBannerInfo bannerInfo = null;
+
+        if (type == ContentType.ALL || type == ContentType.MODS) {
+            List<InstalledModRecord> records = InstalledModManager.load(instance);
+            for (InstalledModRecord record : records) {
+                if (record != null && record.getFilename() != null && !record.getFilename().isBlank()) {
+                    managedMods.put(record.getFilename(), record);
+                }
+            }
+            bannerInfo = loadProfileBannerInfo(records);
+            if (bannerInfo != null) {
+                profileManaged = bannerInfo.managedFilenames();
+            }
+        }
+
+        return new ContentScanResult(
+                List.copyOf(files),
+                Map.copyOf(managedMods),
+                Map.copyOf(fileSizes),
+                bannerInfo
+        );
+    }
+
+    private ProfileBannerInfo loadProfileBannerInfo(List<InstalledModRecord> records) {
         try {
             VantaBundleStateStore store = new VantaBundleStateStore();
             VantaBundleState state = store.load(instance);
             if (state == null) {
-                profileBanner.setVisible(false);
-                profileBanner.setManaged(false);
-                profileManagedFilenames = Set.of();
-                return;
+                return null;
             }
 
-            List<InstalledModRecord> records = InstalledModManager.load(instance);
             Set<String> registeredProjects = records.stream()
                     .map(InstalledModRecord::getProjectId)
                     .filter(projectId -> projectId != null && !projectId.isBlank())
                     .collect(java.util.stream.Collectors.toSet());
-            // GitHub-release profile components are not present in Modrinth's
-            // install registry. Preserve ownership only when this profile had
-            // already claimed Vanta Client and its installed JAR still exists.
+
+            // GitHub-release profile components are not in Modrinth's install registry.
+            // Keep ownership only while the profile's Vanta Client jar is still present.
             boolean hasManagedVantaClient = state.installedManagedProjectIds().contains("vanta-client")
                     && records.stream().anyMatch(record -> {
                         String filename = record.getFilename();
-                        return filename != null && filename.startsWith("dropperutils-") && filename.endsWith(".jar");
+                        return filename != null && filename.startsWith("dropperutils-")
+                                && filename.endsWith(".jar");
                     });
-            if (hasManagedVantaClient) registeredProjects.add("vanta-client");
-            state = store.reconcileManagedProjects(instance, registeredProjects);
+            if (hasManagedVantaClient) {
+                registeredProjects.add("vanta-client");
+            }
 
+            state = store.reconcileManagedProjects(instance, registeredProjects);
             Set<String> managedProjects = Set.copyOf(state.installedManagedProjectIds());
-            profileManagedFilenames = records.stream()
+            Set<String> filenames = records.stream()
                     .filter(record -> managedProjects.contains(record.getProjectId())
                             || (managedProjects.contains("vanta-client")
                             && record.getFilename() != null
@@ -790,39 +708,100 @@ public class ModsView extends VBox {
                             && record.getFilename().endsWith(".jar")))
                     .map(InstalledModRecord::getFilename)
                     .filter(filename -> filename != null && !filename.isBlank())
-                    .collect(java.util.stream.Collectors.toSet());
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
-            Label title = new Label(state.profileId() + " · v" + state.profileVersion());
-            title.getStyleClass().add("vanta-profile-banner-title");
-            Label details = new Label(state.selectedBundleIds().size() + " selected bundles · "
-                    + profileManagedFilenames.size() + " profile-managed mods");
-            details.getStyleClass().add("vanta-profile-banner-details");
-            Label ownership = new Label(
-                    "Only mods installed and tracked by this profile are managed here. Other instance content is untouched.");
-            ownership.getStyleClass().add("vanta-profile-banner-note");
-            ownership.setWrapText(true);
-            profileBanner.getChildren().setAll(title, details, ownership);
-            profileBanner.setManaged(true);
-            profileBanner.setVisible(true);
+            return new ProfileBannerInfo(
+                    state.profileId() + " · v" + state.profileVersion(),
+                    state.selectedBundleIds().size() + " selected bundles · "
+                            + filenames.size() + " profile-managed mods",
+                    filenames
+            );
         } catch (IOException | RuntimeException failure) {
-            profileManagedFilenames = Set.of();
-            profileBanner.setVisible(false);
-            profileBanner.setManaged(false);
             System.err.println("[Vanta Profiles] Could not refresh instance profile state: "
                     + failure.getClass().getSimpleName());
+            return null;
         }
     }
 
-    private boolean isValidContentFile(
-            Path file
-    ) {
+    private void displayInstalledContent(ContentScanResult result, ContentType type, String query) {
+        contentList.getChildren().clear();
+        managedModsByFilename = result.managedMods();
+        contentFileSizes = result.fileSizes();
+        profileManagedFilenames = result.profileBanner() == null
+                ? Set.of()
+                : result.profileBanner().managedFilenames();
+        showProfileBanner(result.profileBanner());
+
+        if (result.files().isEmpty()) {
+            boolean searching = !query.isBlank();
+            String emptyMessage = switch (type) {
+                case ALL -> "No installed content.";
+                case MODS -> "No mods installed.";
+                case RESOURCE_PACKS -> "No resource packs installed.";
+                case SHADERS -> "No shaders installed.";
+            };
+            dev.itsdropper.vanta.ui.kit.EmptyState empty =
+                    new dev.itsdropper.vanta.ui.kit.EmptyState(
+                            IconView.Type.PACKAGE,
+                            emptyMessage,
+                            searching ? "Nothing matches your search." : "Browse Modrinth to add some.",
+                            searching ? null : "Browse content",
+                            browseButtonRef::fire
+                    );
+            empty.setMaxWidth(Double.MAX_VALUE);
+            contentList.getChildren().add(empty);
+            statusLabel.setText("0 " + contentStatusName(type) + "s installed.");
+            return;
+        }
+
+        for (Path file : result.files()) {
+            contentList.getChildren().add(type == ContentType.MODS
+                    ? createModCard(file)
+                    : createFileCard(file));
+        }
+
+        statusLabel.setText(result.files().size() + " " + contentStatusName(type)
+                + (result.files().size() == 1 ? "" : "s") + " installed.");
+    }
+
+    private void showProfileBanner(ProfileBannerInfo info) {
+        if (info == null) {
+            profileBanner.getChildren().clear();
+            profileBanner.setVisible(false);
+            profileBanner.setManaged(false);
+            return;
+        }
+
+        Label title = new Label(info.title());
+        title.getStyleClass().add("vanta-profile-banner-title");
+        Label details = new Label(info.details());
+        details.getStyleClass().add("vanta-profile-banner-details");
+        Label ownership = new Label(
+                "Only mods installed and tracked by this profile are managed here. Other instance content is untouched.");
+        ownership.getStyleClass().add("vanta-profile-banner-note");
+        ownership.setWrapText(true);
+        profileBanner.getChildren().setAll(title, details, ownership);
+        profileBanner.setManaged(true);
+        profileBanner.setVisible(true);
+    }
+
+    private static String contentStatusName(ContentType type) {
+        return switch (type) {
+            case ALL -> "item";
+            case MODS -> "mod";
+            case RESOURCE_PACKS -> "resource pack";
+            case SHADERS -> "shader";
+        };
+    }
+
+    private static boolean isValidContentFile(Path file, ContentType type) {
 
         String name =
                 file.getFileName()
                         .toString()
                         .toLowerCase();
 
-        return switch (selectedType) {
+        return switch (type) {
 
             case ALL ->
                     name.endsWith(".jar") || name.toLowerCase().endsWith(".jar.disabled") || name.endsWith(".zip");
@@ -1952,20 +1931,8 @@ public class ModsView extends VBox {
     // FILE SIZE
     // =============================================================
 
-    private long getFileSize(
-            Path path
-    ) {
-
-        try {
-
-            return Files.size(
-                    path
-            );
-
-        } catch (IOException e) {
-
-            return 0;
-        }
+    private long getFileSize(Path path) {
+        return contentFileSizes.getOrDefault(path, 0L);
     }
 
     private String formatSize(
