@@ -13,6 +13,8 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 public final class ForgeInstaller {
@@ -45,13 +47,17 @@ public final class ForgeInstaller {
                 );
 
         try {
-            DownloadUtil.downloadFile(metadataUrl, metadataFile);
+            downloadVerifiedMavenArtifact(metadataUrl, metadataFile);
 
-            var document =
-                    DocumentBuilderFactory
-                            .newInstance()
-                            .newDocumentBuilder()
-                            .parse(metadataFile.toFile());
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            var document = factory.newDocumentBuilder().parse(metadataFile.toFile());
 
             var versionNodes =
                     document.getElementsByTagName("version");
@@ -92,6 +98,28 @@ public final class ForgeInstaller {
 
         } finally {
             Files.deleteIfExists(metadataFile);
+        }
+    }
+
+    /**
+     * Forge publishes Maven checksum sidecars. Verify the sidecar format before
+     * trusting its SHA-1, then let DownloadUtil verify the artifact before publish.
+     */
+    private static void downloadVerifiedMavenArtifact(String artifactUrl, Path destination) throws Exception {
+        Path checksumFile = Files.createTempFile("vanta-forge-checksum-", ".sha1");
+        try {
+            DownloadUtil.downloadFile(artifactUrl + ".sha1", checksumFile);
+            if (!Files.isRegularFile(checksumFile) || Files.size(checksumFile) > 1024) {
+                throw new IOException("Forge Maven checksum sidecar is missing or oversized.");
+            }
+            String sidecar = Files.readString(checksumFile, StandardCharsets.US_ASCII).trim();
+            String[] fields = sidecar.split("\\s+", 2);
+            if (fields.length == 0 || !fields[0].matches("(?i)[0-9a-f]{40}")) {
+                throw new IOException("Forge Maven returned an invalid SHA-1 checksum sidecar.");
+            }
+            DownloadUtil.downloadFile(artifactUrl, destination, fields[0]);
+        } finally {
+            Files.deleteIfExists(checksumFile);
         }
     }
 
@@ -166,7 +194,7 @@ public final class ForgeInstaller {
         boolean createdProfile = false;
 
         try {
-            DownloadUtil.downloadFile(url, installer);
+            downloadVerifiedMavenArtifact(url, installer);
 
             Path target =
                     instance.getDirectory();

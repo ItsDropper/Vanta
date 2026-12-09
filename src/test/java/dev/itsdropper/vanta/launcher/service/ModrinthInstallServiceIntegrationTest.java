@@ -42,6 +42,11 @@ class ModrinthInstallServiceIntegrationTest {
     }
 
     private ModrinthVersion version(String projectId, String versionId, String filename) throws IOException {
+        byte[] artifact = fixtureArtifact(filename);
+        String sha1 = java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest.getInstance("SHA-1").digest(artifact));
+        String sha512 = java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest.getInstance("SHA-512").digest(artifact));
         String json = """
                 {
                   "id": "%s",
@@ -52,12 +57,26 @@ class ModrinthInstallServiceIntegrationTest {
                     "url": "https://downloads.invalid/%s",
                     "filename": "%s",
                     "primary": true,
-                    "size": 0
+                    "size": 0,
+                    "hashes": {"sha1": "%s", "sha512": "%s"}
                   }],
                   "dependencies": []
                 }
-                """.formatted(versionId, projectId, filename, filename);
+                """.formatted(versionId, projectId, filename, filename, sha1, sha512);
         return JSON.readValue(json, ModrinthVersion.class);
+    }
+
+    private byte[] fixtureArtifact(String filename) throws IOException {
+        return switch (filename) {
+            case "api-1.0.jar" -> modJar("fabric-api", "1.0.0");
+            case "example-1.0.jar" -> modJar("example", "1.0.0");
+            case "library-a.jar" -> modJar("library_a", "1.0.0");
+            case "library-b.jar" -> modJar("library_b", "1.0.0");
+            case "utility.jar" -> modJar("utility", "1.0.0");
+            case "example-2.0.jar", "example-new.jar" -> modJar("example", "2.0.0");
+            case "first.jar" -> modJar("first-mod", "1.0.0");
+            default -> modJar("test-mod", "1.0.0");
+        };
     }
 
     private byte[] modJar(String modId, String version) throws IOException {
@@ -75,7 +94,7 @@ class ModrinthInstallServiceIntegrationTest {
     void installsResolvedDependencyGraphThroughRealFilesystemAndRegistryPath() throws Exception {
         Instance instance = instance();
         AtomicInteger downloads = new AtomicInteger();
-        ModrinthInstallService installer = installer((url, destination) -> {
+        ModrinthInstallService installer = installer((url, destination, expectedSha1) -> {
             String filename = url.substring(url.lastIndexOf('/') + 1);
             String modId = switch (filename) {
                 case "api-1.0.jar" -> "fabric-api";
@@ -127,7 +146,7 @@ class ModrinthInstallServiceIntegrationTest {
         InstalledModManager.save(instance, List.of(new InstalledModRecord(
                 "example-project", "v1", "example", "1.0.0", oldJar.getFileName().toString())));
 
-        ModrinthInstallService installer = installer((url, destination) ->
+        ModrinthInstallService installer = installer((url, destination, expectedSha1) ->
                 Files.write(destination, modJar("example", "2.0.0")));
 
         Path upgraded = installer.installResolvedGraph(instance, List.of(
@@ -153,11 +172,11 @@ class ModrinthInstallServiceIntegrationTest {
         String originalRegistry = Files.readString(instanceDirectory.resolve("vanta-mods.json"));
         AtomicInteger downloads = new AtomicInteger();
 
-        ModrinthInstallService installer = installer((url, destination) -> {
+        ModrinthInstallService installer = installer((url, destination, expectedSha1) -> {
             if (downloads.incrementAndGet() == 2) {
                 throw new IOException("simulated transfer failure");
             }
-            Files.write(destination, modJar("new-first", "1.0.0"));
+            Files.write(destination, modJar("first-mod", "1.0.0"));
         });
 
         IOException failure = assertThrows(IOException.class, () ->
@@ -181,7 +200,7 @@ class ModrinthInstallServiceIntegrationTest {
     void cancellationDuringSecondArtifactRestoresEarlierGraphChanges() throws Exception {
         Instance instance = instance();
         AtomicInteger downloads = new AtomicInteger();
-        ModrinthInstallService installer = installer((url, destination) -> {
+        ModrinthInstallService installer = installer((url, destination, expectedSha1) -> {
             if (downloads.incrementAndGet() == 2) {
                 throw new InterruptedException("cancelled during dependency graph download");
             }
@@ -216,7 +235,7 @@ class ModrinthInstallServiceIntegrationTest {
         Path registry = instanceDirectory.resolve("vanta-mods.json");
         String originalRegistry = Files.readString(registry);
 
-        ModrinthInstallService installer = installer((url, destination) ->
+        ModrinthInstallService installer = installer((url, destination, expectedSha1) ->
                 Files.write(destination, modJar("example", "2.0.0")));
 
         IOException failure = assertThrows(IOException.class, () ->
@@ -247,7 +266,7 @@ class ModrinthInstallServiceIntegrationTest {
     void rejectsConflictingVersionsForSameProjectBeforeStartingDownloads() throws Exception {
         Instance instance = instance();
         AtomicInteger downloads = new AtomicInteger();
-        ModrinthInstallService installer = installer((url, destination) -> {
+        ModrinthInstallService installer = installer((url, destination, expectedSha1) -> {
             downloads.incrementAndGet();
             Files.write(destination, modJar("unexpected", "1.0.0"));
         });
@@ -263,6 +282,24 @@ class ModrinthInstallServiceIntegrationTest {
         assertTrue(failure.getMessage().contains("conflicting versions"));
         assertEquals(0, downloads.get());
         assertFalse(Files.exists(instanceDirectory.resolve("mods")));
+        assertNoTransactionArtifacts(instance);
+    }
+
+    @Test
+    void rejectsArtifactWhoseBytesDoNotMatchModrinthSha512() throws Exception {
+        Instance instance = instance();
+        ModrinthInstallService installer = installer((url, destination, expectedSha1) ->
+                Files.write(destination, modJar("tampered", "9.9.9")));
+
+        IOException failure = assertThrows(IOException.class, () ->
+                installer.installResolvedGraph(instance, List.of(
+                        new ModrinthService.ResolvedMod("integrity-project",
+                                version("integrity-project", "integrity-v1", "integrity.jar"))
+                )));
+
+        assertTrue(failure.getMessage().contains("checksum") || failure.getCause() != null);
+        assertTrue(InstalledModManager.load(instance).isEmpty());
+        assertFalse(Files.exists(instanceDirectory.resolve("mods/integrity.jar")));
         assertNoTransactionArtifacts(instance);
     }
 

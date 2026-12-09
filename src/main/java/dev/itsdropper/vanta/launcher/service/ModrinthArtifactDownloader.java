@@ -9,5 +9,5 @@ import java.nio.file.Path;
  */
 @FunctionalInterface
 interface ModrinthArtifactDownloader {
-    void download(String url, Path destination) throws Exception;
+    void download(String url, Path destination, String expectedSha1) throws Exception;
 }

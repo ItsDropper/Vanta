@@ -305,7 +305,9 @@ private Path installResolvedVersion(
         try {
             // Download to a unique staging file; never touch the installed version during transfer.
             reportProgress(progress, "Downloading " + filename + "…");
-            downloader.download(file.getUrl(), stagedFile);
+            String expectedSha1 = ModrinthFileIntegrity.expectedSha1(file);
+            downloader.download(file.getUrl(), stagedFile, expectedSha1);
+            ModrinthFileIntegrity.verify(stagedFile, file);
             if (Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("Mod installation was cancelled.");
             }
@@ -792,13 +794,15 @@ private Path installFile(
             return destination;
         }
 
+        Path staged = directory.resolve(".vanta-content-" + UUID.randomUUID() + ".download");
         try {
-
-            DownloadUtil.downloadFile(
-                    file.getUrl(),
-                    destination
-            );
-
+            String expectedSha1 = ModrinthFileIntegrity.expectedSha1(file);
+            DownloadUtil.downloadFile(file.getUrl(), staged, expectedSha1);
+            ModrinthFileIntegrity.verify(staged, file);
+            if (file.getSize() > 0 && Files.size(staged) != file.getSize()) {
+                throw new IOException("Downloaded Modrinth file size does not match release metadata.");
+            }
+            moveFile(staged, destination);
         } catch (Exception e) {
 
             throw new IOException(
@@ -806,6 +810,8 @@ private Path installFile(
                             + file.getFilename(),
                     e
             );
+        } finally {
+            Files.deleteIfExists(staged);
         }
 
         return destination;
