@@ -286,6 +286,29 @@ class ModrinthInstallServiceIntegrationTest {
     }
 
     @Test
+    void repairsAlreadyRegisteredModWhenItsBytesFailChecksumVerification() throws Exception {
+        Instance instance = instance();
+        Path mods = instanceDirectory.resolve("mods");
+        Files.createDirectories(mods);
+        Path existing = mods.resolve("example-1.0.jar");
+        Files.writeString(existing, "tampered bytes");
+        InstalledModManager.save(instance, List.of(new InstalledModRecord(
+                "example-project", "v1", "example", "1.0.0", existing.getFileName().toString())));
+
+        ModrinthInstallService installer = installer((url, destination, expectedSha1) ->
+                Files.write(destination, fixtureArtifact("example-1.0.jar")));
+
+        Path repaired = installer.installResolvedGraph(instance, List.of(
+                new ModrinthService.ResolvedMod("example-project",
+                        version("example-project", "v1", "example-1.0.jar"))
+        )).get(0);
+
+        assertEquals("example", new InstalledModScanner().scanFile(repaired).getModId());
+        assertTrue(Files.isRegularFile(repaired));
+        assertNoTransactionArtifacts(instance);
+    }
+
+    @Test
     void rejectsArtifactWhoseBytesDoNotMatchModrinthSha512() throws Exception {
         Instance instance = instance();
         ModrinthInstallService installer = installer((url, destination, expectedSha1) ->
