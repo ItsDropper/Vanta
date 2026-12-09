@@ -753,8 +753,12 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
 
         ComboBox<String> component = new ComboBox<>();
         component.getItems().setAll(
-                "button.primary", "button.secondary", "button.danger",
-                "style.settings-card", "style.sidebar", "Custom component ID");
+                "button.primary", "button.secondary", "button.danger", "button.swatch",
+                "style.settings-card", "style.settings-theme-card", "style.settings-accent-card",
+                "style.settings-presentation-card", "style.settings-glass-card",
+                "style.settings-custom-palette-card", "style.sidebar", "style.sidebar-item",
+                "style.card", "style.instance-card", "style.mod-card", "Custom component ID");
+        component.setEditable(true);
         component.setValue("button.primary");
         component.setMaxWidth(260);
 
