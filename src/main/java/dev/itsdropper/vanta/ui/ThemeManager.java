@@ -51,6 +51,8 @@ public final class ThemeManager {
         VantaFonts.ensureLoaded();
         register(new Theme("Vanta", "#0F6BFF", "#0C0D0F", "#131416", "#1A1B1E", "#232428", "#2B2C31",
                 "#ECEAE4", "#A3A19A", "#85837C", "#EF6B6B", "#4FCB8E"));
+        register(new Theme("Winter Alya", "#0F6BFF", "#07111F", "#0C1A2B", "#11243A", "#19334F", "#29445F",
+                "#F1F7FF", "#B6CBE0", "#829DB9", "#FF8196", "#78DDBA"));
         register(new Theme("Midnight", "#7C9CFF", "#090B12", "#121622", "#181E2C", "#222A3A", "#2B3447",
                 "#F2F5FF", "#8994AA", "#646F84", "#EF8C98", "#69D9A2"));
         register(new Theme("Nord", "#88C0D0", "#0E1419", "#182127", "#202B33", "#293740", "#354651",
@@ -271,6 +273,14 @@ public final class ThemeManager {
 
     public static String loadAccent() {
         String custom = getString("accentColor", "");
+        boolean migrated = Boolean.parseBoolean(getString("appearance.vantaBlueMigrationV1", "false"));
+        if (!migrated) {
+            if (DEFAULT_THEME.equals(loadThemeName()) && "#EBB54A".equalsIgnoreCase(custom)) {
+                custom = DEFAULT_ACCENT;
+                saveAccent(DEFAULT_ACCENT);
+            }
+            setString("appearance.vantaBlueMigrationV1", "true");
+        }
         if (isValidAccent(custom)) return custom.toUpperCase();
         return loadTheme().accent();
     }
