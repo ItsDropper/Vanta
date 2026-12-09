@@ -4,6 +4,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Labeled;
 import javafx.scene.paint.Color;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -43,6 +44,7 @@ public final class ThemeManager {
     private static final Map<String, Theme> THEMES = new LinkedHashMap<>();
     private static final Map<Node, String> COMPONENT_IDS = new WeakHashMap<>();
     private static final Map<Node, String> COMPONENT_BASE_STYLES = new WeakHashMap<>();
+    private static final Map<Node, String> COMPONENT_BASE_TEXT = new WeakHashMap<>();
     private static volatile Map<String, ThemePackageService.LoadedTheme> installedCache;
     private static final Path THEME_DIRECTORY =
             dev.itsdropper.vanta.launcher.MinecraftLocator.getVantaDirectory().resolve("themes");
@@ -264,6 +266,15 @@ public final class ThemeManager {
         }
         applyComponentStyle(node);
         ThemePackageService.LoadedTheme active = loadInstalledThemes().get(loadThemeName());
+        if (node instanceof Labeled labeled && active != null) {
+            COMPONENT_BASE_TEXT.putIfAbsent(node, labeled.getText() == null ? "" : labeled.getText());
+            String nodeId = node.getId();
+            if (nodeId != null && active.definition().textOverrides() != null) {
+                String original = COMPONENT_BASE_TEXT.get(node);
+                String override = active.definition().textOverrides().get("text." + nodeId.toLowerCase(java.util.Locale.ROOT));
+                labeled.setText(override == null ? original : override);
+            }
+        }
         if (active != null && active.definition().componentStyles() != null) {
             for (String styleClass : node.getStyleClass()) {
                 String stableId = switch (styleClass) {
