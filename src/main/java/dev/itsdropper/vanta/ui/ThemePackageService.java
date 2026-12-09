@@ -102,8 +102,8 @@ public final class ThemePackageService {
                     throw new IOException("Theme package contains too many files.");
                 }
                 String name = entry.getName();
-                validateArchivePath(name);
                 if (entry.isDirectory()) continue;
+                validateArchivePath(name);
 
                 int limit = "theme.json".equals(name) ? MAX_JSON_BYTES : MAX_ASSET_BYTES;
                 if (!"theme.json".equals(name) && !name.startsWith("assets/")) {
