@@ -779,6 +779,20 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         Label radiusValue = new Label("8 px");
         radius.valueProperty().addListener((o, oldValue, value) ->
                 radiusValue.setText(Math.round(value.doubleValue()) + " px"));
+        ComboBox<String> fontFamily = new ComboBox<>();
+        fontFamily.getItems().setAll("Geist", "Geist Medium", "Geist SemiBold",
+                "Poppins", "Poppins SemiBold");
+        fontFamily.setPromptText("Keep default font");
+        Slider fontSize = new Slider(8, 48, 14);
+        fontSize.setShowTickLabels(true);
+        fontSize.setMajorTickUnit(10);
+        Slider opacity = new Slider(0, 1, 1);
+        opacity.setBlockIncrement(0.05);
+        Slider padding = new Slider(0, 48, 8);
+        padding.setMajorTickUnit(12);
+        padding.setShowTickLabels(true);
+        CheckBox visible = new CheckBox("Visible");
+        visible.setSelected(true);
 
         Runnable loadStyle = () -> {
             String id = "Custom component ID".equals(component.getValue())
@@ -792,6 +806,17 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
                 if (style.foreground() != null) foreground.setValue(Color.web(style.foreground()));
                 if (style.border() != null) border.setValue(Color.web(style.border()));
                 if (style.radius() != null) radius.setValue(style.radius());
+                if (style.fontFamily() != null) fontFamily.setValue(style.fontFamily());
+                if (style.fontSize() != null) fontSize.setValue(style.fontSize());
+                if (style.opacity() != null) opacity.setValue(style.opacity());
+                if (style.padding() != null) padding.setValue(style.padding());
+                visible.setSelected(style.visible() == null || style.visible());
+            } else {
+                fontFamily.setValue(null);
+                fontSize.setValue(14);
+                opacity.setValue(1);
+                padding.setValue(8);
+                visible.setSelected(true);
             }
         };
         component.setOnAction(event -> {
@@ -831,7 +856,8 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
                             ? java.util.Map.of() : loaded.definition().componentStyles());
             styles.put(componentId, new ThemePackageService.ComponentStyle(
                     toHex(background.getValue()), toHex(foreground.getValue()),
-                    toHex(border.getValue()), radius.getValue()));
+                    toHex(border.getValue()), radius.getValue(), fontSize.getValue(),
+                    fontFamily.getValue(), opacity.getValue(), visible.isSelected(), padding.getValue()));
             ThemePackageService.ThemeDefinition old = loaded.definition();
             ThemePackageService.ThemeDefinition updated = new ThemePackageService.ThemeDefinition(
                     old.formatVersion(), old.id(), old.name(), old.description(), old.author(),
@@ -889,10 +915,19 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         HBox radiusRow = new HBox(10, new Label("Corner radius"), radius, radiusValue);
         radiusRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(radius, Priority.ALWAYS);
+        HBox fontRow = new HBox(10, new Label("Font"), fontFamily,
+                new Label("Size"), fontSize);
+        fontRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(fontSize, Priority.ALWAYS);
+        HBox spacingRow = new HBox(10, new Label("Opacity"), opacity,
+                new Label("Padding"), padding, visible);
+        spacingRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(opacity, Priority.ALWAYS);
+        HBox.setHgrow(padding, Priority.ALWAYS);
         HBox textRow = new HBox(8, textId, replacement, saveText);
         HBox.setHgrow(textId, Priority.ALWAYS);
         HBox.setHgrow(replacement, Priority.ALWAYS);
-        editor.getChildren().addAll(title, hint, component, customId, colors, radiusRow, saveStyle, textRow);
+        editor.getChildren().addAll(title, hint, component, customId, colors, radiusRow, fontRow, spacingRow, saveStyle, textRow);
         return editor;
     }
 
