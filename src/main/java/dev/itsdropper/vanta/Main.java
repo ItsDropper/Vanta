@@ -118,7 +118,7 @@ public class Main extends Application {
         try {
             java.nio.file.Files.createDirectories(outputDirectory);
             java.nio.file.Files.writeString(outputDirectory.resolve("capture-theme.txt"),
-                    "Winter Alya\\nAccent: " + ThemeManager.DEFAULT_ACCENT + "\\n");
+                    "Winter Alya\nAccent: " + ThemeManager.DEFAULT_ACCENT + "\n");
         } catch (java.io.IOException failure) {
             throw new IllegalStateException("Could not prepare deterministic screenshot theme.", failure);
         }
