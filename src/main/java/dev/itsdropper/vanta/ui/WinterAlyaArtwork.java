@@ -75,6 +75,12 @@ public final class WinterAlyaArtwork {
         return hero;
     }
 
+    /** Shared image for launcher surfaces that normally show Minecraft scenery. */
+    public static Image loadCoverImage() {
+        ImageView selected = firstAvailableImage(PORTRAIT_RESOURCE, BANNER_RESOURCE, BANNER_UPLOAD_RESOURCE);
+        return selected == null ? null : selected.getImage();
+    }
+
     private static ImageView firstAvailableImage(String... resources) {
         for (String resource : resources) {
             ImageView candidate = image(resource);
