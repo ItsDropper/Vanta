@@ -52,8 +52,16 @@ public final class ThemePackageService {
             String background,
             String foreground,
             String border,
-            Double radius
+            Double radius,
+            Double fontSize,
+            String fontFamily,
+            Double opacity,
+            Boolean visible,
+            Double padding
     ) {
+        public ComponentStyle(String background, String foreground, String border, Double radius) {
+            this(background, foreground, border, radius, null, null, null, null, null);
+        }
     }
 
     /**
