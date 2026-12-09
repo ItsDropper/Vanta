@@ -241,10 +241,16 @@ public final class ThemePackageService {
         if (availableAssets.size() > MAX_ENTRIES - 1) {
             throw new IOException("Theme package contains too many image assets.");
         }
+        long totalAssetBytes = 0;
         for (Map.Entry<String, byte[]> asset : availableAssets.entrySet()) {
             validateArchivePath(asset.getKey());
             if (!asset.getKey().startsWith("assets/")) {
                 throw new IOException("Theme assets must be stored under assets/.");
+            }
+            if (asset.getValue() == null) throw new IOException("Theme asset cannot be empty.");
+            totalAssetBytes += asset.getValue().length;
+            if (totalAssetBytes > MAX_PACKAGE_BYTES - MAX_JSON_BYTES) {
+                throw new IOException("Theme assets exceed the 32 MiB package limit.");
             }
             validateImage(asset.getKey(), asset.getValue());
         }
