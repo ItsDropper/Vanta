@@ -649,7 +649,6 @@ public class ModsView extends VBox {
         ));
 
         Map<String, InstalledModRecord> managedMods = new HashMap<>();
-        Set<String> profileManaged = Set.of();
         ProfileBannerInfo bannerInfo = null;
 
         if (type == ContentType.ALL || type == ContentType.MODS) {
@@ -660,9 +659,6 @@ public class ModsView extends VBox {
                 }
             }
             bannerInfo = loadProfileBannerInfo(records);
-            if (bannerInfo != null) {
-                profileManaged = bannerInfo.managedFilenames();
-            }
         }
 
         return new ContentScanResult(
@@ -799,7 +795,7 @@ public class ModsView extends VBox {
         String name =
                 file.getFileName()
                         .toString()
-                        .toLowerCase();
+                        .toLowerCase(java.util.Locale.ROOT);
 
         return switch (type) {
 
