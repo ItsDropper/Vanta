@@ -366,6 +366,11 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         };
         refreshThemePreview.run();
 
+        javafx.scene.layout.HBox winterAlyaHero = dev.itsdropper.vanta.ui.WinterAlyaArtwork.createAppearanceHero();
+        boolean winterAlyaSelected = "Winter Alya".equals(ThemeManager.loadThemeName());
+        winterAlyaHero.setVisible(winterAlyaSelected);
+        winterAlyaHero.setManaged(winterAlyaSelected);
+
         themeBox.setOnAction(event -> {
             String selected = themeBox.getValue();
             if (selected == null) return;
@@ -384,6 +389,9 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
             }
             updateAccentPreview(null);
             refreshThemePreview.run();
+            boolean showWinterArtwork = "Winter Alya".equals(selected);
+            winterAlyaHero.setVisible(showWinterArtwork);
+            winterAlyaHero.setManaged(showWinterArtwork);
         });
 
         HBox themeRow = new HBox(14, themeBox, themePreview);
@@ -604,7 +612,7 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         });
         customColors.getChildren().add(resetPalette);
 
-        content.getChildren().addAll(themeCard, accentCard, presentationCard, glassCard, customColors);
+        content.getChildren().addAll(winterAlyaHero, themeCard, accentCard, presentationCard, glassCard, customColors);
     }
 
     private VBox buildThemeManagerControls(ComboBox<String> themeBox) {
