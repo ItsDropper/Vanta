@@ -36,6 +36,7 @@ import dev.itsdropper.vanta.ui.components.PageHeader;
 import dev.itsdropper.vanta.ui.LauncherSettings;
 import dev.itsdropper.vanta.ui.Localization;
 import dev.itsdropper.vanta.ui.ThemeManager;
+import dev.itsdropper.vanta.ui.ThemePackageService;
 import dev.itsdropper.vanta.ui.VantaUI;
 import dev.itsdropper.vanta.ui.async.UiExecutor;
 import dev.itsdropper.vanta.telemetry.TelemetryService;
@@ -607,8 +608,8 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
     }
 
     private VBox buildThemeManagerControls(ComboBox<String> themeBox) {
-        VBox manager = new VBox(10);
-        manager.getStyleClass().add("theme-manager-controls");
+        VBox managerBox = new VBox(10);
+        managerBox.getStyleClass().add("theme-manager-controls");
         Label heading = new Label("Your themes");
         heading.getStyleClass().add("settings-info-label");
         Label description = new Label(
@@ -717,8 +718,8 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         });
 
         actions.getChildren().addAll(save, importButton, exportButton, deleteButton);
-        manager.getChildren().addAll(heading, description, actions, buildThemeComponentEditor(themeBox));
-        return manager;
+        managerBox.getChildren().addAll(heading, description, actions, buildThemeComponentEditor(themeBox));
+        return managerBox;
     }
 
     private VBox buildThemeComponentEditor(ComboBox<String> themeBox) {
