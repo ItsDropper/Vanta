@@ -252,3 +252,53 @@
 .theme-manager-controls .button {
     -fx-min-height: 34px;
 }
+
+
+/* Winter Alya theme artwork: a restrained editorial feature, not a full-page wallpaper. */
+.winter-alya-hero {
+    -fx-background-color: linear-gradient(to right, #0C1A2B, #10243A 72%, #142D48);
+    -fx-background-radius: 18px;
+    -fx-border-color: #29445F;
+    -fx-border-radius: 18px;
+    -fx-border-width: 1px;
+    -fx-padding: 12px 20px 12px 12px;
+    -fx-min-height: 250px;
+}
+.winter-alya-artwork {
+    -fx-background-color: linear-gradient(to bottom right, #172E49, #091522);
+    -fx-background-radius: 13px;
+    -fx-border-color: rgba(190, 220, 255, 0.18);
+    -fx-border-radius: 13px;
+    -fx-border-width: 1px;
+    -fx-clip: null;
+}
+.winter-alya-artwork-placeholder {
+    -fx-text-fill: #B6CBE0;
+    -fx-font-family: "Geist SemiBold";
+    -fx-font-size: 13px;
+    -fx-letter-spacing: 2px;
+}
+.winter-alya-banner {
+    -fx-opacity: 0.30;
+}
+.winter-alya-eyebrow {
+    -fx-text-fill: #8FB8E5;
+    -fx-font-family: "Geist SemiBold";
+    -fx-font-size: 10px;
+}
+.winter-alya-title {
+    -fx-text-fill: #F1F7FF;
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 25px;
+}
+.winter-alya-description {
+    -fx-text-fill: #B6CBE0;
+    -fx-font-family: "Geist";
+    -fx-font-size: 13px;
+    -fx-max-width: 470px;
+}
+.winter-alya-accent {
+    -fx-text-fill: #70A7FF;
+    -fx-font-family: "Geist SemiBold";
+    -fx-font-size: 11px;
+}
