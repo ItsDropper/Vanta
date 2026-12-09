@@ -41,7 +41,7 @@ class ModrinthInstallServiceIntegrationTest {
         return new ModrinthInstallService(client, scanner, catalog, resolver, downloader);
     }
 
-    private ModrinthVersion version(String projectId, String versionId, String filename) throws IOException {
+    private ModrinthVersion version(String projectId, String versionId, String filename) throws Exception {
         byte[] artifact = fixtureArtifact(filename);
         String sha1 = java.util.HexFormat.of().formatHex(
                 java.security.MessageDigest.getInstance("SHA-1").digest(artifact));
@@ -297,7 +297,7 @@ class ModrinthInstallServiceIntegrationTest {
                                 version("integrity-project", "integrity-v1", "integrity.jar"))
                 )));
 
-        assertTrue(failure.getMessage().contains("checksum") || failure.getCause() != null);
+        assertTrue(failure.getMessage().contains("checksum") || failure.getMessage().contains("verification"));
         assertTrue(InstalledModManager.load(instance).isEmpty());
         assertFalse(Files.exists(instanceDirectory.resolve("mods/integrity.jar")));
         assertNoTransactionArtifacts(instance);
