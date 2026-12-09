@@ -262,6 +262,13 @@ public final class ThemeManager {
         applyComponentStyle(node);
     }
 
+    public static void registerText(Labeled node, String stableId) {
+        if (node == null || stableId == null
+                || !stableId.matches("[a-z0-9][a-z0-9._-]{0,95}")) return;
+        node.setId(stableId);
+        COMPONENT_BASE_TEXT.put(node, node.getText() == null ? "" : node.getText());
+    }
+
     public static String text(String stableId, String fallback) {
         ThemePackageService.LoadedTheme active = loadInstalledThemes().get(loadThemeName());
         if (active == null || active.definition().textOverrides() == null) return fallback;
@@ -301,6 +308,8 @@ public final class ThemeManager {
     }
 
     private static void restoreComponentBaseProperties(Node node) {
+        String baseStyle = COMPONENT_BASE_STYLES.get(node);
+        if (baseStyle != null) node.setStyle(baseStyle);
         COMPONENT_BASE_OPACITY.putIfAbsent(node, node.getOpacity());
         COMPONENT_BASE_VISIBILITY.putIfAbsent(node, node.isVisible());
         COMPONENT_BASE_MANAGED.putIfAbsent(node, node.isManaged());
@@ -327,14 +336,14 @@ public final class ThemeManager {
         }
         applyComponentStyle(node);
         ThemePackageService.LoadedTheme active = loadInstalledThemes().get(loadThemeName());
-        if (node instanceof Labeled labeled && active != null) {
+        if (node instanceof Labeled labeled) {
             COMPONENT_BASE_TEXT.putIfAbsent(node, labeled.getText() == null ? "" : labeled.getText());
             String nodeId = node.getId();
-            if (nodeId != null && active.definition().textOverrides() != null) {
-                String original = COMPONENT_BASE_TEXT.get(node);
-                String override = active.definition().textOverrides().get("text." + nodeId.toLowerCase(java.util.Locale.ROOT));
-                labeled.setText(override == null ? original : override);
-            }
+            String original = COMPONENT_BASE_TEXT.get(node);
+            String override = active == null || active.definition().textOverrides() == null || nodeId == null
+                    ? null : active.definition().textOverrides().get(
+                    "text." + nodeId.toLowerCase(java.util.Locale.ROOT));
+            labeled.setText(override == null ? original : override);
         }
         if (active != null && active.definition().componentStyles() != null) {
             for (String styleClass : node.getStyleClass()) {
