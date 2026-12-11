@@ -17,6 +17,7 @@ import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import javafx.stage.Window;
 import javafx.stage.StageStyle;
+import javafx.stage.Modality;
 import java.util.EnumMap;
 import java.util.List;
 /** GitHub Actions-inspired stage UI driven by actual installer events. */
@@ -37,6 +38,8 @@ public final class InstanceCreationProgressDialog {
   // Match Main: transparent native window + transparent JavaFX scene lets
   // the rounded DialogPane surface define the visible window boundary.
   dialog.initStyle(StageStyle.UNDECORATED);
+  // Progress is non-modal: installation runs on a worker and the launcher remains usable.
+  dialog.initModality(Modality.NONE);
   if(owner!=null)dialog.initOwner(owner);
   dialog.setOnShowing(event -> {Scene scene=dialog.getDialogPane().getScene();if(scene!=null)scene.setFill(Color.TRANSPARENT);});
   dialog.setTitle(Localization.text("instanceProgress.title"));dialog.setHeaderText(null);dialog.setResizable(false);
