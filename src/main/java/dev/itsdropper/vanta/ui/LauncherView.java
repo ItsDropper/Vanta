@@ -811,7 +811,7 @@ public class LauncherView {
                                     StackPane.setAlignment(preview, javafx.geometry.Pos.CENTER);
                                     root.getChildren().add(overlay);
                                 })
-                );;
+                );
 
                 SidebarScreenshotCapture.captureAdditional(
                         root,
