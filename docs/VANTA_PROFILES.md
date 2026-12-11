@@ -44,12 +44,17 @@ Bundle selection state must be stored per instance and must distinguish Vanta-ma
 ## Built-in starter profile
 
 The launcher ships `profiles/vanta-fabric-starter.json` as a validated classpath
-resource. It targets Minecraft 1.21.11 on Fabric and installs the Fabric API
-through the existing Modrinth dependency resolver, selecting a compatible release
-rather than pinning a stale version. The profile is intentionally a small starter,
-not a claim that the full Vanta Client mod is installed by default. An optional Vanta Client bundle is available; when selected, the launcher resolves the latest GitHub release and selects the artifact matching the current OS, CPU architecture and Minecraft version. The manifest is loaded
-automatically when the Vanta Profiles screen opens; custom manifest import is an
-optional advanced path.
+resource. Version 1.1.0 targets Minecraft 1.21.11 on Fabric and installs Fabric API
+through the existing Modrinth dependency resolver. Its default-enabled **Vanta
+Performance** bundle adds Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity
+Culling, More Culling, BadOptimizations and Better Block Entities. Sodium Extra
+and Reese's Sodium Options are included as individually optional add-ons. Modrinth
+compatibility and dependency metadata are resolved at install time, so the manifest
+does not pin stale mod releases. The separate optional **Vanta Client** bundle
+resolves the latest GitHub release and selects the artifact matching the current
+OS, CPU architecture and Minecraft version. The manifest is loaded automatically
+when the Vanta Profiles screen opens; custom manifest import is an optional
+advanced path.
 
 ## Per-instance state
 
