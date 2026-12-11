@@ -425,6 +425,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         displayedInstances.clear();
         featuredContainer.getChildren().setAll(createFeaturedInstanceCard(instance));
         updateLaunchControls();
+        updateLaunchStatus(launchService.getState());
         recentTiles.forEach((id, tile) -> {
             tile.getStyleClass().remove("home-tile-selected");
             if (id.equals(featuredId)) {
@@ -914,9 +915,6 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         if (featuredInstance != null && featuredPlayButton != null) {
             updatePlayButtonState(featuredPlayButton, featuredInstance, false);
         }
-        if (featuredInstance != null) {
-            updateLaunchStatus(launchService.getState(featuredInstance));
-        }
     }
 
     private void updatePlayButtonState(Button button, Instance instance, boolean compact) {
@@ -951,8 +949,10 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     private void onLaunchStateChanged(LaunchService.LaunchState state) {
         UiExecutor.shared().dispatchToUi(() -> {
             updateLaunchControls();
-            updateLaunchStatus(featuredInstance == null
-                    ? launchService.getState() : launchService.getState(featuredInstance));
+            LaunchService.LaunchState aggregateState = launchService.getState();
+            updateLaunchStatus(aggregateState == LaunchService.LaunchState.IDLE
+                    && state == LaunchService.LaunchState.ERROR
+                    ? LaunchService.LaunchState.ERROR : aggregateState);
             // Preparation/closing events only affect the status badge.
             // Avoid rescanning the instance directory for every transition.
             if (state == LaunchService.LaunchState.RUNNING
