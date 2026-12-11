@@ -47,6 +47,48 @@ class InstanceManagerRepairDiscoveryTest {
     }
 
     @Test
+    void normalDiscoverySkipsSymbolicLinkInstanceDirectories() throws Exception {
+        Path root = java.nio.file.Files.createTempDirectory("vanta-instance-discovery-");
+        Path external = java.nio.file.Files.createTempDirectory("vanta-external-instance-");
+        java.nio.file.Files.writeString(external.resolve("instance.json"), """
+                {"id":"external","name":"External","minecraftVersion":"1.21.11",
+                 "loader":"Fabric","loaderVersion":"0.18.4"}
+                """);
+        Path linked = root.resolve("linked-instance");
+        try {
+            java.nio.file.Files.createSymbolicLink(linked, external);
+        } catch (UnsupportedOperationException | java.io.IOException | SecurityException unavailable) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false,
+                    "Symbolic links are unavailable in this test environment: " + unavailable);
+        }
+
+        var discovered = InstanceManager.discoverInstances(root, false, null);
+
+        assertFalse(discovered.stream().anyMatch(instance -> "external".equals(instance.getId())));
+    }
+
+    @Test
+    void normalDiscoverySkipsSymbolicLinkInstanceMetadata() throws Exception {
+        Path root = java.nio.file.Files.createTempDirectory("vanta-instance-discovery-");
+        Path directory = java.nio.file.Files.createDirectory(root.resolve("linked-metadata"));
+        Path externalMetadata = java.nio.file.Files.createTempFile("vanta-external-instance-", ".json");
+        java.nio.file.Files.writeString(externalMetadata, """
+                {"id":"external","name":"External","minecraftVersion":"1.21.11",
+                 "loader":"Fabric","loaderVersion":"0.18.4"}
+                """);
+        try {
+            java.nio.file.Files.createSymbolicLink(directory.resolve("instance.json"), externalMetadata);
+        } catch (UnsupportedOperationException | java.io.IOException | SecurityException unavailable) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false,
+                    "Symbolic links are unavailable in this test environment: " + unavailable);
+        }
+
+        var discovered = InstanceManager.discoverInstances(root, false, null);
+
+        assertFalse(discovered.stream().anyMatch(instance -> "external".equals(instance.getId())));
+    }
+
+    @Test
     void acceptsCompleteMetadataForInterruptedInstanceRepair() {
         Instance instance = new Instance(
                 "survival", "Survival", "1.21.11",
