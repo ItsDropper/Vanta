@@ -587,11 +587,12 @@ public class MrpackInstaller {
                     continue;
                 }
 
-                Path target =
-                        resolveSafePath(
-                                instance.getDirectory(),
-                                relative
-                        );
+                Path target = resolveOverridePath(
+                        instance.getDirectory(), entryName, entry.isDirectory());
+
+                if (target == null) {
+                    continue;
+                }
 
                 if (entry.isDirectory()) {
 
@@ -626,6 +627,28 @@ public class MrpackInstaller {
                 }
             }
         }
+    }
+
+    /**
+     * Resolves an overrides/ ZIP entry. ZIP directory entries conventionally
+     * end in '/', which is a separator rather than an empty path component.
+     * Strip that one terminal separator before applying the strict path checks.
+     * The overrides/ root itself has no destination and is intentionally ignored.
+     */
+    static Path resolveOverridePath(Path instanceDirectory, String entryName, boolean directory)
+            throws IOException {
+        if (entryName == null || !entryName.startsWith("overrides/")) {
+            throw new IOException("Invalid modpack override entry: " + entryName);
+        }
+
+        String relative = entryName.substring("overrides/".length());
+        if (directory && relative.endsWith("/")) {
+            relative = relative.substring(0, relative.length() - 1);
+        }
+        if (relative.isBlank()) {
+            return null;
+        }
+        return resolveSafePath(instanceDirectory, relative);
     }
 
     static void validateOverrideSize(long fileBytes, long totalExpandedBytes) throws IOException {
