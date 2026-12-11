@@ -127,7 +127,7 @@ public final class VantaProfilesView extends VBox {
             applyManifest(builtIn);
             nameField.setText("Vanta Fabric Starter");
             status.setText(Localization.text("vantaProfiles.builtInName") + " · Fabric · " + builtIn.minecraftVersions().get(0)
-                    + " · " + builtIn.bundles().size() + " feature bundle");
+                    + " · " + builtIn.bundles().size() + " feature bundles");
             createButton.setDisable(false);
         } catch (Exception failure) {
             manifest = null;
@@ -191,7 +191,7 @@ public final class VantaProfilesView extends VBox {
             card.getStyleClass().addAll("preset-config-section", "vanta-profile-bundle");
             VBox mods = new VBox(5);
             for (VantaBundleManifest.Mod mod : bundle.mods()) {
-                CheckBox modToggle = new CheckBox(mod.githubRelease() == null ? mod.projectId() : "Vanta Client");
+                CheckBox modToggle = new CheckBox(displayNameFor(mod));
                 modToggle.setSelected(mod.required() || mod.defaultEnabled());
                 modToggle.setDisable(mod.required());
                 modToggle.setUserData(mod);
@@ -208,6 +208,26 @@ public final class VantaProfilesView extends VBox {
             card.setId(bundle.id());
             bundleList.getChildren().add(card);
         }
+    }
+
+    private static String displayNameFor(VantaBundleManifest.Mod mod) {
+        if (mod.githubRelease() != null) {
+            return "Vanta Client";
+        }
+        return switch (mod.projectId()) {
+            case "fabric-api" -> "Fabric API";
+            case "sodium" -> "Sodium";
+            case "lithium" -> "Lithium";
+            case "ferrite-core" -> "FerriteCore";
+            case "immediatelyfast" -> "ImmediatelyFast";
+            case "entityculling" -> "Entity Culling";
+            case "moreculling" -> "More Culling";
+            case "badoptimizations" -> "BadOptimizations";
+            case "better-block-entities" -> "Better Block Entities";
+            case "sodium-extra" -> "Sodium Extra";
+            case "reeses-sodium-options" -> "Reese's Sodium Options";
+            default -> mod.projectId();
+        };
     }
 
     private void create() {
