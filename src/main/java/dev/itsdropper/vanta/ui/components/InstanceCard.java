@@ -39,6 +39,7 @@ import javafx.util.Duration;
 import dev.itsdropper.vanta.launcher.instance.MrpackExporter;
 import dev.itsdropper.vanta.launcher.model.Instance;
 import dev.itsdropper.vanta.launcher.service.LaunchService;
+import dev.itsdropper.vanta.launcher.service.InstanceLibraryStore;
 import dev.itsdropper.vanta.launcher.service.InstanceUsageManager;
 import dev.itsdropper.vanta.ui.AnimationUtils;
 import dev.itsdropper.vanta.ui.LauncherSettings;
@@ -73,6 +74,7 @@ public class InstanceCard extends StackPane {
     private final IconButton menuButton;
 
     private Instance instance;
+    private final InstanceLibraryStore libraryStore = InstanceLibraryStore.shared();
 
     public InstanceCard(
             Instance instance,
@@ -109,6 +111,23 @@ public class InstanceCard extends StackPane {
             Runnable onIcon,
             Layout layout,
             Runnable onVersionChange
+    ) {
+        this(instance, onPlay, onSettings, onDelete, onRename, onDuplicate, onIcon,
+                layout, onVersionChange, () -> {}, () -> {});
+    }
+
+    public InstanceCard(
+            Instance instance,
+            Runnable onPlay,
+            Runnable onSettings,
+            Runnable onDelete,
+            Runnable onRename,
+            Runnable onDuplicate,
+            Runnable onIcon,
+            Layout layout,
+            Runnable onVersionChange,
+            Runnable onToggleFavorite,
+            Runnable onSetGroup
     ) {
         this.instance = instance;
         this.layout = layout;
@@ -174,7 +193,8 @@ public class InstanceCard extends StackPane {
         menuButton.setTooltip(new Tooltip(Localization.text("instanceCard.moreActions")));
         menuButton.setOnAction(event -> {
             event.consume();
-            showMenu(menuButton, onDelete, onRename, onDuplicate, onIcon, onVersionChange);
+            showMenu(menuButton, onDelete, onRename, onDuplicate, onIcon, onVersionChange,
+                    onToggleFavorite, onSetGroup);
         });
 
         if (layout == Layout.GRID) {
@@ -371,7 +391,9 @@ public class InstanceCard extends StackPane {
             Runnable onRename,
             Runnable onDuplicate,
             Runnable onIcon,
-            Runnable onVersionChange
+            Runnable onVersionChange,
+            Runnable onToggleFavorite,
+            Runnable onSetGroup
     ) {
 
         MenuItem renameItem = new MenuItem(Localization.text("instanceCard.rename"));
@@ -381,6 +403,12 @@ public class InstanceCard extends StackPane {
         MenuItem versionItem = new MenuItem(Localization.text("instanceCard.changeVersion"));
         versionItem.setDisable(onVersionChange == null || "Stein".equalsIgnoreCase(instance.getLoader()));
         versionItem.setOnAction(event -> onVersionChange.run());
+
+        MenuItem favoriteItem = new MenuItem(libraryStore.isFavorite(instance)
+                ? "Remove from favorites" : "Add to favorites");
+        favoriteItem.setOnAction(event -> onToggleFavorite.run());
+        MenuItem groupItem = new MenuItem("Set group…");
+        groupItem.setOnAction(event -> onSetGroup.run());
 
         MenuItem exportItem =
                 new MenuItem(
@@ -416,6 +444,8 @@ public class InstanceCard extends StackPane {
                         duplicateItem,
                         iconItem,
                         versionItem,
+                        favoriteItem,
+                        groupItem,
                         exportItem,
                         deleteItem
                 );
@@ -824,7 +854,9 @@ public class InstanceCard extends StackPane {
     }
 
     private void update() {
-        nameLabel.setText(instance.getName());
+        nameLabel.setText((libraryStore.isFavorite(instance) ? "★ " : "") + instance.getName());
+        String group = libraryStore.getGroup(instance);
+        nameLabel.setTooltip(group.isBlank() ? null : new Tooltip("Group: " + group));
         versionBadge.setText(instance.getMinecraftVersion());
         loaderBadge.setText(instance.getDisplayLoader());
         playtimeLabel.setText(

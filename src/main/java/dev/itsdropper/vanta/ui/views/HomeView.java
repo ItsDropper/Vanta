@@ -66,6 +66,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     private final Consumer<LaunchFailure> onLaunchFailure;
     private final Consumer<Instance> onLaunchInstance;
     private final Runnable onCreateInstance;
+    private final Runnable onViewAllInstances;
 
     private final StackPane featuredContainer = new StackPane();
     private VBox recentServersList;
@@ -76,6 +77,10 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     private javafx.scene.layout.Pane recentList;
     private String featuredId;
     private final java.util.Map<String, Node> recentTiles = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, Button> recentPlayButtons = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, Instance> recentTileInstances = new java.util.LinkedHashMap<>();
+    private Instance featuredInstance;
+    private Button featuredPlayButton;
     private Label recentStatus;
     private final java.util.Map<String, Label> playtimeLabels =
             new java.util.HashMap<>();
@@ -98,11 +103,23 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
             Consumer<Instance> onLaunchInstance,
             Runnable onCreateInstance
     ) {
+        this(accountService, launchService, onLaunchFailure, onLaunchInstance, onCreateInstance, null);
+    }
+
+    public HomeView(
+            AccountService accountService,
+            MultiLaunchService launchService,
+            Consumer<LaunchFailure> onLaunchFailure,
+            Consumer<Instance> onLaunchInstance,
+            Runnable onCreateInstance,
+            Runnable onViewAllInstances
+    ) {
         this.accountService = accountService;
         this.launchService = launchService;
         this.onLaunchFailure = onLaunchFailure;
         this.onLaunchInstance = onLaunchInstance;
         this.onCreateInstance = onCreateInstance;
+        this.onViewAllInstances = onViewAllInstances;
 
         getStyleClass().addAll("page", "home-page");
 
@@ -177,7 +194,18 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         recentStatus.getStyleClass().add("home-muted");
         recentStatus.setWrapText(true);
 
-        VBox section = new VBox(12, new SectionHeader(Localization.text("home.recentTitle")), recentList, recentStatus);
+        SectionHeader heading = new SectionHeader(Localization.text("home.recentTitle"));
+        Button viewAll = new Button("All instances");
+        viewAll.getStyleClass().add("vanta-button-secondary");
+        viewAll.setAccessibleText("View all Minecraft instances");
+        viewAll.setTooltip(new Tooltip("Open the full instance library"));
+        viewAll.setOnAction(event -> {
+            if (onViewAllInstances != null) onViewAllInstances.run();
+        });
+        HBox header = new HBox(12, heading, viewAll);
+        header.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(heading, Priority.ALWAYS);
+        VBox section = new VBox(12, header, recentList, recentStatus);
         section.setFillWidth(true);
         return section;
     }
@@ -308,6 +336,10 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         }
 
         recentTiles.clear();
+        recentPlayButtons.clear();
+        recentTileInstances.clear();
+        featuredInstance = null;
+        featuredPlayButton = null;
         for (Instance instance : recent) {
             Node tile = createRecentTile(instance);
             recentTiles.put(instance.getId(), tile);
@@ -387,9 +419,13 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
 
     private void selectFeatured(Instance instance) {
         featuredId = instance.getId();
+        featuredInstance = instance;
+        featuredPlayButton = null;
         playtimeLabels.clear();
         displayedInstances.clear();
         featuredContainer.getChildren().setAll(createFeaturedInstanceCard(instance));
+        updateLaunchControls();
+        updateLaunchStatus(launchService.getState());
         recentTiles.forEach((id, tile) -> {
             tile.getStyleClass().remove("home-tile-selected");
             if (id.equals(featuredId)) {
@@ -453,17 +489,10 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
                 stat(Localization.text("home.statLastPlayed"), lastPlayed));
         stats.setAlignment(Pos.CENTER_LEFT);
 
-        boolean running = launchService.isRunning(instance);
-        Button play = new Button(running ? Localization.text("home.closeGame") : Localization.text("common.play"));
-        if (running) {
-            play.getStyleClass().addAll("vanta-button-secondary", "button-large", "home-play");
-        } else {
-            play.setGraphic(IconView.create(IconView.Type.PLAY, 16));
-            play.getStyleClass().addAll("vanta-button-primary", "button-large", "home-play");
-        }
-        String verb = running ? "Close " : "Launch ";
-        play.setAccessibleText(verb + instance.getName());
-        play.setTooltip(new Tooltip(verb + instance.getName()));
+        Button play = new Button();
+        play.getStyleClass().addAll("vanta-button-primary", "button-large", "home-play");
+        featuredPlayButton = play;
+        updatePlayButtonState(play, instance, false);
         play.setOnAction(event -> launchOrCloseInstance(instance));
         AnimationUtils.installInteractiveAnimations(play);
 
@@ -557,13 +586,12 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         caption.setMouseTransparent(true);
         caption.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
 
-        boolean running = launchService.isRunning(instance);
-        String verb = running ? "Close " : "Launch ";
-        IconButton play = new IconButton(
-                running ? IconView.Type.CLOSE : IconView.Type.PLAY,
-                verb + instance.getName(),
-                running ? IconButton.Style.DANGER : IconButton.Style.SECONDARY);
+        IconButton play = new IconButton(IconView.Type.PLAY,
+                "Launch " + instance.getName(), IconButton.Style.SECONDARY);
         play.getStyleClass().add("home-tile-play");
+        recentPlayButtons.put(instance.getId(), play);
+        recentTileInstances.put(instance.getId(), instance);
+        updatePlayButtonState(play, instance, true);
         play.setOnAction(event -> launchOrCloseInstance(instance));
         AnimationUtils.installInteractiveAnimations(play);
 
@@ -610,8 +638,14 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
             return;
         }
 
-        if (launchService.isRunning(instance)) {
+        LaunchService.LaunchState state = launchService.getState(instance);
+        if (state == LaunchService.LaunchState.RUNNING) {
             launchService.close(instance);
+            return;
+        }
+        if (state == LaunchService.LaunchState.PREPARING
+                || state == LaunchService.LaunchState.STARTING
+                || state == LaunchService.LaunchState.CLOSING) {
             return;
         }
 
@@ -873,15 +907,52 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         launchStatusLabel.setAccessibleText(Localization.text("home.launchStatusPrefix") + label.toLowerCase());
     }
 
+    private void updateLaunchControls() {
+        for (java.util.Map.Entry<String, Button> entry : recentPlayButtons.entrySet()) {
+            Instance instance = recentTileInstances.get(entry.getKey());
+            if (instance != null) updatePlayButtonState(entry.getValue(), instance, true);
+        }
+        if (featuredInstance != null && featuredPlayButton != null) {
+            updatePlayButtonState(featuredPlayButton, featuredInstance, false);
+        }
+    }
+
+    private void updatePlayButtonState(Button button, Instance instance, boolean compact) {
+        LaunchService.LaunchState state = launchService.getState(instance);
+        boolean running = state == LaunchService.LaunchState.RUNNING
+                || state == LaunchService.LaunchState.CLOSING;
+        boolean transitioning = state == LaunchService.LaunchState.PREPARING
+                || state == LaunchService.LaunchState.STARTING
+                || state == LaunchService.LaunchState.CLOSING;
+        String label = switch (state) {
+            case PREPARING -> "Preparing…";
+            case STARTING -> "Starting…";
+            case RUNNING -> Localization.text("home.closeGame");
+            case CLOSING -> "Closing…";
+            default -> Localization.text("common.play");
+        };
+        button.setDisable(transitioning);
+        button.setText(compact ? "" : label);
+        button.setGraphic(IconView.create(running ? IconView.Type.CLOSE : IconView.Type.PLAY,
+                compact ? 14 : 16));
+        String accessible = (running ? "Close " : transitioning ? label + " " : "Launch ") + instance.getName();
+        button.setAccessibleText(accessible);
+        button.setTooltip(new Tooltip(accessible));
+        if (!compact) {
+            button.getStyleClass().removeAll("vanta-button-primary", "vanta-button-secondary");
+            button.getStyleClass().add(running ? "vanta-button-secondary" : "vanta-button-primary");
+            if (!button.getStyleClass().contains("button-large")) button.getStyleClass().add("button-large");
+            if (!button.getStyleClass().contains("home-play")) button.getStyleClass().add("home-play");
+        }
+    }
+
     private void onLaunchStateChanged(LaunchService.LaunchState state) {
         UiExecutor.shared().dispatchToUi(() -> {
+            updateLaunchControls();
             LaunchService.LaunchState aggregateState = launchService.getState();
-            updateLaunchStatus(
-                    aggregateState == LaunchService.LaunchState.IDLE
-                            && state == LaunchService.LaunchState.ERROR
-                            ? LaunchService.LaunchState.ERROR
-                            : aggregateState
-            );
+            updateLaunchStatus(aggregateState == LaunchService.LaunchState.IDLE
+                    && state == LaunchService.LaunchState.ERROR
+                    ? LaunchService.LaunchState.ERROR : aggregateState);
             // Preparation/closing events only affect the status badge.
             // Avoid rescanning the instance directory for every transition.
             if (state == LaunchService.LaunchState.RUNNING

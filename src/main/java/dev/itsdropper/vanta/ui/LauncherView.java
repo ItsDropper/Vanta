@@ -329,7 +329,8 @@ public class LauncherView {
                         launchService,
                         this::showRepairView,
                         this::launchFromHome,
-                        this::showCreateInstanceView
+                        this::showCreateInstanceView,
+                        () -> showPage(Sidebar.Page.INSTANCES)
                 );
 
         accountsView =
