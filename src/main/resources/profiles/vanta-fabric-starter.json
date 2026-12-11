@@ -29,16 +29,66 @@
       "required": false,
       "defaultEnabled": true,
       "mods": [
-        {,          "projectId": "sodium",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
-        {,          "projectId": "lithium",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
-        {,          "projectId": "ferrite-core",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
-        {,          "projectId": "immediatelyfast",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
-        {,          "projectId": "entityculling",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
-        {,          "projectId": "moreculling",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
-        {,          "projectId": "badoptimizations",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
-        {,          "projectId": "better-block-entities",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
-        {,          "projectId": "sodium-extra",,          "versionId": null,,          "required": false,,          "defaultEnabled": true,        },
-        {,          "projectId": "reeses-sodium-options",,          "versionId": null,,          "required": false,,          "defaultEnabled": true,        }
+        {
+          "projectId": "sodium",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "lithium",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "ferrite-core",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "immediatelyfast",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "entityculling",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "moreculling",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "badoptimizations",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "better-block-entities",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "sodium-extra",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "reeses-sodium-options",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        }
       ]
     },
     {
