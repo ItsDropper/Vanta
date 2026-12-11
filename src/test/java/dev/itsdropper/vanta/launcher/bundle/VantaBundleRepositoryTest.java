@@ -62,9 +62,26 @@ class VantaBundleRepositoryTest {
         assertEquals("vanta-fabric-starter", manifest.profileId());
         assertEquals("fabric", manifest.loader());
         assertTrue(manifest.minecraftVersions().contains("1.21.11"));
-        assertEquals(2, manifest.bundles().size());
+        assertEquals("1.1.0", manifest.profileVersion());
+        assertEquals(3, manifest.bundles().size());
         assertEquals("fabric-api", manifest.bundles().get(0).mods().get(0).projectId());
-        VantaBundleManifest.Bundle client = manifest.bundles().get(1);
+        VantaBundleManifest.Bundle performance = manifest.bundles().stream()
+                .filter(bundle -> bundle.id().equals("performance"))
+                .findFirst().orElseThrow();
+        assertTrue(performance.defaultEnabled());
+        assertFalse(performance.required());
+        assertEquals(Set.of("sodium", "lithium", "ferrite-core", "immediatelyfast",
+                        "entityculling", "moreculling", "badoptimizations", "better-block-entities"),
+                performance.mods().stream().filter(VantaBundleManifest.Mod::required)
+                        .map(VantaBundleManifest.Mod::projectId)
+                        .collect(java.util.stream.Collectors.toSet()));
+        assertTrue(performance.mods().stream().anyMatch(mod -> mod.projectId().equals("sodium-extra")
+                && !mod.required() && mod.defaultEnabled()));
+        assertTrue(performance.mods().stream().anyMatch(mod -> mod.projectId().equals("reeses-sodium-options")
+                && !mod.required() && mod.defaultEnabled()));
+        VantaBundleManifest.Bundle client = manifest.bundles().stream()
+                .filter(bundle -> bundle.id().equals("vanta-client"))
+                .findFirst().orElseThrow();
         assertEquals("vanta-client", client.id());
         assertFalse(client.required());
         assertFalse(client.defaultEnabled());
