@@ -256,6 +256,7 @@ public class OnboardingView extends BorderPane {
         GridPane grid = new GridPane();
         grid.setHgap(12);
         grid.setVgap(12);
+        grid.setMinWidth(0);
         grid.setMaxWidth(Double.MAX_VALUE);
         grid.getStyleClass().add("onboarding-profile-grid");
 
@@ -323,8 +324,9 @@ public class OnboardingView extends BorderPane {
         Button card = new Button();
         card.getStyleClass().add("onboarding-profile-card");
         card.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        card.setMinWidth(0);
+        card.setPrefWidth(Region.USE_COMPUTED_SIZE);
         card.setMaxWidth(Double.MAX_VALUE);
-        card.setPrefWidth(270);
         card.setMinHeight(170);
         card.setAccessibleText(preset.getName() + ". " + preset.getDescription());
         card.getProperties().put("presetId", preset.getId());
@@ -346,7 +348,8 @@ public class OnboardingView extends BorderPane {
         VBox content = new VBox(7, art, title, description);
         content.setAlignment(Pos.TOP_LEFT);
         content.setMinWidth(0);
-        content.setPrefWidth(250);
+        content.prefWidthProperty().bind(javafx.beans.binding.Bindings.max(
+                0, card.widthProperty().subtract(20)));
         content.setMaxWidth(Double.MAX_VALUE);
         art.prefWidthProperty().bind(content.widthProperty());
         card.setGraphic(content);
