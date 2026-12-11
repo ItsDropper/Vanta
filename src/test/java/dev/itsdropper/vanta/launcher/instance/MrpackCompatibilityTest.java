@@ -149,6 +149,20 @@ class MrpackCompatibilityTest {
     }
 
     @Test
+    void acceptsExplicitNestedOverrideDirectoryEntries() throws Exception {
+        Path instance = Files.createDirectory(temporaryDirectory.resolve("directory-entry-instance"));
+
+        assertEquals(instance.resolve("config").toAbsolutePath().normalize(),
+                MrpackInstaller.resolveOverridePath(instance, "overrides/config/", true));
+        assertEquals(instance.resolve("config/modmenu").toAbsolutePath().normalize(),
+                MrpackInstaller.resolveOverridePath(instance, "overrides/config/modmenu/", true));
+        assertEquals(instance.resolve("config/modmenu/options.json").toAbsolutePath().normalize(),
+                MrpackInstaller.resolveOverridePath(
+                        instance, "overrides/config/modmenu/options.json", false));
+        assertNull(MrpackInstaller.resolveOverridePath(instance, "overrides/", true));
+    }
+
+    @Test
     void retainsSafeNestedPackPaths() throws Exception {
         Path instance = Files.createDirectory(temporaryDirectory.resolve("safe-instance"));
         assertEquals(instance.resolve("config/options.txt").toAbsolutePath().normalize(),
