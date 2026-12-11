@@ -80,6 +80,13 @@ class VantaBundleRepositoryTest {
                 && !mod.required() && mod.defaultEnabled()));
         assertTrue(performance.mods().stream().anyMatch(mod -> mod.projectId().equals("reeses-sodium-options")
                 && !mod.required() && mod.defaultEnabled()));
+
+        VantaBundleResolver.Resolution defaultSelection = new VantaBundleResolver().resolve(
+                manifest, "1.21.11", "fabric", null, null);
+        assertTrue(defaultSelection.selectedBundleIds().contains("performance"));
+        assertTrue(defaultSelection.mods().stream().anyMatch(mod -> mod.projectId().equals("sodium")));
+        assertTrue(defaultSelection.mods().stream().anyMatch(mod -> mod.projectId().equals("sodium-extra")));
+
         VantaBundleManifest.Bundle client = manifest.bundles().stream()
                 .filter(bundle -> bundle.id().equals("vanta-client"))
                 .findFirst().orElseThrow();
