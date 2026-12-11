@@ -91,7 +91,7 @@ public class InstancesView extends VBox {
     private static final String GROUP_PREFIX = "Group: ";
 
     private final MultiLaunchService launchService;
-    private final InstanceLibraryStore libraryStore = new InstanceLibraryStore();
+    private final InstanceLibraryStore libraryStore = InstanceLibraryStore.shared();
     private final ComboBox<String> organizationFilter = new ComboBox<>();
     private String organizationFilterValue = ALL_INSTANCES;
 
