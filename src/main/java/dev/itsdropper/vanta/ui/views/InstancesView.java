@@ -1005,6 +1005,66 @@ public class InstancesView extends VBox {
         return safe.isBlank() ? "Vanta-Modpack" : safe;
     }
 
+    private void rebuildOrganizationFilter() {
+        String previous = organizationFilterValue;
+        List<String> options = new ArrayList<>();
+        options.add(ALL_INSTANCES);
+        options.add(FAVORITES_ONLY);
+        for (String group : libraryStore.getGroups(loadedInstances)) {
+            options.add(GROUP_PREFIX + group);
+        }
+        if (!options.contains(previous)) previous = ALL_INSTANCES;
+        organizationFilterValue = previous;
+        organizationFilter.getItems().setAll(options);
+        organizationFilter.setValue(previous);
+    }
+
+    private void toggleFavorite(Instance instance) {
+        if (instance == null) return;
+        boolean favorite = !libraryStore.isFavorite(instance);
+        statusLabel.setText(favorite ? "Adding to favorites…" : "Removing from favorites…");
+        UiExecutor.shared().execute(() -> {
+            try {
+                libraryStore.setFavorite(instance, favorite);
+                UiExecutor.shared().dispatchToUi(() -> {
+                    rebuildOrganizationFilter();
+                    filterInstances(searchField.getText());
+                    statusLabel.setText(favorite ? "Added " + instance.getName() + " to favorites."
+                            : "Removed " + instance.getName() + " from favorites.");
+                });
+            } catch (Exception failure) {
+                UiExecutor.shared().dispatchToUi(() -> statusLabel.setText(
+                        "Could not update favorite: " + errorMessage(failure)));
+            }
+        });
+    }
+
+    private void setInstanceGroup(Instance instance) {
+        if (instance == null) return;
+        TextInputDialog dialog = new TextInputDialog(libraryStore.getGroup(instance));
+        dialog.setTitle("Organize instance");
+        dialog.setHeaderText("Choose a group for " + instance.getName());
+        dialog.setContentText("Group name (leave blank to remove):");
+        String group = dialog.showAndWait().orElse(null);
+        if (group == null) return;
+        statusLabel.setText("Updating instance group…");
+        UiExecutor.shared().execute(() -> {
+            try {
+                libraryStore.setGroup(instance, group);
+                UiExecutor.shared().dispatchToUi(() -> {
+                    rebuildOrganizationFilter();
+                    filterInstances(searchField.getText());
+                    statusLabel.setText(group.isBlank()
+                            ? "Removed " + instance.getName() + " from its group."
+                            : "Moved " + instance.getName() + " to " + group.trim() + ".");
+                });
+            } catch (Exception failure) {
+                UiExecutor.shared().dispatchToUi(() -> statusLabel.setText(
+                        "Could not update group: " + errorMessage(failure)));
+            }
+        });
+    }
+
     private void filterInstances(String query) {
         if (loadedInstances.isEmpty()) {
             return;
