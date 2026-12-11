@@ -115,6 +115,7 @@ public class InstancesView extends VBox {
     private final StackPane detailHost;
     private final List<InstanceCard> shownCards = new ArrayList<>();
     private final Map<String, String> searchableText = new java.util.HashMap<>();
+    private final Map<String, String> groupById = new java.util.HashMap<>();
     private final Set<String> favoriteIds = new java.util.HashSet<>();
     private List<Instance> filteredInstances = List.of();
     private Pane renderedContainer;
@@ -1116,18 +1117,22 @@ public class InstancesView extends VBox {
                         || loaderFilter.equals(LoaderTheme.key(instance.getLoader())))
                 .filter(instance ->
                         normalized.isBlank()
-                                || safeLower(instance.getName()).contains(normalized)
-                                || safeLower(instance.getId()).contains(normalized)
                                 || searchableText.getOrDefault(instance.getId(), "").contains(normalized))
                 .filter(instance -> organizationFilterValue.equals(ALL_INSTANCES)
                         || (organizationFilterValue.equals(FAVORITES_ONLY) && favoriteIds.contains(instance.getId()))
                         || (organizationFilterValue.startsWith(GROUP_PREFIX)
                         && organizationFilterValue.substring(GROUP_PREFIX.length())
-                                .equalsIgnoreCase(libraryStore.getGroup(instance))))
+                                .equalsIgnoreCase(groupById.getOrDefault(instance.getId(), ""))))
                 .sorted(selectedOrder)
                 .toList();
 
         if (filtered.isEmpty()) {
+            filteredInstances = List.of();
+            renderedContainer = null;
+            renderedInstanceCount = 0;
+            shownCards.clear();
+            loadMoreButton = null;
+            select(null);
             instanceList.getChildren().setAll(createSearchEmptyState(query));
             statusLabel.setText(Localization.text("instances.noSearchMatches"));
             return;
@@ -1450,9 +1455,11 @@ public class InstancesView extends VBox {
 
     private void rebuildSearchIndex() {
         searchableText.clear();
+        groupById.clear();
         favoriteIds.clear();
         for (Instance instance : loadedInstances) {
             String group = libraryStore.getGroup(instance);
+            groupById.put(instance.getId(), group);
             String searchable = safeLower(instance.getName()) + " "
                     + safeLower(instance.getId()) + " "
                     + safeLower(instance.getMinecraftVersion()) + " "
