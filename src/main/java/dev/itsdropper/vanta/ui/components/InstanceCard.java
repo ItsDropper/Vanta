@@ -74,6 +74,7 @@ public class InstanceCard extends StackPane {
     private final IconButton menuButton;
 
     private Instance instance;
+    private final InstanceLibraryStore libraryStore = new InstanceLibraryStore();
 
     public InstanceCard(
             Instance instance,
@@ -403,7 +404,8 @@ public class InstanceCard extends StackPane {
         versionItem.setDisable(onVersionChange == null || "Stein".equalsIgnoreCase(instance.getLoader()));
         versionItem.setOnAction(event -> onVersionChange.run());
 
-        MenuItem favoriteItem = new MenuItem("Toggle favorite");
+        MenuItem favoriteItem = new MenuItem(libraryStore.isFavorite(instance)
+                ? "Remove from favorites" : "Add to favorites");
         favoriteItem.setOnAction(event -> onToggleFavorite.run());
         MenuItem groupItem = new MenuItem("Set group…");
         groupItem.setOnAction(event -> onSetGroup.run());
@@ -852,7 +854,9 @@ public class InstanceCard extends StackPane {
     }
 
     private void update() {
-        nameLabel.setText(instance.getName());
+        nameLabel.setText((libraryStore.isFavorite(instance) ? "★ " : "") + instance.getName());
+        String group = libraryStore.getGroup(instance);
+        nameLabel.setTooltip(group.isBlank() ? null : new Tooltip("Group: " + group));
         versionBadge.setText(instance.getMinecraftVersion());
         loaderBadge.setText(instance.getDisplayLoader());
         playtimeLabel.setText(
