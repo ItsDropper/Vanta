@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "profileId": "vanta-fabric-starter",
-  "profileVersion": "1.0.0",
+  "profileVersion": "1.1.0",
   "minecraftVersions": [
     "1.21.11"
   ],
@@ -20,6 +20,25 @@
           "required": true,
           "defaultEnabled": true
         }
+      ]
+    },
+    {
+      "id": "performance",
+      "name": "Vanta Performance",
+      "description": "A curated client-side performance stack. Vanta resolves compatible Fabric releases and required dependencies for Minecraft 1.21.11.",
+      "required": false,
+      "defaultEnabled": true,
+      "mods": [
+        {,          "projectId": "sodium",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
+        {,          "projectId": "lithium",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
+        {,          "projectId": "ferrite-core",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
+        {,          "projectId": "immediatelyfast",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
+        {,          "projectId": "entityculling",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
+        {,          "projectId": "moreculling",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
+        {,          "projectId": "badoptimizations",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
+        {,          "projectId": "better-block-entities",,          "versionId": null,,          "required": true,,          "defaultEnabled": true,        },
+        {,          "projectId": "sodium-extra",,          "versionId": null,,          "required": false,,          "defaultEnabled": true,        },
+        {,          "projectId": "reeses-sodium-options",,          "versionId": null,,          "required": false,,          "defaultEnabled": true,        }
       ]
     },
     {
