@@ -800,6 +800,16 @@ public class LauncherView {
                                     progressDialogCapture[0].update(new InstanceInstallationProgress.Update(
                                             InstanceInstallationProgress.Stage.INSTALLING_LOADER,
                                             "Downloading Fabric loader metadata and preparing its libraries."));
+                                }),
+                        new SidebarScreenshotCapture.CaptureTarget(
+                                "onboarding-playstyle-presets", "Onboarding Playstyle Presets",
+                                () -> {
+                                    dev.itsdropper.vanta.ui.views.OnboardingView preview =
+                                            dev.itsdropper.vanta.ui.views.OnboardingView.createPlaystyleScreenshotPreview();
+                                    StackPane overlay = new StackPane(preview);
+                                    overlay.getStyleClass().add("onboarding-overlay");
+                                    StackPane.setAlignment(preview, javafx.geometry.Pos.CENTER);
+                                    root.getChildren().add(overlay);
                                 })
                 );
 
@@ -811,6 +821,8 @@ public class LauncherView {
                             if (progressDialogCapture[0] != null) {
                                 progressDialogCapture[0].closeForScreenshot();
                             }
+                            root.getChildren().removeIf(node ->
+                                    node.getStyleClass().contains("onboarding-overlay"));
                             completion.accept(captureFailure);
                         }
                 );
