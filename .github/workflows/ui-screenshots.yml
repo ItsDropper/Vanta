@@ -72,7 +72,7 @@ jobs:
             test -s "$screenshot"
             test "$(stat -c%s "$screenshot")" -gt 12000
           done
-          test "$(sha256sum "${additional_screenshots[@]}" | awk '{print $1}' | sort -u | wc -l)" -eq 16
+          test "$(sha256sum "${additional_screenshots[@]}" | awk '{print $1}' | sort -u | wc -l)" -eq 17
 
           python3 - <<'PY'
           from pathlib import Path
