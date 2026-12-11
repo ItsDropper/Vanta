@@ -2,6 +2,7 @@ package dev.itsdropper.vanta.ui.views;
 
 import dev.itsdropper.vanta.launcher.model.Instance;
 import dev.itsdropper.vanta.launcher.service.InstanceUsageManager;
+import dev.itsdropper.vanta.launcher.service.LaunchService;
 import dev.itsdropper.vanta.ui.kit.Badge;
 import dev.itsdropper.vanta.ui.kit.CoverArt;
 import dev.itsdropper.vanta.ui.kit.KeyValueRow;
@@ -27,9 +28,17 @@ final class InstanceDetailPanel extends VBox {
 
     private final Runnable onPlay;
     private final Runnable onSettings;
+    private final Instance instance;
+    private final Button playButton;
 
     InstanceDetailPanel(Instance instance, Runnable onPlay, Runnable onSettings) {
+        this(instance, onPlay, onSettings, LaunchService.LaunchState.IDLE);
+    }
+
+    InstanceDetailPanel(Instance instance, Runnable onPlay, Runnable onSettings,
+                        LaunchService.LaunchState launchState) {
         super(14);
+        this.instance = instance;
         this.onPlay = onPlay;
         this.onSettings = onSettings;
         getStyleClass().add("instance-detail");
@@ -62,12 +71,13 @@ final class InstanceDetailPanel extends VBox {
                         || instance.getLoaderVersion().isBlank() ? "None" : instance.getLoaderVersion()));
         facts.getStyleClass().add("instance-detail-facts");
 
-        Button play = new Button(Localization.text("common.play"));
-        play.getStyleClass().addAll("vanta-button-primary", "instance-detail-play");
-        play.setMaxWidth(Double.MAX_VALUE);
-        play.setMinHeight(46);
-        play.setPrefHeight(46);
-        play.setOnAction(event -> onPlay.run());
+        playButton = new Button(Localization.text("common.play"));
+        playButton.getStyleClass().addAll("vanta-button-primary", "instance-detail-play");
+        playButton.setMaxWidth(Double.MAX_VALUE);
+        playButton.setMinHeight(46);
+        playButton.setPrefHeight(46);
+        playButton.setOnAction(event -> onPlay.run());
+        setLaunchState(launchState);
 
         Button settings = new Button("Instance settings");
         settings.getStyleClass().add("vanta-button-secondary");
@@ -76,6 +86,29 @@ final class InstanceDetailPanel extends VBox {
 
         VBox spacer = new VBox();
         VBox.setVgrow(spacer, Priority.ALWAYS);
-        getChildren().addAll(artBox, name, badges, facts, spacer, play, settings);
+        getChildren().addAll(artBox, name, badges, facts, spacer, playButton, settings);
+    }
+
+    void setLaunchState(LaunchService.LaunchState state) {
+        String label;
+        boolean disabled = false;
+        boolean running = false;
+        switch (state) {
+            case PREPARING -> { label = "Preparing…"; disabled = true; }
+            case STARTING -> { label = "Starting…"; disabled = true; }
+            case RUNNING -> { label = Localization.text("home.closeGame"); running = true; }
+            case CLOSING -> { label = "Closing…"; disabled = true; running = true; }
+            default -> label = Localization.text("common.play");
+        }
+        playButton.setText(label);
+        playButton.setDisable(disabled);
+        playButton.setAccessibleText((running ? "Close " : "Launch ") + instance.getName());
+        playButton.setTooltip(new javafx.scene.control.Tooltip(
+                disabled ? label + " " + instance.getName() : (running ? "Close " : "Launch ") + instance.getName()));
+        playButton.getStyleClass().removeAll("vanta-button-primary", "vanta-button-secondary");
+        playButton.getStyleClass().add(running ? "vanta-button-secondary" : "vanta-button-primary");
+        if (!playButton.getStyleClass().contains("instance-detail-play")) {
+            playButton.getStyleClass().add("instance-detail-play");
+        }
     }
 }
