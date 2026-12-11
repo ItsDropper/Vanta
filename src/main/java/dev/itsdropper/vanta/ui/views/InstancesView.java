@@ -16,6 +16,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
@@ -45,6 +46,7 @@ import dev.itsdropper.vanta.launcher.service.LaunchService;
 import dev.itsdropper.vanta.launcher.service.ModrinthService;
 import dev.itsdropper.vanta.launcher.service.InstanceUsageManager;
 import dev.itsdropper.vanta.launcher.service.MultiLaunchService;
+import dev.itsdropper.vanta.launcher.service.InstanceLibraryStore;
 import dev.itsdropper.vanta.ui.components.IconView;
 import dev.itsdropper.vanta.ui.components.InstanceCard;
 import dev.itsdropper.vanta.ui.VantaUI;
@@ -84,7 +86,14 @@ public class InstancesView extends VBox {
     private static final double GRID_GAP = 16;
     private static final double GRID_MIN_CARD = 236;
 
+    private static final String ALL_INSTANCES = "All instances";
+    private static final String FAVORITES_ONLY = "Favorites";
+    private static final String GROUP_PREFIX = "Group: ";
+
     private final MultiLaunchService launchService;
+    private final InstanceLibraryStore libraryStore = new InstanceLibraryStore();
+    private final ComboBox<String> organizationFilter = new ComboBox<>();
+    private String organizationFilterValue = ALL_INSTANCES;
 
     private final VBox instanceList;
     private final Label statusLabel;
@@ -261,7 +270,16 @@ public class InstancesView extends VBox {
         refreshButton.setTooltip(new Tooltip(Localization.text("instances.refreshTooltip")));
         refreshButton.setOnAction(event -> refresh());
 
-        FlowPane controls = new FlowPane(8, 8, search, sortControl, viewControl, refreshButton);
+        organizationFilter.setPromptText("Organize");
+        organizationFilter.setMinWidth(150);
+        organizationFilter.setOnAction(event -> {
+            String selected = organizationFilter.getValue();
+            organizationFilterValue = selected == null ? ALL_INSTANCES : selected;
+            filterInstances(searchField.getText());
+        });
+
+        FlowPane controls = new FlowPane(8, 8, search, sortControl, viewControl,
+                organizationFilter, refreshButton);
         controls.setAlignment(Pos.CENTER_LEFT);
         controls.setRowValignment(javafx.geometry.VPos.CENTER);
         controls.getStyleClass().add("instances-controls");
@@ -377,6 +395,7 @@ public class InstancesView extends VBox {
                 loadedInstances = List.copyOf(instances);
                 updateCount(loadedInstances.size());
                 rebuildLoaderChips();
+                rebuildOrganizationFilter();
 
                 boolean hasInstances = !loadedInstances.isEmpty();
                 toolbarBox.setVisible(hasInstances);
@@ -1030,7 +1049,13 @@ public class InstancesView extends VBox {
                                 || safeLower(instance.getName()).contains(normalized)
                                 || safeLower(instance.getId()).contains(normalized)
                                 || safeLower(instance.getMinecraftVersion()).contains(normalized)
-                                || safeLower(instance.getDisplayLoader()).contains(normalized))
+                                || safeLower(instance.getDisplayLoader()).contains(normalized)
+                || safeLower(libraryStore.getGroup(instance)).contains(normalized))
+                .filter(instance -> organizationFilterValue.equals(ALL_INSTANCES)
+                        || (organizationFilterValue.equals(FAVORITES_ONLY) && libraryStore.isFavorite(instance))
+                        || (organizationFilterValue.startsWith(GROUP_PREFIX)
+                        && organizationFilterValue.substring(GROUP_PREFIX.length())
+                                .equalsIgnoreCase(libraryStore.getGroup(instance))))
                 .sorted(selectedOrder)
                 .toList();
 
@@ -1297,7 +1322,9 @@ public class InstancesView extends VBox {
                     () -> showDuplicatePopup(instance),
                     () -> showIconPopup(instance),
                     layout,
-                    () -> changeMinecraftVersion(instance)
+                    () -> changeMinecraftVersion(instance),
+                    () -> toggleFavorite(instance),
+                    () -> setInstanceGroup(instance)
             ));
         }
 
@@ -1343,7 +1370,8 @@ public class InstancesView extends VBox {
         detailHost.setManaged(show);
         if (show) {
             detailHost.getChildren().setAll(new InstanceDetailPanel(
-                    instance, () -> launch(instance), () -> onInstanceSettings.accept(instance)));
+                    instance, () -> launch(instance), () -> onInstanceSettings.accept(instance),
+                    launchService.getState(instance)));
         } else {
             detailHost.getChildren().clear();
         }
@@ -1584,30 +1612,18 @@ public class InstancesView extends VBox {
     }
 
     private void updateCards() {
-
-        LaunchService.LaunchState state =
-                launchService.getState();
-
-        Instance runningInstance =
-                launchService.getRunningInstance();
-
         for (Node container : instanceList.getChildren()) {
-            if (!(container instanceof Pane pane)) {
-                continue;
-            }
+            if (!(container instanceof Pane pane)) continue;
             for (Node node : pane.getChildren()) {
-                if (!(node instanceof InstanceCard card)) {
-                    continue;
-                }
-
+                if (!(node instanceof InstanceCard card)) continue;
                 Instance cardInstance = card.getInstance();
-
-                boolean isThisInstance =
-                        runningInstance != null
-                                && cardInstance != null
-                                && runningInstance.getId().equals(cardInstance.getId());
-
-                card.setLaunchState(state, isThisInstance);
+                LaunchService.LaunchState instanceState = launchService.getState(cardInstance);
+                card.setLaunchState(instanceState, instanceState != LaunchService.LaunchState.IDLE);
+                if (cardInstance != null && cardInstance.getId().equals(selectedId)
+                        && !detailHost.getChildren().isEmpty()
+                        && detailHost.getChildren().get(0) instanceof InstanceDetailPanel panel) {
+                    panel.setLaunchState(instanceState);
+                }
             }
         }
     }
