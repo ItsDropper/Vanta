@@ -74,7 +74,7 @@ public class InstanceCard extends StackPane {
     private final IconButton menuButton;
 
     private Instance instance;
-    private final InstanceLibraryStore libraryStore = new InstanceLibraryStore();
+    private final InstanceLibraryStore libraryStore = InstanceLibraryStore.shared();
 
     public InstanceCard(
             Instance instance,
