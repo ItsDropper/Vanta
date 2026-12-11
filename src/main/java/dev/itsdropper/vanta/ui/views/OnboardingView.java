@@ -261,11 +261,13 @@ public class OnboardingView extends BorderPane {
         grid.getStyleClass().add("onboarding-profile-grid");
 
         ColumnConstraints firstColumn = new ColumnConstraints();
-        firstColumn.setPercentWidth(50);
+        firstColumn.setMinWidth(0);
+        firstColumn.setPrefWidth(0);
         firstColumn.setHgrow(Priority.ALWAYS);
         firstColumn.setFillWidth(true);
         ColumnConstraints secondColumn = new ColumnConstraints();
-        secondColumn.setPercentWidth(50);
+        secondColumn.setMinWidth(0);
+        secondColumn.setPrefWidth(0);
         secondColumn.setHgrow(Priority.ALWAYS);
         secondColumn.setFillWidth(true);
         grid.getColumnConstraints().setAll(firstColumn, secondColumn);
@@ -325,13 +327,16 @@ public class OnboardingView extends BorderPane {
         card.getStyleClass().add("onboarding-profile-card");
         card.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         card.setMinWidth(0);
-        card.setPrefWidth(Region.USE_COMPUTED_SIZE);
+        card.setPrefWidth(0);
         card.setMaxWidth(Double.MAX_VALUE);
         card.setMinHeight(170);
         card.setAccessibleText(preset.getName() + ". " + preset.getDescription());
         card.getProperties().put("presetId", preset.getId());
 
         MinecraftScreenshotArt art = new MinecraftScreenshotArt(preset.getId());
+        art.setMinWidth(0);
+        art.setPrefWidth(0);
+        art.setMaxWidth(Double.MAX_VALUE);
         art.setMinHeight(92);
         art.setPrefHeight(92);
         art.setMaxHeight(92);
@@ -348,10 +353,8 @@ public class OnboardingView extends BorderPane {
         VBox content = new VBox(7, art, title, description);
         content.setAlignment(Pos.TOP_LEFT);
         content.setMinWidth(0);
-        content.prefWidthProperty().bind(javafx.beans.binding.Bindings.max(
-                0, card.widthProperty().subtract(20)));
+        content.setPrefWidth(0);
         content.setMaxWidth(Double.MAX_VALUE);
-        art.prefWidthProperty().bind(content.widthProperty());
         card.setGraphic(content);
 
         card.setOnAction(event -> {
