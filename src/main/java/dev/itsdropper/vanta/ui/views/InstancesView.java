@@ -85,6 +85,7 @@ public class InstancesView extends VBox {
 
     private static final double GRID_GAP = 16;
     private static final double GRID_MIN_CARD = 236;
+    private static final int INSTANCE_PAGE_SIZE = 48;
 
     private static final String ALL_INSTANCES = "All instances";
     private static final String FAVORITES_ONLY = "Favorites";
@@ -113,6 +114,13 @@ public class InstancesView extends VBox {
     private final VBox toolbarBox;
     private final StackPane detailHost;
     private final List<InstanceCard> shownCards = new ArrayList<>();
+    private final Map<String, String> searchableText = new java.util.HashMap<>();
+    private final Map<String, String> groupById = new java.util.HashMap<>();
+    private final Set<String> favoriteIds = new java.util.HashSet<>();
+    private List<Instance> filteredInstances = List.of();
+    private Pane renderedContainer;
+    private Button loadMoreButton;
+    private int renderedInstanceCount;
     private String selectedId;
     private String loaderFilter = "";
     private boolean rebuildingChips;
@@ -393,6 +401,7 @@ public class InstancesView extends VBox {
                 refreshButton.setText(Localization.text("common.refresh"));
                 refreshButton.setDisable(false);
                 loadedInstances = List.copyOf(instances);
+                rebuildSearchIndex();
                 updateCount(loadedInstances.size());
                 rebuildLoaderChips();
                 rebuildOrganizationFilter();
@@ -1027,6 +1036,7 @@ public class InstancesView extends VBox {
             try {
                 libraryStore.setFavorite(instance, favorite);
                 UiExecutor.shared().dispatchToUi(() -> {
+                    rebuildSearchIndex();
                     rebuildOrganizationFilter();
                     filterInstances(searchField.getText());
                     statusLabel.setText(favorite ? "Added " + instance.getName() + " to favorites."
@@ -1052,6 +1062,7 @@ public class InstancesView extends VBox {
             try {
                 libraryStore.setGroup(instance, group);
                 UiExecutor.shared().dispatchToUi(() -> {
+                    rebuildSearchIndex();
                     rebuildOrganizationFilter();
                     filterInstances(searchField.getText());
                     statusLabel.setText(group.isBlank()
@@ -1106,20 +1117,22 @@ public class InstancesView extends VBox {
                         || loaderFilter.equals(LoaderTheme.key(instance.getLoader())))
                 .filter(instance ->
                         normalized.isBlank()
-                                || safeLower(instance.getName()).contains(normalized)
-                                || safeLower(instance.getId()).contains(normalized)
-                                || safeLower(instance.getMinecraftVersion()).contains(normalized)
-                                || safeLower(instance.getDisplayLoader()).contains(normalized)
-                || safeLower(libraryStore.getGroup(instance)).contains(normalized))
+                                || searchableText.getOrDefault(instance.getId(), "").contains(normalized))
                 .filter(instance -> organizationFilterValue.equals(ALL_INSTANCES)
-                        || (organizationFilterValue.equals(FAVORITES_ONLY) && libraryStore.isFavorite(instance))
+                        || (organizationFilterValue.equals(FAVORITES_ONLY) && favoriteIds.contains(instance.getId()))
                         || (organizationFilterValue.startsWith(GROUP_PREFIX)
                         && organizationFilterValue.substring(GROUP_PREFIX.length())
-                                .equalsIgnoreCase(libraryStore.getGroup(instance))))
+                                .equalsIgnoreCase(groupById.getOrDefault(instance.getId(), ""))))
                 .sorted(selectedOrder)
                 .toList();
 
         if (filtered.isEmpty()) {
+            filteredInstances = List.of();
+            renderedContainer = null;
+            renderedInstanceCount = 0;
+            shownCards.clear();
+            loadMoreButton = null;
+            select(null);
             instanceList.getChildren().setAll(createSearchEmptyState(query));
             statusLabel.setText(Localization.text("instances.noSearchMatches"));
             return;
@@ -1367,13 +1380,41 @@ public class InstancesView extends VBox {
     }
 
     private void renderInstances(List<Instance> instances) {
+        filteredInstances = List.copyOf(instances);
+        renderedInstanceCount = 0;
+        shownCards.clear();
 
         InstanceCard.Layout layout = viewControl.getValue() == null
                 ? InstanceCard.Layout.GRID : viewControl.getValue();
-        List<InstanceCard> cards = new ArrayList<>();
+        if (layout == InstanceCard.Layout.LIST) {
+            VBox rows = new VBox(6);
+            rows.getStyleClass().add("instances-rows");
+            renderedContainer = rows;
+        } else {
+            FlowPane grid = new FlowPane(GRID_GAP, GRID_GAP);
+            grid.getStyleClass().add("instances-grid");
+            grid.setAlignment(Pos.TOP_LEFT);
+            grid.widthProperty().addListener((observable, was, is) -> sizeGridCards(grid));
+            renderedContainer = grid;
+        }
 
-        for (Instance instance : instances) {
-            cards.add(new InstanceCard(
+        instanceList.getChildren().clear();
+        instanceList.getChildren().add(renderedContainer);
+        loadMoreButton = null;
+        appendInstancePage(layout);
+        Instance current = instances.stream()
+                .filter(i -> i.getId().equals(selectedId)).findFirst()
+                .orElse(instances.isEmpty() ? null : instances.get(0));
+        select(current);
+        updateCards();
+    }
+
+    private void appendInstancePage(InstanceCard.Layout layout) {
+        if (renderedContainer == null || renderedInstanceCount >= filteredInstances.size()) return;
+        int end = Math.min(filteredInstances.size(), renderedInstanceCount + INSTANCE_PAGE_SIZE);
+        for (int index = renderedInstanceCount; index < end; index++) {
+            Instance instance = filteredInstances.get(index);
+            InstanceCard card = new InstanceCard(
                     instance,
                     () -> launch(instance),
                     () -> onInstanceSettings.accept(instance),
@@ -1385,39 +1426,48 @@ public class InstancesView extends VBox {
                     () -> changeMinecraftVersion(instance),
                     () -> toggleFavorite(instance),
                     () -> setInstanceGroup(instance)
-            ));
-        }
-
-        Pane container;
-        if (layout == InstanceCard.Layout.LIST) {
-            VBox rows = new VBox(6);
-            rows.getStyleClass().add("instances-rows");
-            rows.getChildren().addAll(cards);
-            container = rows;
-        } else {
-            FlowPane grid = new FlowPane(GRID_GAP, GRID_GAP);
-            grid.getStyleClass().add("instances-grid");
-            grid.setAlignment(Pos.TOP_LEFT);
-            grid.getChildren().addAll(cards);
-            grid.widthProperty().addListener((observable, was, is) -> sizeGridCards(grid));
-            container = grid;
-        }
-
-        shownCards.clear();
-        shownCards.addAll(cards);
-        for (InstanceCard card : cards) {
+            );
             card.setOnSelect(() -> select(card.getInstance()));
+            renderedContainer.getChildren().add(card);
+            shownCards.add(card);
         }
-        Instance current = instances.stream()
-                .filter(i -> i.getId().equals(selectedId)).findFirst()
-                .orElse(instances.isEmpty() ? null : instances.get(0));
-        select(current);
+        renderedInstanceCount = end;
+        if (renderedContainer instanceof FlowPane grid) sizeGridCards(grid);
 
-        instanceList.getChildren().setAll(container);
-        if (container instanceof FlowPane grid) {
-            sizeGridCards(grid);
+        if (renderedInstanceCount < filteredInstances.size()) {
+            if (loadMoreButton == null) {
+                loadMoreButton = new Button();
+                loadMoreButton.getStyleClass().add("vanta-button-secondary");
+                loadMoreButton.setMaxWidth(Double.MAX_VALUE);
+                loadMoreButton.setOnAction(event -> {
+                    appendInstancePage(layout);
+                    updateCards();
+                });
+                instanceList.getChildren().remove(loadMoreButton);
+                instanceList.getChildren().add(loadMoreButton);
+            }
+            loadMoreButton.setText("Load more (" + (filteredInstances.size() - renderedInstanceCount) + ")");
+        } else if (loadMoreButton != null) {
+            instanceList.getChildren().remove(loadMoreButton);
+            loadMoreButton = null;
         }
-        updateCards();
+    }
+
+    private void rebuildSearchIndex() {
+        searchableText.clear();
+        groupById.clear();
+        favoriteIds.clear();
+        for (Instance instance : loadedInstances) {
+            String group = libraryStore.getGroup(instance);
+            groupById.put(instance.getId(), group);
+            String searchable = safeLower(instance.getName()) + " "
+                    + safeLower(instance.getId()) + " "
+                    + safeLower(instance.getMinecraftVersion()) + " "
+                    + safeLower(instance.getDisplayLoader()) + " "
+                    + safeLower(group);
+            searchableText.put(instance.getId(), searchable);
+            if (libraryStore.isFavorite(instance)) favoriteIds.add(instance.getId());
+        }
     }
 
     private void select(Instance instance) {
