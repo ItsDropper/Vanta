@@ -72,16 +72,19 @@ public class InstanceManager {
             Consumer<String> skippedInstanceReporter
     ) {
         List<Instance> instances = new ArrayList<>();
-        if (instancesDirectory == null || !Files.isDirectory(instancesDirectory)) {
+        if (instancesDirectory == null
+                || Files.isSymbolicLink(instancesDirectory)
+                || !Files.isDirectory(instancesDirectory, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             System.err.println("[Vanta Discovery] Instance directory is unavailable: " + instancesDirectory);
             return instances;
         }
 
         System.out.println("[Vanta Discovery] Scanning " + instancesDirectory.toAbsolutePath().normalize());
         try (var stream = Files.list(instancesDirectory)) {
-            stream.filter(Files::isDirectory).forEach(directory -> {
+            stream.filter(directory -> Files.isDirectory(
+                    directory, java.nio.file.LinkOption.NOFOLLOW_LINKS)).forEach(directory -> {
                 Path metadata = directory.resolve("instance.json");
-                if (!Files.isRegularFile(metadata)) {
+                if (!Files.isRegularFile(metadata, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                     String message = "Instance folder '" + directory.getFileName()
                             + "' has no instance.json metadata.";
                     if (includeInterrupted && skippedInstanceReporter != null) {
