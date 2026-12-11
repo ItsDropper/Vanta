@@ -149,6 +149,17 @@ public class OnboardingView extends BorderPane {
         showStep();
     }
 
+    /**
+     * Builds the real onboarding playstyle page for screenshot capture.
+     * The preview never reaches account or completion steps, so no services are needed.
+     */
+    public static OnboardingView createPlaystyleScreenshotPreview() {
+        OnboardingView preview = new OnboardingView(null, () -> {}, ignored -> {});
+        preview.step = PLAYSTYLE_STEP;
+        preview.showStep();
+        return preview;
+    }
+
     private void showStep() {
         stepLabel.setText(Localization.text("onboarding.stepPrefix") + (step + 1) + Localization.text("onboarding.stepSuffix"));
         backButton.setDisable(step == 0);
@@ -353,7 +364,9 @@ public class OnboardingView extends BorderPane {
         VBox content = new VBox(7, art, title, description);
         content.setAlignment(Pos.TOP_LEFT);
         content.setMinWidth(0);
-        content.setPrefWidth(0);
+        // Keep a real computed graphic width. A zero preferred width makes
+        // JavaFX's Button skin allocate a zero-width graphic viewport, so the
+        // screenshot and labels can paint outside their own card bounds.
         content.setMaxWidth(Double.MAX_VALUE);
         card.setGraphic(content);
 
