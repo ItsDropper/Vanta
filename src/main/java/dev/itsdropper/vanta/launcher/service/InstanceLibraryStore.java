@@ -24,9 +24,18 @@ public final class InstanceLibraryStore {
     private static final String GROUP_PREFIX = "group.";
 
     private final Path file;
+    private Properties cached;
+
+    private static final class SharedHolder {
+        private static final InstanceLibraryStore INSTANCE = new InstanceLibraryStore();
+    }
+
+    public static InstanceLibraryStore shared() {
+        return SharedHolder.INSTANCE;
+    }
 
     public InstanceLibraryStore() {
-        this(MinecraftLocator.getVantaDirectory().resolve("instance-library.properties"));
+        this(MinecraftLocator.getVantaDirectoryPath().resolve("instance-library.properties"));
     }
 
     InstanceLibraryStore(Path file) {
@@ -55,7 +64,7 @@ public final class InstanceLibraryStore {
 
     public synchronized void setFavorite(Instance instance, boolean favorite) throws IOException {
         requireInstance(instance);
-        Properties properties = read();
+        Properties properties = copy(read());
         String key = FAVORITE_PREFIX + encodedId(instance);
         if (favorite) properties.setProperty(key, "true");
         else properties.remove(key);
@@ -69,7 +78,7 @@ public final class InstanceLibraryStore {
         if (normalized.length() > 40) {
             throw new IllegalArgumentException("Group names must be 40 characters or fewer.");
         }
-        Properties properties = read();
+        Properties properties = copy(read());
         String key = GROUP_PREFIX + encodedId(instance);
         if (normalized.isBlank()) properties.remove(key);
         else properties.setProperty(key, normalized);
@@ -88,12 +97,21 @@ public final class InstanceLibraryStore {
     }
 
     private Properties read() throws IOException {
+        if (cached != null) return cached;
         Properties properties = new Properties();
-        if (!Files.isRegularFile(file)) return properties;
-        try (InputStream input = Files.newInputStream(file)) {
-            properties.load(input);
+        if (Files.isRegularFile(file)) {
+            try (InputStream input = Files.newInputStream(file)) {
+                properties.load(input);
+            }
         }
-        return properties;
+        cached = properties;
+        return cached;
+    }
+
+    private static Properties copy(Properties source) {
+        Properties copy = new Properties();
+        copy.putAll(source);
+        return copy;
     }
 
     private void write(Properties properties) throws IOException {
@@ -111,6 +129,7 @@ public final class InstanceLibraryStore {
         } finally {
             Files.deleteIfExists(temporary);
         }
+        cached = properties;
     }
 
     private static String encodedId(Instance instance) {
