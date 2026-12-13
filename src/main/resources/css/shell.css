@@ -644,3 +644,8 @@
 .winter-alya .page-header-title { -fx-font-family: "Poppins SemiBold"; }
 .winter-alya .section-title,
 .winter-alya .card-title { -fx-font-family: "Poppins Medium"; }
+
+/* Selected instance's release artwork behind the whole shell. */
+.version-backdrop-scrim {
+    -fx-background-color: linear-gradient(to bottom, rgba(6, 9, 15, 0.30), rgba(6, 9, 15, 0.52));
+}
