@@ -463,7 +463,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     }
 
     private StackPane createFeaturedInstanceCard(Instance instance) {
-        CoverArt art = new CoverArt(instance.getName(), instance.getLoader());
+        CoverArt art = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion());
 
         HBox badges = new HBox(6,
                 Badge.loader(instance.getLoader()),
@@ -565,7 +565,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     // ------------------------------------------------------------ rows
 
     private StackPane createRecentTile(Instance instance) {
-        CoverArt art = new CoverArt(instance.getName(), instance.getLoader()).rounded(12);
+        CoverArt art = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion()).rounded(12);
         art.setMinSize(0, 130);
         art.setPrefSize(232, 130);
         art.setMaxSize(Double.MAX_VALUE, 130);

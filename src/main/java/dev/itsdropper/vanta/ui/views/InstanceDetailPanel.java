@@ -47,7 +47,7 @@ final class InstanceDetailPanel extends VBox {
         setMaxWidth(WIDTH);
         setPadding(new Insets(14));
 
-        CoverArt art = new CoverArt(instance.getName(), instance.getLoader())
+        CoverArt art = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion())
                 .rounded(10).sized(WIDTH - 28, 150);
         StackPane artBox = new StackPane(art);
         artBox.setMaxWidth(WIDTH - 28);

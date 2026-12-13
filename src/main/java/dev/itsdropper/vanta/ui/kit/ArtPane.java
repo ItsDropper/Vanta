@@ -11,6 +11,15 @@ import javafx.scene.layout.StackPane;
 /** Mojang's artwork for one Minecraft release, cover-fitted, fading out towards the right. */
 public final class ArtPane extends StackPane {
     private final ImageView picture = new ImageView();
+    private boolean fallbackToNewest = true;
+
+    /** Art for exactly this release, or nothing: callers keep their own picture when Mojang has none. */
+    public static ArtPane exact(String minecraftVersion) {
+        ArtPane pane = new ArtPane(null, false);
+        pane.fallbackToNewest = false;
+        pane.setVersion(minecraftVersion);
+        return pane;
+    }
 
     public ArtPane(String minecraftVersion) {
         this(minecraftVersion, true);
@@ -33,8 +42,12 @@ public final class ArtPane extends StackPane {
 
     /** Loads the artwork for another release, keeping the current image until the new one arrives. */
     public void setVersion(String minecraftVersion) {
+        if (minecraftVersion == null && !fallbackToNewest) {
+            return;
+        }
         MojangReleaseArt.imageFor(minecraftVersion).thenCompose(url ->
-                url != null ? java.util.concurrent.CompletableFuture.completedFuture(url) : MojangReleaseArt.newestImage())
+                url != null || !fallbackToNewest
+                        ? java.util.concurrent.CompletableFuture.completedFuture(url) : MojangReleaseArt.newestImage())
                 .thenAccept(url -> {
                     if (url != null) {
                         Platform.runLater(() -> RemoteImage.load(url, 1280, 1080, 0,
