@@ -506,13 +506,14 @@ public class LauncherView {
                         () -> root.getChildren().removeIf(
                                 node -> node.getStyleClass().contains("onboarding-overlay")
                         ),
-                        this::showCreateInstanceView
+                        this::instanceCreated
                 );
 
+        // Covers the whole window apart from the title bar, so it can still be moved, minimised and closed.
         StackPane overlay = new StackPane(onboardingView);
         overlay.getStyleClass().add("onboarding-overlay");
+        StackPane.setMargin(overlay, new Insets(46, 0, 0, 0));
         AnimationUtils.installInteractiveAnimations(onboardingView);
-        StackPane.setAlignment(onboardingView, javafx.geometry.Pos.CENTER);
         root.getChildren().add(overlay);
         AnimationUtils.slideFadeIn(overlay, 18);
     }

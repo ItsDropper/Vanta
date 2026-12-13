@@ -4,9 +4,51 @@
    ========================================================================== */
 
 .onboarding-overlay {
-    -fx-background-color: -fx-v-scrim;
+    -fx-background-color: rgba(5, 8, 14, 0.58);
     -fx-alignment: center;
 }
+
+/* ---------- first-run setup: full window, no panels, artwork stays visible ---------- */
+
+.ob-root { -fx-background-color: transparent; }
+.ob-scroll, .ob-scroll > .viewport { -fx-background-color: transparent; -fx-background: transparent; }
+.ob-progress { -fx-pref-height: 3; -fx-max-height: 3; }
+.ob-progress > .track { -fx-background-color: rgba(255, 255, 255, 0.08); -fx-background-radius: 0; -fx-background-insets: 0; }
+.ob-progress > .bar { -fx-background-color: -fx-vantaaccent; -fx-background-radius: 0; -fx-background-insets: 0; -fx-padding: 0; }
+.ob-step-label { -fx-font-family: "Geist Medium"; -fx-font-size: 12px; -fx-text-fill: -fx-vantamuted; }
+.art-pane-fade { -fx-background-color: linear-gradient(to right, rgba(5, 8, 14, 0.0) 55%, rgba(5, 8, 14, 0.58) 100%); }
+.ob-title { -fx-font-family: "Geist SemiBold"; -fx-font-size: 34px; -fx-text-fill: white; }
+.ob-subtitle { -fx-font-family: "Geist"; -fx-font-size: 14px; -fx-text-fill: -fx-vantamuted; -fx-wrap-text: true; }
+.ob-question { -fx-font-family: "Geist SemiBold"; -fx-font-size: 14px; -fx-text-fill: -fx-vantatext; -fx-padding: 8 0 0 0; }
+.ob-hint { -fx-font-family: "Geist"; -fx-font-size: 12px; -fx-text-fill: -fx-vantasubtle; -fx-wrap-text: true; }
+.ob-link { -fx-background-color: transparent; -fx-text-fill: -fx-vantamuted; -fx-font-size: 13px; -fx-cursor: hand; }
+.ob-link:hover { -fx-text-fill: -fx-vantatext; }
+.ob-choice {
+    -fx-background-color: rgba(255, 255, 255, 0.04);
+    -fx-background-radius: 12;
+    -fx-border-color: rgba(255, 255, 255, 0.08);
+    -fx-border-radius: 12;
+    -fx-padding: 14 16;
+}
+.ob-choice:hover { -fx-background-color: rgba(255, 255, 255, 0.07); }
+.ob-choice.selected { -fx-border-color: -fx-vantaaccent; -fx-background-color: -fx-vantaaccent-a10; }
+.ob-choice-title { -fx-font-family: "Geist SemiBold"; -fx-font-size: 14px; -fx-text-fill: -fx-vantatext; }
+.ob-choice-detail { -fx-font-family: "Geist"; -fx-font-size: 12px; -fx-text-fill: -fx-vantamuted; -fx-wrap-text: true; }
+.ob-feature-icon { -fx-background-color: rgba(255, 255, 255, 0.06); -fx-background-radius: 11; }
+.ob-mod-card {
+    -fx-background-color: rgba(255, 255, 255, 0.04);
+    -fx-background-radius: 12;
+    -fx-border-color: rgba(255, 255, 255, 0.07);
+    -fx-border-radius: 12;
+    -fx-padding: 12;
+    -fx-cursor: hand;
+}
+.ob-mod-card:hover { -fx-background-color: rgba(255, 255, 255, 0.07); }
+.ob-mod-title { -fx-font-family: "Geist SemiBold"; -fx-font-size: 13px; -fx-text-fill: -fx-vantatext; }
+.ob-mod-description { -fx-font-family: "Geist"; -fx-font-size: 11px; -fx-text-fill: -fx-vantamuted; }
+.ob-summary-row { -fx-padding: 9 0; -fx-border-color: transparent transparent rgba(255, 255, 255, 0.07) transparent; }
+.ob-summary-label { -fx-font-family: "Geist"; -fx-font-size: 13px; -fx-text-fill: -fx-vantamuted; }
+.ob-summary-value { -fx-font-family: "Geist Medium"; -fx-font-size: 13px; -fx-text-fill: -fx-vantatext; }
 
 .onboarding-page {
     -fx-background-color: -fx-v-hair-strong, -fx-v-page;
