@@ -22,6 +22,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.RowConstraints;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -283,6 +284,19 @@ public class OnboardingView extends BorderPane {
         secondColumn.setFillWidth(true);
         grid.getColumnConstraints().setAll(firstColumn, secondColumn);
 
+        // Reserve stable card rows while remote artwork loads.
+        int visiblePresetCount = (int) InstancePresets.getBuiltInPresets().stream()
+                .filter(preset -> !"pvp".equalsIgnoreCase(preset.getId()))
+                .count();
+        int rowCount = (visiblePresetCount + 1) / 2;
+        for (int row = 0; row < rowCount; row++) {
+            RowConstraints constraints = new RowConstraints();
+            constraints.setMinHeight(184);
+            constraints.setPrefHeight(184);
+            constraints.setMaxHeight(184);
+            grid.getRowConstraints().add(constraints);
+        }
+
         Label selection = new Label(
                 selectedPreset == null
                         ? Localization.text("onboarding.playstyleNoSelection")
@@ -309,7 +323,8 @@ public class OnboardingView extends BorderPane {
             index++;
         }
 
-        box.setMaxWidth(700);
+        box.setFillWidth(true);
+        box.setMaxWidth(Double.MAX_VALUE);
         Label attribution = new Label("Screenshots by Xbox México ·");
         attribution.getStyleClass().add("onboarding-hint");
         Hyperlink sourceLink = new Hyperlink("source");
@@ -340,6 +355,9 @@ public class OnboardingView extends BorderPane {
         card.setMinWidth(0);
         card.setPrefWidth(Region.USE_COMPUTED_SIZE);
         card.setMaxWidth(Double.MAX_VALUE);
+        card.prefWidthProperty().bind(
+                grid.widthProperty().subtract(grid.getHgap()).divide(2.0)
+        );
         card.setMinHeight(184);
         card.setPrefHeight(184);
         card.setMaxHeight(184);
@@ -366,6 +384,7 @@ public class OnboardingView extends BorderPane {
         VBox content = new VBox(7, art, title, description);
         content.setAlignment(Pos.TOP_LEFT);
         content.setMinWidth(0);
+        content.prefWidthProperty().bind(card.widthProperty().subtract(20));
         // Keep a real computed graphic width. A zero preferred width makes
         // JavaFX's Button skin allocate a zero-width graphic viewport, so the
         // screenshot and labels can paint outside their own card bounds.
