@@ -9,7 +9,9 @@
 }
 
 .onboarding-page {
-    -fx-background-color: -fx-v-hair-strong, -fx-v-page;
+    /* Onboarding is a modal surface: keep the app behind it fully occluded,
+       including when the optional glass-page theme is enabled. */
+    -fx-background-color: -fx-v-hair-strong, -fx-vantasurface;
     -fx-background-insets: 0, 1;
     -fx-background-radius: 16, 15;
 }
@@ -103,7 +105,7 @@
 
 .onboarding-footer {
     -fx-padding: 16 28 20 40;
-    -fx-background-color: -fx-v-hair, -fx-v-page;
+    -fx-background-color: -fx-v-hair, -fx-vantasurface;
     -fx-background-insets: 0 0 0 0, 1 0 0 0;
 }
 

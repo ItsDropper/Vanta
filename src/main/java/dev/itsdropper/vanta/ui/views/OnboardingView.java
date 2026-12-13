@@ -273,12 +273,12 @@ public class OnboardingView extends BorderPane {
 
         ColumnConstraints firstColumn = new ColumnConstraints();
         firstColumn.setMinWidth(0);
-        firstColumn.setPrefWidth(0);
+        firstColumn.setPercentWidth(50);
         firstColumn.setHgrow(Priority.ALWAYS);
         firstColumn.setFillWidth(true);
         ColumnConstraints secondColumn = new ColumnConstraints();
         secondColumn.setMinWidth(0);
-        secondColumn.setPrefWidth(0);
+        secondColumn.setPercentWidth(50);
         secondColumn.setHgrow(Priority.ALWAYS);
         secondColumn.setFillWidth(true);
         grid.getColumnConstraints().setAll(firstColumn, secondColumn);
@@ -338,15 +338,17 @@ public class OnboardingView extends BorderPane {
         card.getStyleClass().add("onboarding-profile-card");
         card.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         card.setMinWidth(0);
-        card.setPrefWidth(0);
+        card.setPrefWidth(Region.USE_COMPUTED_SIZE);
         card.setMaxWidth(Double.MAX_VALUE);
-        card.setMinHeight(170);
+        card.setMinHeight(184);
+        card.setPrefHeight(184);
+        card.setMaxHeight(184);
         card.setAccessibleText(preset.getName() + ". " + preset.getDescription());
         card.getProperties().put("presetId", preset.getId());
 
         MinecraftScreenshotArt art = new MinecraftScreenshotArt(preset.getId());
         art.setMinWidth(0);
-        art.setPrefWidth(0);
+        art.setPrefWidth(Region.USE_COMPUTED_SIZE);
         art.setMaxWidth(Double.MAX_VALUE);
         art.setMinHeight(92);
         art.setPrefHeight(92);
