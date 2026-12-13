@@ -495,6 +495,13 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         presentationRow.setAlignment(Pos.CENTER_LEFT);
         presentationCard.getChildren().add(presentationRow);
 
+        CheckBox glassToggle = new CheckBox("Translucent panels over the artwork (applies on restart)");
+        glassToggle.setSelected(LauncherSettings.isGlassUiEnabled());
+        glassToggle.setAccessibleText("Show the launcher artwork through translucent panels");
+        glassToggle.selectedProperty().addListener((observable, wasEnabled, enabled) ->
+                LauncherSettings.setGlassUiEnabled(enabled));
+        presentationCard.getChildren().add(glassToggle);
+
         VBox customColors = card(
                 "Advanced color overrides",
                 "Override individual interface colors. Changes are saved locally."

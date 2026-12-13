@@ -20,6 +20,11 @@
     -fx-background-color: transparent;
 }
 
+/* Darkens the artwork behind the launcher just enough to keep text readable. */
+.launcher-backdrop-scrim {
+    -fx-background-color: linear-gradient(to bottom, rgba(5, 8, 14, 0.62), rgba(5, 8, 14, 0.80));
+}
+
 /* The page sheet: one inset panel that every view lives on. */
 .app-content {
     -fx-background-color: -fx-v-hair-strong, -fx-v-page;

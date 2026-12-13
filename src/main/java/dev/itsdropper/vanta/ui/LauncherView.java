@@ -114,6 +114,7 @@ public class LauncherView {
 
         root =
                 new StackPane();
+        root.getStyleClass().add("vanta-glass-root");
         VantaUI.install(root);
 
         root.sceneProperty().addListener((observable, previousScene, nextScene) -> {
@@ -138,6 +139,9 @@ public class LauncherView {
                 "launcher"
         );
 
+        if (LauncherSettings.isGlassUiEnabled()) {
+            root.getChildren().add(new dev.itsdropper.vanta.ui.kit.LauncherBackdrop());
+        }
         root.getChildren().add(
                 window
         );

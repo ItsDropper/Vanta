@@ -39,6 +39,15 @@ public final class LauncherSettings {
         setBoolean("animationsEnabled", value);
     }
 
+    /** Translucent panels over the launcher backdrop; off gives the solid theme surfaces. */
+    public static boolean isGlassUiEnabled() {
+        return getBoolean("glassUi", true);
+    }
+
+    public static void setGlassUiEnabled(boolean value) {
+        setBoolean("glassUi", value);
+    }
+
     public static boolean isOverengineeredUiEnabled() {
         return getBoolean("overengineeredUi", false);
     }

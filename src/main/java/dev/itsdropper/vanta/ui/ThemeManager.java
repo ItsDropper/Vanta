@@ -99,6 +99,12 @@ public final class ThemeManager {
         if (THEMES.containsKey(name)) setString("themePreset", name);
     }
 
+    private static String glass(String hex, double alpha) {
+        Color color = Color.web(hex);
+        return "rgba(" + Math.round(color.getRed() * 255) + "," + Math.round(color.getGreen() * 255) + ","
+                + Math.round(color.getBlue() * 255) + "," + alpha + ")";
+    }
+
     public static Theme loadTheme() {
         return getTheme(loadThemeName());
     }
@@ -159,6 +165,14 @@ public final class ThemeManager {
         String rgb = Math.round(color.getRed() * 255) + "," +
                 Math.round(color.getGreen() * 255) + "," +
                 Math.round(color.getBlue() * 255);
+
+        // The main window lets its backdrop show through; popups and dialogs keep solid surfaces.
+        if (node.getStyleClass().contains("vanta-glass-root") && LauncherSettings.isGlassUiEnabled()) {
+            background = glass(background, 0.46);
+            surface = glass(surface, 0.34);
+            raised = glass(raised, 0.52);
+            hoverSurface = glass(hoverSurface, 0.68);
+        }
 
         node.setStyle(
                 "-fx-vantaaccent: " + effectiveAccent + ";" +
