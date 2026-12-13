@@ -22,7 +22,7 @@
 
 .instance-card {
     -fx-background-color:
-        -fx-v-hair-strong,
+        -fx-v-hair,
         -fx-v-card,
         linear-gradient(to bottom, -fx-v-gloss, transparent 55%);
     -fx-background-insets: 0, 1, 1;

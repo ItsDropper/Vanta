@@ -248,7 +248,7 @@ public class InstanceCard extends StackPane {
     // ================================================================ layouts
 
     private void buildGrid(StackPane iconPlate) {
-        CoverArt cover = new CoverArt(instance.getName(), instance.getLoader()).rounded(8);
+        CoverArt cover = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion()).rounded(8);
         cover.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
 
         HBox topActions = new HBox(6, settingsButton, menuButton);

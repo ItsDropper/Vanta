@@ -147,6 +147,14 @@ public final class CoverArt extends StackPane {
     }
 
     /** Rounds the picture's corners (radius in pixels). */
+    /** Replaces the procedural picture with Mojang's artwork for this release, once it has loaded. */
+    public CoverArt release(String minecraftVersion) {
+        if (minecraftVersion != null && !minecraftVersion.isBlank()) {
+            getChildren().add(ArtPane.exact(minecraftVersion));
+        }
+        return this;
+    }
+
     public CoverArt rounded(double radius) {
         corner.set(radius);
         return this;
