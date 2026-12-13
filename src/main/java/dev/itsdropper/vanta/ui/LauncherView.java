@@ -140,7 +140,7 @@ public class LauncherView {
                 LauncherSettings.getBackdropVersion(), false);
         versionArt.getStyleClass().add("version-backdrop");
         versionArt.setVisible(!screenshotMode);
-        javafx.scene.layout.Region versionScrim = new Region();
+        javafx.scene.layout.Region versionScrim = new javafx.scene.layout.Region();
         versionScrim.getStyleClass().add("version-backdrop-scrim");
         versionScrim.setMouseTransparent(true);
         root.getChildren().addAll(versionArt, versionScrim);
