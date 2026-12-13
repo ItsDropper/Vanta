@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "profileId": "vanta-client",
+  "profileVersion": "1.0.0",
+  "minecraftVersions": [
+    "1.21.11"
+  ],
+  "loader": "fabric",
+  "bundles": [
+    {
+      "id": "essentials",
+      "name": "Fabric Essentials",
+      "description": "The official Fabric API, resolved to the newest compatible release for this Minecraft version.",
+      "required": true,
+      "defaultEnabled": true,
+      "mods": [
+        {
+          "projectId": "fabric-api",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "performance",
+      "name": "FPS boosters",
+      "description": "Rendering, memory and game-logic optimisations that raise frame rates without changing how the game looks.",
+      "required": false,
+      "defaultEnabled": true,
+      "mods": [
+        {
+          "projectId": "sodium",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "lithium",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "ferrite-core",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "immediatelyfast",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "entityculling",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "moreculling",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "modernfix",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "badoptimizations",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "dynamic-fps",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "sodium-extra",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "reeses-sodium-options",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "better-block-entities",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "scalablelux",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "krypton",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "noisium",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "c2me-fabric",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "memoryleakfix",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "exordium",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "cull-less-leaves",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        },
+        {
+          "projectId": "particle-core",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "nvidium",
+      "name": "Nvidium",
+      "description": "A mesh-shader renderer for NVIDIA RTX and GTX 16-series cards, built on Sodium.",
+      "required": false,
+      "defaultEnabled": false,
+      "mods": [
+        {
+          "projectId": "nvidium",
+          "versionId": null,
+          "required": false,
+          "defaultEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "vanta-client",
+      "name": "Vanta Client",
+      "description": "The latest Vanta Client build from Modrinth.",
+      "required": false,
+      "defaultEnabled": true,
+      "mods": [
+        {
+          "projectId": "vanta-client-itzdropper",
+          "versionId": null,
+          "required": true,
+          "defaultEnabled": true
+        }
+      ]
+    }
+  ]
+}

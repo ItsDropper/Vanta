@@ -1,582 +1,574 @@
 package dev.itsdropper.vanta.ui.views;
 
+import dev.itsdropper.vanta.launcher.account.Account;
+import dev.itsdropper.vanta.launcher.bundle.VantaBundleManifest;
+import dev.itsdropper.vanta.launcher.bundle.VantaBundleRepository;
+import dev.itsdropper.vanta.launcher.bundle.VantaProfileInstaller;
+import dev.itsdropper.vanta.launcher.fps.FpsHardwareDetector;
+import dev.itsdropper.vanta.launcher.fps.FpsHardwareProfile;
+import dev.itsdropper.vanta.launcher.modrinth.ModrinthProject;
+import dev.itsdropper.vanta.launcher.service.AccountService;
+import dev.itsdropper.vanta.launcher.service.ModrinthService;
+import dev.itsdropper.vanta.ui.AnimationUtils;
+import dev.itsdropper.vanta.ui.LauncherSettings;
 import dev.itsdropper.vanta.ui.Localization;
-import dev.itsdropper.vanta.launcher.instance.InstancePresets;
-import dev.itsdropper.vanta.launcher.model.InstancePreset;
-import dev.itsdropper.vanta.ui.kit.MinecraftScreenshotArt;
+import dev.itsdropper.vanta.ui.OnboardingManager;
 import dev.itsdropper.vanta.ui.async.UiExecutor;
-
+import dev.itsdropper.vanta.ui.components.IconView;
+import dev.itsdropper.vanta.ui.components.RemoteImage;
+import dev.itsdropper.vanta.ui.kit.ArtPane;
+import dev.itsdropper.vanta.ui.kit.VantaLogo;
+import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.Hyperlink;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-import dev.itsdropper.vanta.launcher.account.Account;
-import dev.itsdropper.vanta.launcher.service.AccountService;
-import dev.itsdropper.vanta.ui.AnimationUtils;
-import dev.itsdropper.vanta.ui.components.IconView;
-import dev.itsdropper.vanta.ui.kit.CoverArt;
-import dev.itsdropper.vanta.ui.kit.VantaLogo;
-import dev.itsdropper.vanta.ui.OnboardingManager;
-import dev.itsdropper.vanta.ui.LauncherSettings;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-import java.util.Optional;
-import java.util.function.Consumer;
+/**
+ * First-run setup. It fills the whole window, keeps panels to a minimum so the
+ * artwork stays visible, and ends by installing the Vanta Client pack.
+ */
+public class OnboardingView extends StackPane {
 
-public class OnboardingView extends BorderPane {
+    private enum Step { WELCOME, TERMS, ACCOUNT, CLIENT, MODS, REVIEW }
+
+    private static final String PROFILE_RESOURCE = "profiles/vanta-client.json";
+    private static final String NVIDIUM_BUNDLE = "nvidium";
+    private static final String PERFORMANCE_BUNDLE = "performance";
+    private static final String CLIENT_BUNDLE = "vanta-client";
 
     private final AccountService accountService;
     private final Runnable onFinished;
-    private final Consumer<Optional<InstancePreset>> onCreateInstance;
-    private InstancePreset selectedPreset;
+    private final Runnable onInstanceCreated;
 
-    private final StackPane pageContainer = new StackPane();
+    private final StackPane pageHost = new StackPane();
+    private final ProgressBar topProgress = new ProgressBar(0);
     private final Label stepLabel = new Label();
-    private final Label accountStatus = new Label();
     private final Button backButton = new Button(Localization.text("common.back"));
     private final Button nextButton = new Button(Localization.text("onboarding.next"));
+    private final Button skipButton = new Button("Set up later");
+    private final Label accountStatus = new Label();
     private final Button connectButton = new Button(Localization.text("onboarding.connectMicrosoft"));
     private final CheckBox usageTelemetry = new CheckBox(Localization.text("onboarding.usageOptIn"));
     private final CheckBox crashTelemetry = new CheckBox(Localization.text("onboarding.crashOptIn"));
+    private final dev.itsdropper.vanta.ui.legal.LegalPane legalPane = new dev.itsdropper.vanta.ui.legal.LegalPane(300);
+    private final TextField instanceName = new TextField();
 
-    private final dev.itsdropper.vanta.ui.legal.LegalPane legalPane = new dev.itsdropper.vanta.ui.legal.LegalPane(270);
-    private final VBox stepList = new VBox();
-    private static final int PLAYSTYLE_STEP = 2;
-    private static final int TERMS_STEP = 3;
-    private static final int LAST_STEP = 5;
-    private int step = 0;
+    private final List<Step> steps = new ArrayList<>();
+    private int index;
+    private boolean installing;
 
-    public OnboardingView(
-            AccountService accountService,
-            Runnable onFinished,
-            Consumer<Optional<InstancePreset>> onCreateInstance
-    ) {
+    private VantaBundleManifest manifest;
+    private String minecraftVersion = "1.21.11";
+    private boolean includeClient = true;
+    private boolean addNvidium = true;
+    private volatile FpsHardwareProfile hardware;
+    private final Map<String, BooleanProperty> modSelection = new LinkedHashMap<>();
+    private final Map<String, ModCard> modCards = new LinkedHashMap<>();
+    private final ExecutorService lookups = Executors.newFixedThreadPool(4, task -> {
+        Thread thread = new Thread(task, "Vanta onboarding lookup");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private Label gpuLine;
+    private VBox nvidiumBox;
+
+    public OnboardingView(AccountService accountService, Runnable onFinished, Runnable onInstanceCreated) {
         this.accountService = accountService;
         this.onFinished = onFinished;
-        this.onCreateInstance = onCreateInstance;
+        this.onInstanceCreated = onInstanceCreated;
 
+        getStyleClass().add("ob-root");
         usageTelemetry.setSelected(LauncherSettings.isUsageTelemetryEnabled());
         usageTelemetry.getStyleClass().add("settings-checkbox");
         crashTelemetry.setSelected(LauncherSettings.isCrashTelemetryEnabled());
         crashTelemetry.getStyleClass().add("settings-checkbox");
 
-        getStyleClass().add("onboarding-page");
-        setMinWidth(0);
-        setPrefWidth(940);
-        setMaxWidth(980);
-        setMinHeight(0);
-        setPrefHeight(580);
-        setMaxHeight(640);
+        try {
+            manifest = new VantaBundleRepository().loadBundled(PROFILE_RESOURCE);
+            minecraftVersion = manifest.minecraftVersions().get(0);
+        } catch (Exception failure) {
+            manifest = null;
+        }
+        instanceName.setText("Vanta " + minecraftVersion);
+        instanceName.getStyleClass().add("create-field");
 
-        // Left rail: the world photo, the wordmark and the four steps.
-        CoverArt backdrop = new CoverArt("Vanta", "vanilla");
-        backdrop.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
-        Region railScrim = new Region();
-        railScrim.getStyleClass().add("onboarding-rail-scrim");
-        railScrim.setMouseTransparent(true);
+        // Hardware detection shells out to the OS; keep it off the UI thread.
+        UiExecutor.shared().execute(() -> {
+            FpsHardwareProfile detected = FpsHardwareDetector.detect();
+            hardware = detected;
+            Platform.runLater(this::hardwareReady);
+        });
 
-        Node logo = VantaLogo.full(30, 20);
+        steps.addAll(List.of(Step.WELCOME, Step.TERMS, Step.ACCOUNT, Step.CLIENT, Step.MODS, Step.REVIEW));
 
-        stepList.setSpacing(6);
-        VBox railContent = new VBox(32, logo, stepList);
-        railContent.setPadding(new Insets(32, 28, 28, 28));
-        railContent.setAlignment(Pos.TOP_LEFT);
+        ArtPane art = new ArtPane(minecraftVersion);
+        art.setPrefWidth(0);
+        art.prefWidthProperty().bind(widthProperty().multiply(0.42));
+        art.minWidthProperty().bind(art.prefWidthProperty());
+        art.maxWidthProperty().bind(art.prefWidthProperty());
+        art.visibleProperty().bind(widthProperty().greaterThan(1050));
+        art.managedProperty().bind(art.visibleProperty());
 
-        StackPane rail = new StackPane(backdrop, railScrim, railContent);
-        rail.getStyleClass().add("onboarding-rail");
-        rail.setPrefWidth(236);
-        rail.setMinWidth(236);
-        rail.setMaxWidth(236);
-        StackPane.setAlignment(railContent, Pos.TOP_LEFT);
-        setLeft(rail);
+        Node logo = VantaLogo.full(26, 18);
+        stepLabel.getStyleClass().add("ob-step-label");
+        Region topSpacer = new Region();
+        HBox.setHgrow(topSpacer, Priority.ALWAYS);
+        HBox top = new HBox(12, logo, topSpacer, stepLabel);
+        top.setAlignment(Pos.CENTER_LEFT);
+        top.setPadding(new Insets(22, 36, 0, 36));
 
-        stepLabel.getStyleClass().add("onboarding-step");
+        topProgress.setMaxWidth(Double.MAX_VALUE);
+        topProgress.getStyleClass().add("ob-progress");
 
-        pageContainer.getStyleClass().add("onboarding-content");
-        pageContainer.setMinWidth(0);
-        pageContainer.setMaxWidth(Double.MAX_VALUE);
-        pageContainer.setAlignment(Pos.TOP_LEFT);
-        ScrollPane onboardingScroll = new ScrollPane(pageContainer);
-        onboardingScroll.setFitToWidth(true);
-        onboardingScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        onboardingScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        onboardingScroll.getStyleClass().add("onboarding-scroll");
-        VBox.setVgrow(onboardingScroll, Priority.ALWAYS);
-
-        Label hint = new Label(
-                Localization.text("onboarding.changeLater")
-        );
-        hint.getStyleClass().add("onboarding-hint");
-        hint.setWrapText(true);
-        HBox.setHgrow(hint, Priority.ALWAYS);
-        hint.setMaxWidth(Double.MAX_VALUE);
+        pageHost.setAlignment(Pos.CENTER_LEFT);
+        ScrollPane scroll = new ScrollPane(pageHost);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scroll.getStyleClass().add("ob-scroll");
+        VBox.setVgrow(scroll, Priority.ALWAYS);
 
         backButton.getStyleClass().add("vanta-button-secondary");
         nextButton.getStyleClass().addAll("vanta-button-primary", "button-large");
-
+        skipButton.getStyleClass().add("ob-link");
         backButton.setOnAction(event -> previous());
         nextButton.setOnAction(event -> next());
-
-        HBox footer = new HBox(10, hint, backButton, nextButton);
+        skipButton.setOnAction(event -> {
+            OnboardingManager.markCompleted();
+            onFinished.run();
+        });
+        Region footerSpacer = new Region();
+        HBox.setHgrow(footerSpacer, Priority.ALWAYS);
+        HBox footer = new HBox(10, skipButton, footerSpacer, backButton, nextButton);
         footer.setAlignment(Pos.CENTER_RIGHT);
-        footer.getStyleClass().add("onboarding-footer");
+        footer.setPadding(new Insets(14, 36, 26, 36));
 
-        VBox main = new VBox(onboardingScroll, footer);
-        main.getStyleClass().add("onboarding-main");
-        setCenter(main);
+        VBox column = new VBox(top, scroll, footer);
+        HBox.setHgrow(column, Priority.ALWAYS);
+        HBox layout = new HBox(art, column);
 
-        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
-        clip.setArcWidth(32);
-        clip.setArcHeight(32);
-        clip.widthProperty().bind(widthProperty());
-        clip.heightProperty().bind(heightProperty());
-        setClip(clip);
+        BorderPane frame = new BorderPane();
+        frame.setTop(topProgress);
+        frame.setCenter(layout);
+        getChildren().add(frame);
 
         showStep();
     }
 
-    /**
-     * Builds the real onboarding playstyle page for screenshot capture.
-     * The preview never reaches account or completion steps, so no services are needed.
-     */
-    public static OnboardingView createPlaystyleScreenshotPreview() {
-        OnboardingView preview = new OnboardingView(null, () -> {}, ignored -> {});
-        preview.step = PLAYSTYLE_STEP;
-        preview.showStep();
-        return preview;
+    // ------------------------------------------------------------------ navigation
+
+    private Step current() {
+        return steps.get(index);
+    }
+
+    private boolean stepVisible(Step step) {
+        return step != Step.MODS || (includeClient && manifest != null);
+    }
+
+    private int visibleCount() {
+        int count = 0;
+        for (Step step : steps) if (stepVisible(step)) count++;
+        return count;
+    }
+
+    private int visiblePosition() {
+        int position = 0;
+        for (int i = 0; i <= index; i++) if (stepVisible(steps.get(i))) position++;
+        return position;
+    }
+
+    /** Opens directly on the Vanta Client choice page; used by the screenshot capture only. */
+    public static OnboardingView createClientStepScreenshotPreview() {
+        OnboardingView view = new OnboardingView(null, () -> { }, () -> { });
+        view.index = view.steps.indexOf(Step.CLIENT);
+        view.showStep();
+        return view;
     }
 
     private void showStep() {
-        stepLabel.setText(Localization.text("onboarding.stepPrefix") + (step + 1) + Localization.text("onboarding.stepSuffix"));
-        backButton.setDisable(step == 0);
-        nextButton.setVisible(step != LAST_STEP);
-        nextButton.setManaged(step != LAST_STEP);
-        nextButton.setText(Localization.text("onboarding.next"));
-        // The terms step cannot be passed until both documents are accepted.
+        Step step = current();
+        int total = visibleCount();
+        int position = visiblePosition();
+        stepLabel.setText(position + " of " + total);
+        topProgress.setProgress(position / (double) total);
+        backButton.setDisable(index == 0 || installing);
+        backButton.setVisible(!installing);
+        skipButton.setVisible(step == Step.WELCOME);
+        skipButton.setManaged(step == Step.WELCOME);
+
         nextButton.disableProperty().unbind();
-        if (step == TERMS_STEP) {
+        nextButton.setDisable(false);
+        nextButton.setText(step == Step.REVIEW ? "Set up" : Localization.text("onboarding.next"));
+        if (step == Step.TERMS) {
             nextButton.disableProperty().bind(legalPane.acceptedProperty().not());
-        } else {
-            nextButton.setDisable(false);
         }
 
         Node page = switch (step) {
-            case 0 -> welcomePage();
-            case 1 -> howItWorksPage();
-            case PLAYSTYLE_STEP -> playstylePage();
-            case TERMS_STEP -> termsPage();
-            case 4 -> accountPage();
-            default -> readyPage();
+            case WELCOME -> welcomePage();
+            case TERMS -> termsPage();
+            case ACCOUNT -> accountPage();
+            case CLIENT -> clientPage();
+            case MODS -> modsPage();
+            case REVIEW -> reviewPage();
         };
-
-        renderSteps();
-        pageContainer.getChildren().setAll(page);
-        AnimationUtils.slideFadeIn(page, step == 0 ? 24 : 30);
+        pageHost.getChildren().setAll(page);
+        AnimationUtils.slideFadeIn(page, 22);
     }
 
-    private void renderSteps() {
-        String[] names = {
-                Localization.text("onboarding.rail.welcome"),
-                Localization.text("onboarding.rail.how"),
-                Localization.text("onboarding.rail.playstyle"),
-                Localization.text("onboarding.rail.terms"),
-                Localization.text("onboarding.rail.account"),
-                Localization.text("onboarding.rail.ready")
-        };
-        stepList.getChildren().clear();
-        for (int i = 0; i < names.length; i++) {
-            Label name = new Label(names[i]);
-            name.getStyleClass().add("onboarding-rail-label");
-            Node marker;
-            if (i < step) {
-                marker = IconView.create(IconView.Type.CHECK, 14);
-            } else {
-                Region dot = new Region();
-                dot.getStyleClass().add("onboarding-rail-dot");
-                marker = dot;
-            }
-            StackPane markerBox = new StackPane(marker);
-            markerBox.setMinSize(18, 18);
-            markerBox.setPrefSize(18, 18);
-            HBox row = new HBox(10, markerBox, name);
-            row.setAlignment(Pos.CENTER_LEFT);
-            row.getStyleClass().add("onboarding-rail-step");
-            row.getStyleClass().add(i < step ? "done" : i == step ? "active" : "todo");
-            row.setAccessibleText(names[i] + (i == step ? ", current step" : i < step ? ", done" : ""));
-            stepList.getChildren().add(row);
+    private void previous() {
+        if (index == 0 || installing) return;
+        do {
+            index--;
+        } while (!stepVisible(steps.get(index)));
+        showStep();
+    }
+
+    private void next() {
+        if (installing) return;
+        if (current() == Step.TERMS) {
+            if (!legalPane.isAccepted()) return;
+            dev.itsdropper.vanta.ui.legal.LegalAcceptance.accept();
         }
+        if (current() == Step.REVIEW) {
+            startSetup();
+            return;
+        }
+        do {
+            index++;
+        } while (!stepVisible(steps.get(index)));
+        showStep();
+    }
+
+    // ------------------------------------------------------------------ pages
+
+    private VBox page(String title, String subtitle) {
+        Label titleLabel = new Label(title);
+        titleLabel.getStyleClass().add("ob-title");
+        Label subtitleLabel = new Label(subtitle);
+        subtitleLabel.getStyleClass().add("ob-subtitle");
+        subtitleLabel.setWrapText(true);
+        VBox box = new VBox(18, titleLabel, subtitleLabel);
+        box.setPadding(new Insets(24, 56, 24, 56));
+        box.setAlignment(Pos.CENTER_LEFT);
+        box.setMaxWidth(760);
+        return box;
     }
 
     private Node welcomePage() {
-        VBox box = page(Localization.text("onboarding.welcomeTitle"), 
-                Localization.text("onboarding.welcomeSubtitle"));
-
-        Label line = new Label(
-                Localization.text("onboarding.overview")
-        );
-        line.getStyleClass().add("onboarding-body");
-        line.setWrapText(true);
-        line.setMaxWidth(680);
-
-        CoverArt banner = new CoverArt("Vanta welcome", "fabric").rounded(14).sized(540, 220);
-        box.getChildren().addAll(line, banner);
+        VBox box = page("Welcome to Vanta",
+                "A few quick steps and you're playing. You can change everything later in settings.");
+        box.getChildren().add(featureRow(IconView.Type.BOLT, "Faster by default",
+                "Vanta Client comes with the best frame-rate mods already set up."));
+        box.getChildren().add(featureRow(IconView.Type.INSTANCES, "Instances that stay separate",
+                "Every setup gets its own mods, worlds and settings."));
+        box.getChildren().add(featureRow(IconView.Type.SHIELD, "Yours to control",
+                "Nothing is installed without you choosing it first."));
         return box;
-    }
-
-    private Node howItWorksPage() {
-        VBox box = page(
-                Localization.text("onboarding.organizationTitle"),
-                Localization.text("onboarding.organizationBody")
-        );
-
-        addFeature(box, IconView.Type.INSTANCES, Localization.text("onboarding.feature.instancesTitle"), Localization.text("onboarding.feature.instancesDescription"));
-        addFeature(box, IconView.Type.MODS, Localization.text("onboarding.feature.contentTitle"), Localization.text("onboarding.feature.contentDescription"));
-        addFeature(box, IconView.Type.PLAY, Localization.text("onboarding.feature.launchTitle"), Localization.text("onboarding.feature.launchDescription"));
-        addFeature(box, IconView.Type.SHIELD, Localization.text("onboarding.feature.repairTitle"), Localization.text("onboarding.feature.repairDescription"));
-
-        Label path = new Label(
-                Localization.text("onboarding.instanceTip")
-        );
-        path.getStyleClass().add("onboarding-hint");
-        path.setWrapText(true);
-        box.getChildren().add(path);
-
-        return box;
-    }
-
-    private Node playstylePage() {
-        VBox box = page(
-                Localization.text("onboarding.playstyleTitle"),
-                Localization.text("onboarding.playstyleSubtitle")
-        );
-
-        GridPane grid = new GridPane();
-        grid.setHgap(12);
-        grid.setVgap(12);
-        grid.setMinWidth(0);
-        grid.setMaxWidth(Double.MAX_VALUE);
-        grid.getStyleClass().add("onboarding-profile-grid");
-
-        ColumnConstraints firstColumn = new ColumnConstraints();
-        firstColumn.setMinWidth(0);
-        firstColumn.setPercentWidth(50);
-        firstColumn.setHgrow(Priority.ALWAYS);
-        firstColumn.setFillWidth(true);
-        ColumnConstraints secondColumn = new ColumnConstraints();
-        secondColumn.setMinWidth(0);
-        secondColumn.setPercentWidth(50);
-        secondColumn.setHgrow(Priority.ALWAYS);
-        secondColumn.setFillWidth(true);
-        grid.getColumnConstraints().setAll(firstColumn, secondColumn);
-
-        Label selection = new Label(
-                selectedPreset == null
-                        ? Localization.text("onboarding.playstyleNoSelection")
-                        : Localization.text("onboarding.playstyleSelectedPrefix") + selectedPreset.getName()
-        );
-        selection.getStyleClass().add("onboarding-hint");
-        selection.setWrapText(true);
-
-        int index = 0;
-        for (InstancePreset preset : InstancePresets.getBuiltInPresets()) {
-            // Keep the first-run recommendations focused on non-combat playstyles.
-            if ("pvp".equalsIgnoreCase(preset.getId())) {
-                continue;
-            }
-            Button card = createPlaystyleCard(preset, grid, selection);
-            int column = index % 2;
-            int row = index / 2;
-            grid.add(card, column, row);
-            GridPane.setHgrow(card, Priority.ALWAYS);
-            GridPane.setFillWidth(card, true);
-            if (selectedPreset != null && selectedPreset.getId().equals(preset.getId())) {
-                card.getStyleClass().add("selected");
-            }
-            index++;
-        }
-
-        box.setMaxWidth(700);
-        Label attribution = new Label("Screenshots by Xbox México ·");
-        attribution.getStyleClass().add("onboarding-hint");
-        Hyperlink sourceLink = new Hyperlink("source");
-        sourceLink.setOnAction(event -> openExternalUrl(
-                MinecraftScreenshotArt.sourcePageFor(
-                        selectedPreset == null ? null : selectedPreset.getId()
-                )
-        ));
-        Hyperlink licenseLink = new Hyperlink("CC BY 3.0");
-        licenseLink.setOnAction(event -> openExternalUrl(
-                "https://creativecommons.org/licenses/by/3.0/"
-        ));
-        HBox credits = new HBox(5, attribution, sourceLink, new Label("·"), licenseLink);
-        credits.setAlignment(Pos.CENTER_LEFT);
-
-        box.getChildren().addAll(grid, selection, credits);
-        return box;
-    }
-
-    private Button createPlaystyleCard(
-            InstancePreset preset,
-            GridPane grid,
-            Label selection
-    ) {
-        Button card = new Button();
-        card.getStyleClass().add("onboarding-profile-card");
-        card.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-        card.setMinWidth(0);
-        card.setPrefWidth(Region.USE_COMPUTED_SIZE);
-        card.setMaxWidth(Double.MAX_VALUE);
-        card.setMinHeight(184);
-        card.setPrefHeight(184);
-        card.setMaxHeight(184);
-        card.setAccessibleText(preset.getName() + ". " + preset.getDescription());
-        card.getProperties().put("presetId", preset.getId());
-
-        MinecraftScreenshotArt art = new MinecraftScreenshotArt(preset.getId());
-        art.setMinWidth(0);
-        art.setPrefWidth(Region.USE_COMPUTED_SIZE);
-        art.setMaxWidth(Double.MAX_VALUE);
-        art.setMinHeight(92);
-        art.setPrefHeight(92);
-        art.setMaxHeight(92);
-
-        Label title = new Label(preset.getName());
-        title.getStyleClass().add("onboarding-profile-title");
-        title.setWrapText(true);
-
-        Label description = new Label(preset.getDescription());
-        description.getStyleClass().add("onboarding-profile-description");
-        description.setWrapText(true);
-        description.setMaxHeight(42);
-
-        VBox content = new VBox(7, art, title, description);
-        content.setAlignment(Pos.TOP_LEFT);
-        content.setMinWidth(0);
-        // Keep a real computed graphic width. A zero preferred width makes
-        // JavaFX's Button skin allocate a zero-width graphic viewport, so the
-        // screenshot and labels can paint outside their own card bounds.
-        content.setMaxWidth(Double.MAX_VALUE);
-        card.setGraphic(content);
-
-        card.setOnAction(event -> {
-            selectedPreset = preset;
-            for (Node node : grid.getChildren()) {
-                if (node instanceof Button candidate) {
-                    candidate.getStyleClass().remove("selected");
-                    Object presetId = candidate.getProperties().get("presetId");
-                    if (preset.getId().equals(presetId)) {
-                        candidate.getStyleClass().add("selected");
-                    }
-                }
-            }
-            selection.setText(
-                    Localization.text("onboarding.playstyleSelectedPrefix") + preset.getName()
-            );
-        });
-        return card;
     }
 
     private Node termsPage() {
-        VBox box = page(Localization.text("onboarding.termsTitle"),
-                Localization.text("onboarding.termsSubtitle"));
-
+        VBox box = page(Localization.text("onboarding.termsTitle"), Localization.text("onboarding.termsSubtitle"));
         Button decline = new Button(Localization.text("legal.decline"));
         decline.getStyleClass().add("vanta-button-secondary");
-        decline.setOnAction(event -> javafx.application.Platform.exit());
-
+        decline.setOnAction(event -> Platform.exit());
         Label declineHint = new Label(Localization.text("legal.declineHint"));
-        declineHint.getStyleClass().add("onboarding-hint");
+        declineHint.getStyleClass().add("ob-subtitle");
         declineHint.setWrapText(true);
         HBox.setHgrow(declineHint, Priority.ALWAYS);
-
         HBox declineRow = new HBox(12, decline, declineHint);
         declineRow.setAlignment(Pos.CENTER_LEFT);
-
-        box.setMaxWidth(Double.MAX_VALUE);
         box.getChildren().addAll(legalPane, declineRow);
         return box;
     }
 
     private Node accountPage() {
-        VBox box = page(Localization.text("onboarding.accountTitle"), 
-                Localization.text("onboarding.accountBody"));
-
+        VBox box = page(Localization.text("onboarding.accountTitle"), Localization.text("onboarding.accountBody"));
         Account account = accountService.getCurrentAccount();
-
-        accountStatus.setText(
-                account == null
-                        ? Localization.text("onboarding.noAccount")
-                        : Localization.text("onboarding.connectedAs") + account.getUsername()
-        );
+        accountStatus.setText(account == null
+                ? Localization.text("onboarding.noAccount")
+                : Localization.text("onboarding.connectedAs") + account.getUsername());
         accountStatus.getStyleClass().removeAll("connected-label", "onboarding-account-status");
-        accountStatus.getStyleClass().add(
-                account == null
-                        ? "onboarding-account-status"
-                        : "connected-label"
-        );
-
+        accountStatus.getStyleClass().add(account == null ? "onboarding-account-status" : "connected-label");
+        connectButton.getStyleClass().remove("vanta-button-primary");
         connectButton.getStyleClass().add("vanta-button-primary");
-        connectButton.setAccessibleText(Localization.text("onboarding.connectPrompt"));
         connectButton.setGraphic(null);
         connectButton.setDisable(account != null);
-        connectButton.setText(account == null ? Localization.text("onboarding.connectMicrosoft") : Localization.text("onboarding.accountConnected"));
+        connectButton.setText(account == null
+                ? Localization.text("onboarding.connectMicrosoft") : Localization.text("onboarding.accountConnected"));
         connectButton.setOnAction(event -> connectAccount());
-
-        Label note = new Label(
-                Localization.text("onboarding.skipAccount")
-        );
-        note.getStyleClass().add("onboarding-body");
+        Label note = new Label(Localization.text("onboarding.skipAccount"));
+        note.getStyleClass().add("ob-subtitle");
         note.setWrapText(true);
-
-        box.getChildren().addAll(
-                accountStatus,
-                connectButton,
-                note
-        );
-
+        box.getChildren().addAll(accountStatus, connectButton, note);
         return box;
     }
 
-    private Node readyPage() {
-        VBox box = page(
-                Localization.text("onboarding.readyTitle"),
-                Localization.text("onboarding.readyBody")
-        );
-
-        addFeature(box, IconView.Type.PLUS, Localization.text("onboarding.feature.firstInstanceTitle"), Localization.text("onboarding.feature.firstInstanceDescription"));
-        addFeature(box, IconView.Type.SEARCH, Localization.text("onboarding.feature.browseTitle"), Localization.text("onboarding.feature.browseDescription"));
-        addFeature(box, IconView.Type.SETTINGS, Localization.text("onboarding.feature.settingsTitle"), Localization.text("onboarding.feature.settingsDescription"));
-
-        Label telemetryTitle = new Label(Localization.text("onboarding.privacyTitle"));
-        telemetryTitle.getStyleClass().add("onboarding-feature-title");
-
-        Label telemetryDetails = new Label(
-                Localization.text("onboarding.privacyUsage")
-                        + Localization.text("onboarding.privacyCrash")
-                        + Localization.text("onboarding.privacyWarning")
-                        + Localization.text("onboarding.privacyNote")
-        );
-        telemetryDetails.getStyleClass().add("onboarding-feature-description");
-        telemetryDetails.setWrapText(true);
-        telemetryDetails.setMaxWidth(680);
-
-        VBox telemetryOptions = new VBox(9, telemetryTitle, usageTelemetry, crashTelemetry, telemetryDetails);
-        telemetryOptions.getStyleClass().add("onboarding-feature");
-
-        HBox actions = new HBox(10);
-        actions.setAlignment(Pos.CENTER_LEFT);
-
-        Button create = new Button(Localization.text("onboarding.createInstance"));
-        create.getStyleClass().add("vanta-button-primary");
-        create.setOnAction(event -> {
-            saveTelemetryConsent();
-            OnboardingManager.markCompleted();
-            onFinished.run();
-            onCreateInstance.accept(Optional.ofNullable(selectedPreset));
-        });
-
-        Button finish = new Button(Localization.text("onboarding.explore"));
-        finish.getStyleClass().add("vanta-button-secondary");
-        finish.setOnAction(event -> {
-            saveTelemetryConsent();
-            OnboardingManager.markCompleted();
-            onFinished.run();
-        });
-
-        actions.getChildren().addAll(create, finish);
-        box.getChildren().addAll(telemetryOptions, actions);
-
-        return box;
-    }
-
-    private VBox page(String title, String subtitle) {
-        Label titleLabel = new Label(title);
-        titleLabel.getStyleClass().add("onboarding-title");
-
-        Label subtitleLabel = new Label(subtitle);
-        subtitleLabel.getStyleClass().add("onboarding-subtitle");
-        subtitleLabel.setWrapText(true);
-        subtitleLabel.setMaxWidth(700);
-
-        VBox box = new VBox(16, titleLabel, subtitleLabel);
-        box.setPadding(new Insets(36, 40, 12, 40));
-        box.setAlignment(Pos.CENTER_LEFT);
-        box.setMaxWidth(700);
-        return box;
-    }
-
-    private void addFeature(VBox parent, IconView.Type icon, String title, String description) {
-        StackPane numberLabel = new StackPane(IconView.create(icon, 18));
-        numberLabel.getStyleClass().add("onboarding-feature-icon");
-        numberLabel.setMinSize(40, 40);
-        numberLabel.setPrefSize(40, 40);
-        numberLabel.setMaxSize(40, 40);
-
-        Label titleLabel = new Label(title);
-        titleLabel.getStyleClass().add("onboarding-feature-title");
-
-        Label descriptionLabel = new Label(description);
-        descriptionLabel.getStyleClass().add("onboarding-feature-description");
-        descriptionLabel.setWrapText(true);
-
-        VBox text = new VBox(3, titleLabel, descriptionLabel);
-        HBox row = new HBox(14, numberLabel, text);
-        HBox.setHgrow(text, Priority.ALWAYS);
-        row.getStyleClass().add("onboarding-feature");
-        row.setAlignment(Pos.CENTER_LEFT);
-        parent.getChildren().add(row);
-    }
-
-    private void previous() {
-        if (step <= 0) {
-            return;
+    private Node clientPage() {
+        VBox box = page("Vanta Client",
+                "The performance pack for Minecraft " + minecraftVersion
+                        + ". It includes the Vanta Client mod and the best frame-rate mods.");
+        if (manifest == null) {
+            Label missing = new Label("The Vanta Client pack could not be loaded. You can still finish setup and create an instance later.");
+            missing.getStyleClass().add("ob-subtitle");
+            missing.setWrapText(true);
+            box.getChildren().add(missing);
+            includeClient = false;
+            return box;
         }
-        step--;
-        showStep();
-    }
 
-    private void next() {
-        if (step == TERMS_STEP) {
-            if (!legalPane.isAccepted()) {
-                return;
-            }
-            dev.itsdropper.vanta.ui.legal.LegalAcceptance.accept();
-        }
-        if (step < LAST_STEP) {
-            step++;
+        Label question = new Label("Include the Vanta Client pack?");
+        question.getStyleClass().add("ob-question");
+        int perfCount = modsOf(PERFORMANCE_BUNDLE).size();
+        VBox yes = choiceCard("Yes, include it", "Vanta Client and " + perfCount + " frame-rate mods", includeClient);
+        VBox no = choiceCard("No, just Fabric", "A clean Fabric instance with Fabric API", !includeClient);
+        HBox choices = new HBox(14, yes, no);
+        HBox.setHgrow(yes, Priority.ALWAYS);
+        HBox.setHgrow(no, Priority.ALWAYS);
+        yes.setOnMouseClicked(event -> {
+            includeClient = true;
             showStep();
-            return;
-        }
+        });
+        no.setOnMouseClicked(event -> {
+            includeClient = false;
+            showStep();
+        });
+        box.getChildren().addAll(question, choices);
 
-        saveTelemetryConsent();
-        OnboardingManager.markCompleted();
-        onFinished.run();
+        if (includeClient) {
+            gpuLine = new Label();
+            gpuLine.getStyleClass().add("ob-subtitle");
+            gpuLine.setWrapText(true);
+            nvidiumBox = new VBox(10);
+            box.getChildren().addAll(gpuLine, nvidiumBox);
+            hardwareReady();
+        }
+        return box;
     }
 
-    private static void openExternalUrl(String url) {
-        try {
-            if (java.awt.Desktop.isDesktopSupported()
-                    && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
-                java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
-            }
-        } catch (Exception failure) {
-            System.err.println("[Vanta Onboarding] Could not open screenshot attribution link: "
-                    + failure.getMessage());
+    /** Fills in the graphics-card line and the nvidium question once detection has finished. */
+    private void hardwareReady() {
+        if (gpuLine == null || nvidiumBox == null || current() != Step.CLIENT) return;
+        FpsHardwareProfile profile = hardware;
+        if (profile == null) {
+            gpuLine.setText("Checking your graphics card…");
+            return;
         }
+        gpuLine.setText("Graphics card: " + profile.gpuName());
+        nvidiumBox.getChildren().clear();
+        if (profile.supportsNvidium()) {
+            Label question = new Label("Add Nvidium?");
+            question.getStyleClass().add("ob-question");
+            VBox yes = choiceCard("Yes, add it", "Your card supports it. A faster renderer built on Sodium.", addNvidium);
+            VBox no = choiceCard("No thanks", "Use Sodium's standard renderer", !addNvidium);
+            yes.setOnMouseClicked(event -> {
+                addNvidium = true;
+                hardwareReady();
+            });
+            no.setOnMouseClicked(event -> {
+                addNvidium = false;
+                hardwareReady();
+            });
+            HBox row = new HBox(14, yes, no);
+            HBox.setHgrow(yes, Priority.ALWAYS);
+            HBox.setHgrow(no, Priority.ALWAYS);
+            nvidiumBox.getChildren().addAll(question, row);
+        } else {
+            addNvidium = false;
+            Label note = new Label("Nvidium needs an NVIDIA RTX or GTX 16-series card, so it isn't offered on this computer.");
+            note.getStyleClass().add("ob-hint");
+            note.setWrapText(true);
+            nvidiumBox.getChildren().add(note);
+        }
+    }
+
+    private Node modsPage() {
+        VBox box = page("Mods", "Everything you need is already included. Turn off anything you don't want.");
+        box.setMaxWidth(980);
+        addModSection(box, "Frame-rate mods", PERFORMANCE_BUNDLE);
+        if (hardware != null && hardware.supportsNvidium() && addNvidium) {
+            addModSection(box, "Nvidium", NVIDIUM_BUNDLE);
+        }
+        Label included = new Label("Also included: Fabric API and the Vanta Client mod.");
+        included.getStyleClass().add("ob-hint");
+        box.getChildren().add(included);
+        return box;
+    }
+
+    private void addModSection(VBox box, String heading, String bundleId) {
+        Label label = new Label(heading);
+        label.getStyleClass().add("ob-question");
+        FlowPane grid = new FlowPane(12, 12);
+        grid.setPrefWrapLength(860);
+        for (String slug : modsOf(bundleId)) {
+            ModCard card = modCards.computeIfAbsent(slug, this::createModCard);
+            grid.getChildren().add(card.root());
+        }
+        box.getChildren().addAll(label, grid);
+    }
+
+    private List<String> modsOf(String bundleId) {
+        List<String> slugs = new ArrayList<>();
+        if (manifest == null) return slugs;
+        for (VantaBundleManifest.Bundle bundle : manifest.bundles()) {
+            if (bundle.id().equals(bundleId)) {
+                for (VantaBundleManifest.Mod mod : bundle.mods()) slugs.add(mod.projectId());
+            }
+        }
+        return slugs;
+    }
+
+    private record ModCard(VBox root, Label title, Label description, ImageView icon, CheckBox toggle) {
+    }
+
+    private ModCard createModCard(String slug) {
+        BooleanProperty selected = modSelection.computeIfAbsent(slug, key -> new SimpleBooleanProperty(true));
+
+        ImageView icon = new ImageView();
+        icon.setFitWidth(40);
+        icon.setFitHeight(40);
+        icon.getStyleClass().add("ob-mod-icon");
+        Label title = new Label(prettySlug(slug));
+        title.getStyleClass().add("ob-mod-title");
+        Label description = new Label("Loading…");
+        description.getStyleClass().add("ob-mod-description");
+        description.setWrapText(true);
+        description.setMaxHeight(34);
+        CheckBox toggle = new CheckBox();
+        toggle.getStyleClass().add("settings-checkbox");
+        toggle.selectedProperty().bindBidirectional(selected);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        VBox text = new VBox(2, title, description);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        HBox head = new HBox(12, icon, text, toggle);
+        head.setAlignment(Pos.CENTER_LEFT);
+        VBox root = new VBox(head);
+        root.getStyleClass().add("ob-mod-card");
+        root.setPrefWidth(280);
+        root.setMinWidth(240);
+        root.setOnMouseClicked(event -> {
+            if (!toggle.isDisabled()) selected.set(!selected.get());
+        });
+        ModCard card = new ModCard(root, title, description, icon, toggle);
+
+        lookups.submit(() -> {
+            ModrinthProject project = null;
+            try {
+                project = new ModrinthService().getProjectBySlug(slug);
+            } catch (Exception ignored) {
+                // Shown as unavailable below.
+            }
+            ModrinthProject found = project;
+            Platform.runLater(() -> {
+                if (found == null) {
+                    markUnavailable(card, selected, "Not found on Modrinth");
+                    return;
+                }
+                title.setText(found.getTitle() == null || found.getTitle().isBlank() ? prettySlug(slug) : found.getTitle());
+                String text2 = found.getDescription() == null ? "" : found.getDescription();
+                description.setText(text2.length() > 90 ? text2.substring(0, 87) + "…" : text2);
+                boolean fits = found.getVersions() != null && found.getVersions().contains(minecraftVersion)
+                        && (found.getLoaders() == null || found.getLoaders().contains("fabric"));
+                if (!fits) {
+                    markUnavailable(card, selected, "Not available for " + minecraftVersion + " yet");
+                }
+                if (found.getIconUrl() != null && !found.getIconUrl().isBlank()) {
+                    RemoteImage.load(found.getIconUrl(), 40, 40, 9, RemoteImage.Shape.ROUNDED, icon::setImage);
+                }
+            });
+        });
+        return card;
+    }
+
+    private void markUnavailable(ModCard card, BooleanProperty selected, String reason) {
+        selected.set(false);
+        card.toggle().setDisable(true);
+        card.description().setText(reason);
+        card.root().setOpacity(0.5);
+    }
+
+    private static String prettySlug(String slug) {
+        StringBuilder builder = new StringBuilder();
+        for (String part : slug.split("-")) {
+            if (part.isEmpty()) continue;
+            if (builder.length() > 0) builder.append(' ');
+            builder.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+        }
+        return builder.toString();
+    }
+
+    private Node reviewPage() {
+        VBox box = page("You're all set", "Review your setup, then finish.");
+        Account account = accountService.getCurrentAccount();
+        box.getChildren().add(summaryRow("Account", account == null ? "Not connected" : account.getUsername()));
+        box.getChildren().add(summaryRow("Minecraft", minecraftVersion + " · Fabric"));
+        if (includeClient && manifest != null) {
+            box.getChildren().add(summaryRow("Vanta Client", "Included"));
+            box.getChildren().add(summaryRow("Mods", selectedMods().size() + " selected"));
+            if (hardware != null && hardware.supportsNvidium()) {
+                box.getChildren().add(summaryRow("Nvidium", addNvidium ? "Included" : "Not included"));
+            }
+        } else {
+            box.getChildren().add(summaryRow("Vanta Client", "Not included"));
+        }
+
+        Label nameLabel = new Label("Instance name");
+        nameLabel.getStyleClass().add("ob-question");
+        instanceName.setMaxWidth(420);
+        Label privacy = new Label(Localization.text("onboarding.privacyTitle"));
+        privacy.getStyleClass().add("ob-question");
+        box.getChildren().addAll(nameLabel, instanceName, privacy, usageTelemetry, crashTelemetry);
+        return box;
+    }
+
+    private Node installingPage(ProgressBar bar, Label message) {
+        VBox box = page("Setting up", "This can take a few minutes. Keep Vanta open.");
+        bar.setMaxWidth(520);
+        bar.getStyleClass().add("ob-progress");
+        message.getStyleClass().add("ob-hint");
+        box.getChildren().addAll(bar, message);
+        return box;
+    }
+
+    // ------------------------------------------------------------------ setup
+
+    private Set<String> selectedMods() {
+        Set<String> chosen = new LinkedHashSet<>();
+        for (String slug : modsOf(PERFORMANCE_BUNDLE)) {
+            BooleanProperty selected = modSelection.get(slug);
+            if (selected == null || selected.get()) chosen.add(slug);
+        }
+        if (addNvidium && hardware != null && hardware.supportsNvidium()) {
+            for (String slug : modsOf(NVIDIUM_BUNDLE)) chosen.add(slug);
+        }
+        return chosen;
     }
 
     private void saveTelemetryConsent() {
@@ -584,10 +576,113 @@ public class OnboardingView extends BorderPane {
         LauncherSettings.setCrashTelemetryEnabled(crashTelemetry.isSelected());
     }
 
+    private void startSetup() {
+        saveTelemetryConsent();
+        if (manifest == null) {
+            OnboardingManager.markCompleted();
+            onFinished.run();
+            return;
+        }
+        installing = true;
+        nextButton.setDisable(true);
+        backButton.setVisible(false);
+        skipButton.setVisible(false);
+        skipButton.setManaged(false);
+        ProgressBar bar = new ProgressBar(0);
+        Label message = new Label("Starting…");
+        pageHost.getChildren().setAll(installingPage(bar, message));
+
+        Set<String> bundles = new LinkedHashSet<>();
+        bundles.add("essentials");
+        Set<String> mods = new LinkedHashSet<>();
+        if (includeClient) {
+            bundles.add(PERFORMANCE_BUNDLE);
+            bundles.add(CLIENT_BUNDLE);
+            mods = selectedMods();
+            if (addNvidium && hardware != null && hardware.supportsNvidium()) bundles.add(NVIDIUM_BUNDLE);
+        }
+        String name = instanceName.getText() == null || instanceName.getText().isBlank()
+                ? "Vanta " + minecraftVersion : instanceName.getText().trim();
+        Set<String> finalBundles = bundles;
+        Set<String> finalMods = mods;
+
+        UiExecutor.shared().execute(() -> {
+            try {
+                VantaProfileInstaller.install(manifest, name, minecraftVersion, finalBundles, finalMods,
+                        (text, fraction) -> Platform.runLater(() -> {
+                            message.setText(text);
+                            bar.setProgress(fraction);
+                        }));
+                Platform.runLater(() -> {
+                    OnboardingManager.markCompleted();
+                    onFinished.run();
+                    onInstanceCreated.run();
+                });
+            } catch (Throwable failure) {
+                String reason = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
+                Platform.runLater(() -> {
+                    installing = false;
+                    nextButton.setDisable(false);
+                    nextButton.setText("Try again");
+                    backButton.setVisible(true);
+                    backButton.setDisable(false);
+                    skipButton.setVisible(true);
+                    skipButton.setManaged(true);
+                    skipButton.setText("Skip for now");
+                    message.setText("Setup failed: " + reason);
+                    bar.setProgress(0);
+                });
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ pieces
+
+    private VBox choiceCard(String title, String detail, boolean selected) {
+        Label titleLabel = new Label(title);
+        titleLabel.getStyleClass().add("ob-choice-title");
+        Label detailLabel = new Label(detail);
+        detailLabel.getStyleClass().add("ob-choice-detail");
+        detailLabel.setWrapText(true);
+        VBox card = new VBox(4, titleLabel, detailLabel);
+        card.getStyleClass().add("ob-choice");
+        if (selected) card.getStyleClass().add("selected");
+        card.setCursor(javafx.scene.Cursor.HAND);
+        return card;
+    }
+
+    private HBox featureRow(IconView.Type icon, String title, String description) {
+        StackPane badge = new StackPane(IconView.create(icon, 18));
+        badge.getStyleClass().add("ob-feature-icon");
+        badge.setMinSize(40, 40);
+        badge.setMaxSize(40, 40);
+        Label titleLabel = new Label(title);
+        titleLabel.getStyleClass().add("ob-choice-title");
+        Label descriptionLabel = new Label(description);
+        descriptionLabel.getStyleClass().add("ob-choice-detail");
+        descriptionLabel.setWrapText(true);
+        VBox text = new VBox(2, titleLabel, descriptionLabel);
+        HBox row = new HBox(14, badge, text);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
+    }
+
+    private HBox summaryRow(String label, String value) {
+        Label left = new Label(label);
+        left.getStyleClass().add("ob-summary-label");
+        Label right = new Label(value);
+        right.getStyleClass().add("ob-summary-value");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox row = new HBox(left, spacer, right);
+        row.getStyleClass().add("ob-summary-row");
+        row.setMaxWidth(560);
+        return row;
+    }
+
     private void connectAccount() {
         connectButton.setDisable(true);
         connectButton.setText(Localization.text("onboarding.waiting"));
-
         ProgressIndicator progress = new ProgressIndicator();
         progress.setPrefSize(18, 18);
         connectButton.setGraphic(progress);
@@ -595,7 +690,6 @@ public class OnboardingView extends BorderPane {
         UiExecutor.shared().execute(() -> {
             try {
                 Account account = accountService.login();
-
                 UiExecutor.shared().dispatchToUi(() -> {
                     accountStatus.setText(Localization.text("onboarding.connectedAs") + account.getUsername());
                     accountStatus.getStyleClass().remove("onboarding-account-status");
@@ -606,10 +700,8 @@ public class OnboardingView extends BorderPane {
                 });
             } catch (Throwable ex) {
                 UiExecutor.shared().dispatchToUi(() -> {
-                    accountStatus.setText(
-                            Localization.text("onboarding.connectErrorPrefix")
-                                    + (ex.getMessage() == null ? ex.toString() : ex.getMessage())
-                    );
+                    accountStatus.setText(Localization.text("onboarding.connectErrorPrefix")
+                            + (ex.getMessage() == null ? ex.toString() : ex.getMessage()));
                     accountStatus.getStyleClass().remove("connected-label");
                     accountStatus.getStyleClass().add("onboarding-account-status");
                     connectButton.setGraphic(null);
