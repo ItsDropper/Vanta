@@ -58,6 +58,8 @@ public class LauncherView {
 
     private final StackPane root;
     private final MinecraftBackdrop backdrop;
+    private final dev.itsdropper.vanta.ui.kit.ArtPane versionArt;
+    private String backdropVersion = "";
     private final Stage stage;
     private final boolean screenshotMode;
     private final BorderPane window;
@@ -131,6 +133,17 @@ public class LauncherView {
                 LauncherSettings.isAnimationsEnabled() && !screenshotMode
         );
         root.getChildren().add(backdrop);
+
+        // The selected instance's release artwork sits over the painted scene (which stays as the fallback)
+        // and under a scrim that keeps text readable while the picture stays visible through the panels.
+        versionArt = new dev.itsdropper.vanta.ui.kit.ArtPane(
+                LauncherSettings.getBackdropVersion(), false);
+        versionArt.getStyleClass().add("version-backdrop");
+        versionArt.setVisible(!screenshotMode);
+        javafx.scene.layout.Region versionScrim = new Region();
+        versionScrim.getStyleClass().add("version-backdrop-scrim");
+        versionScrim.setMouseTransparent(true);
+        root.getChildren().addAll(versionArt, versionScrim);
 
         root.sceneProperty().addListener((observable, previousScene, nextScene) -> {
             if (previousScene != null) {
@@ -842,9 +855,20 @@ public class LauncherView {
     // INSTALLED CONTENT
     // =============================================================
 
+    private void useInstanceBackdrop(Instance instance) {
+        String version = instance == null ? "" : instance.getMinecraftVersion();
+        if (version == null || version.isBlank() || version.equals(backdropVersion)) {
+            return;
+        }
+        backdropVersion = version;
+        LauncherSettings.setBackdropVersion(version);
+        versionArt.setVersion(version);
+    }
+
     private void showInstanceMods(
             Instance instance
     ) {
+        useInstanceBackdrop(instance);
 
         ModsView view =
                 new ModsView(
@@ -1541,6 +1565,7 @@ public class LauncherView {
     private void showInstanceSettings(
             Instance instance
     ) {
+        useInstanceBackdrop(instance);
 
         InstanceSettingsView instanceSettingsView =
                 new InstanceSettingsView(

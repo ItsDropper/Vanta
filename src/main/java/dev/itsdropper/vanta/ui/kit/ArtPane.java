@@ -13,14 +13,26 @@ public final class ArtPane extends StackPane {
     private final ImageView picture = new ImageView();
 
     public ArtPane(String minecraftVersion) {
+        this(minecraftVersion, true);
+    }
+
+    /** @param fadeRight whether the art fades out towards the right edge (side panes) or fills evenly (backdrops) */
+    public ArtPane(String minecraftVersion, boolean fadeRight) {
         setMouseTransparent(true);
         setMinSize(0, 0);
         picture.setPreserveRatio(true);
         picture.setSmooth(true);
         Region fade = new Region();
         fade.getStyleClass().add("art-pane-fade");
-        getChildren().addAll(picture, fade);
+        getChildren().add(picture);
+        if (fadeRight) {
+            getChildren().add(fade);
+        }
+        setVersion(minecraftVersion);
+    }
 
+    /** Loads the artwork for another release, keeping the current image until the new one arrives. */
+    public void setVersion(String minecraftVersion) {
         MojangReleaseArt.imageFor(minecraftVersion).thenCompose(url ->
                 url != null ? java.util.concurrent.CompletableFuture.completedFuture(url) : MojangReleaseArt.newestImage())
                 .thenAccept(url -> {
