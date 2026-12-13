@@ -529,16 +529,14 @@ public class LauncherView {
                         () -> root.getChildren().removeIf(
                                 node -> node.getStyleClass().contains("onboarding-overlay")
                         ),
-                        selectedPreset -> selectedPreset.ifPresentOrElse(
-                                this::showPresetConfigurationView,
-                                this::showCreateInstanceView
-                        )
+                        this::instanceCreated
                 );
 
+        // Covers the whole window apart from the title bar, so it can still be moved, minimised and closed.
         StackPane overlay = new StackPane(onboardingView);
         overlay.getStyleClass().add("onboarding-overlay");
+        StackPane.setMargin(overlay, new Insets(46, 0, 0, 0));
         AnimationUtils.installInteractiveAnimations(onboardingView);
-        StackPane.setAlignment(onboardingView, javafx.geometry.Pos.CENTER);
         root.getChildren().add(overlay);
         AnimationUtils.slideFadeIn(overlay, 18);
     }
@@ -802,13 +800,13 @@ public class LauncherView {
                                             "Downloading Fabric loader metadata and preparing its libraries."));
                                 }),
                         new SidebarScreenshotCapture.CaptureTarget(
-                                "onboarding-playstyle-presets", "Onboarding Playstyle Presets",
+                                "onboarding-vanta-client", "Onboarding Vanta Client",
                                 () -> {
                                     dev.itsdropper.vanta.ui.views.OnboardingView preview =
-                                            dev.itsdropper.vanta.ui.views.OnboardingView.createPlaystyleScreenshotPreview();
+                                            dev.itsdropper.vanta.ui.views.OnboardingView.createClientStepScreenshotPreview();
                                     StackPane overlay = new StackPane(preview);
                                     overlay.getStyleClass().add("onboarding-overlay");
-                                    StackPane.setAlignment(preview, javafx.geometry.Pos.CENTER);
+                                    StackPane.setMargin(overlay, new Insets(46, 0, 0, 0));
                                     root.getChildren().add(overlay);
                                 })
                 );

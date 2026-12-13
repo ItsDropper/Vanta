@@ -63,7 +63,7 @@ jobs:
 
           additional_screenshots=(build/ui-screenshots/additional/[0-9][0-9]-*.png)
           test "${#additional_screenshots[@]}" -eq 17
-          test -s build/ui-screenshots/additional/26-onboarding-playstyle-presets.png
+          test -s build/ui-screenshots/additional/26-onboarding-vanta-client.png
           test -s build/ui-screenshots/additional/index.md
           test -s build/ui-screenshots/additional/overview.png
           test -s build/ui-screenshots/additional/25-instance-creation-progress.png
