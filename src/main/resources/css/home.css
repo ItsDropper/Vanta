@@ -18,19 +18,23 @@
 /* ---------- hero ------------------------------------------------------------ */
 
 .home-hero {
-    -fx-background-color: -fx-v-well;
-    -fx-background-radius: 14;
+    -fx-background-color: transparent;
+    -fx-background-radius: 18;
+    -fx-border-color: -fx-v-hair-strong;
+    -fx-border-width: 1px;
+    -fx-border-radius: 18;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.42), 36, 0.05, 0, 14);
 }
 
 .home-hero-scrim {
     -fx-background-color:
-        linear-gradient(to right, rgba(8, 9, 11, 0.82) 0%, rgba(8, 9, 11, 0.55) 38%, transparent 72%),
-        linear-gradient(to top, rgba(8, 9, 11, 0.55) 0%, transparent 45%);
+        linear-gradient(to right, rgba(8, 9, 11, 0.62) 0%, rgba(8, 9, 11, 0.30) 34%, transparent 62%),
+        linear-gradient(to top, rgba(8, 9, 11, 0.50) 0%, transparent 38%);
 }
 
 .home-hero-name {
     -fx-font-family: "Poppins SemiBold";
-    -fx-font-size: 36px;
+    -fx-font-size: 46px;
     -fx-text-fill: white;
 }
 
@@ -62,13 +66,13 @@
 
 .home-tile {
     -fx-cursor: hand;
-    -fx-background-color: -fx-v-well;
-    -fx-background-radius: 12;
+    -fx-background-color: transparent;
+    -fx-background-radius: 16;
 }
 
 .home-tile-shade {
     -fx-background-color: linear-gradient(to top, rgba(8, 9, 11, 0.86), transparent);
-    -fx-background-radius: 0 0 12 12;
+    -fx-background-radius: 0 0 16 16;
 }
 
 .home-tile-name {
@@ -85,10 +89,10 @@
 
 .home-tile-ring {
     -fx-background-color: transparent;
-    -fx-background-radius: 12;
+    -fx-background-radius: 16;
     -fx-border-color: -fx-v-hair-strong;
     -fx-border-width: 1px;
-    -fx-border-radius: 12;
+    -fx-border-radius: 16;
 }
 
 .home-tile:hover .home-tile-ring {

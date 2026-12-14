@@ -330,6 +330,14 @@ public class LauncherView {
                         () -> showPage(Sidebar.Page.INSTANCES)
                 );
 
+        homeView.setOnFeaturedVersion(version -> {
+            if (version != null && !version.isBlank() && !version.equals(backdropVersion)) {
+                backdropVersion = version;
+                LauncherSettings.setBackdropVersion(version);
+                versionArt.setVersion(version);
+            }
+        });
+
         accountsView =
                 new AccountsView(
                         accountService
