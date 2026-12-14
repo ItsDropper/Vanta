@@ -69,6 +69,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     private final Runnable onViewAllInstances;
 
     private final StackPane featuredContainer = new StackPane();
+    private Consumer<String> onFeaturedVersion;
     private VBox recentServersList;
     private VBox serversColumn;
     private Label recentServersStatus;
@@ -171,6 +172,11 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         });
     }
 
+    /** Called with the Minecraft version of the featured instance so the window backdrop can follow it. */
+    public void setOnFeaturedVersion(Consumer<String> listener) {
+        this.onFeaturedVersion = listener;
+    }
+
     // ------------------------------------------------------------ sections
 
     private VBox createFeaturedSection() {
@@ -186,7 +192,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     }
 
     private VBox createRecentInstancesSection() {
-        recentList = new dev.itsdropper.vanta.ui.kit.CardGrid(14, 210, 4);
+        recentList = new dev.itsdropper.vanta.ui.kit.CardGrid(16, 250, 4);
         recentList.setMinHeight(0);
         recentList.getStyleClass().add("home-tiles");
 
@@ -389,17 +395,48 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
 
     /** Hero shell: the instance photo fills the panel, copy sits on a scrim at the bottom left. */
     private StackPane heroShell(CoverArt art, VBox copy) {
+        return heroShell(art, copy, null);
+    }
+
+    /**
+     * Hero with Mojang's square key art: enlarged and blurred across the panel, and sharp as a card on the right
+     * so the version's picture is never stretched.
+     */
+    private StackPane heroShell(CoverArt art, VBox copy, String minecraftVersion) {
         art.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
 
         Region scrim = new Region();
         scrim.getStyleClass().add("home-hero-scrim");
         scrim.setMouseTransparent(true);
 
-        StackPane hero = new StackPane(art, scrim, copy, launchStatusLabel);
+        StackPane hero = new StackPane(art);
+        if (minecraftVersion != null && !minecraftVersion.isBlank()) {
+            dev.itsdropper.vanta.ui.kit.ArtPane blurred = dev.itsdropper.vanta.ui.kit.ArtPane.backdrop(minecraftVersion);
+            hero.getChildren().add(blurred);
+
+            dev.itsdropper.vanta.ui.kit.ArtPane sharp = dev.itsdropper.vanta.ui.kit.ArtPane.exact(minecraftVersion);
+            StackPane keyArt = new StackPane(sharp);
+            keyArt.getStyleClass().add("home-hero-keyart");
+            keyArt.setMinSize(300, 300);
+            keyArt.setPrefSize(300, 300);
+            keyArt.setMaxSize(300, 300);
+            Rectangle keyClip = new Rectangle(300, 300);
+            keyClip.setArcWidth(28);
+            keyClip.setArcHeight(28);
+            keyArt.setClip(keyClip);
+            StackPane frame = new StackPane(keyArt);
+            frame.getStyleClass().add("home-hero-keyart-frame");
+            frame.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+            StackPane.setAlignment(frame, Pos.CENTER_RIGHT);
+            StackPane.setMargin(frame, new Insets(0, 48, 0, 0));
+            hero.getChildren().addAll(scrim, frame, copy, launchStatusLabel);
+        } else {
+            hero.getChildren().addAll(scrim, copy, launchStatusLabel);
+        }
         hero.getStyleClass().add("home-hero");
-        hero.setMinHeight(340);
-        hero.setPrefHeight(340);
-        hero.setMaxHeight(340);
+        hero.setMinHeight(400);
+        hero.setPrefHeight(400);
+        hero.setMaxHeight(400);
         hero.setMaxWidth(Double.MAX_VALUE);
 
         copy.setMaxWidth(640);
@@ -409,8 +446,8 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         StackPane.setMargin(launchStatusLabel, new Insets(16));
 
         Rectangle clip = new Rectangle();
-        clip.setArcWidth(28);
-        clip.setArcHeight(28);
+        clip.setArcWidth(36);
+        clip.setArcHeight(36);
         clip.widthProperty().bind(hero.widthProperty());
         clip.heightProperty().bind(hero.heightProperty());
         hero.setClip(clip);
@@ -420,6 +457,9 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     private void selectFeatured(Instance instance) {
         featuredId = instance.getId();
         featuredInstance = instance;
+        if (onFeaturedVersion != null) {
+            onFeaturedVersion.accept(instance.getMinecraftVersion());
+        }
         featuredPlayButton = null;
         playtimeLabels.clear();
         displayedInstances.clear();
@@ -443,9 +483,9 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         box.setAlignment(Pos.CENTER);
         StackPane tile = new StackPane(box);
         tile.getStyleClass().addAll("home-tile", "home-tile-new");
-        tile.setMinSize(232, 130);
-        tile.setPrefSize(232, 130);
-        tile.setMaxSize(232, 130);
+        tile.setMinSize(264, 176);
+        tile.setPrefSize(264, 176);
+        tile.setMaxSize(264, 176);
         tile.setFocusTraversable(true);
         tile.setAccessibleRole(AccessibleRole.BUTTON);
         tile.setAccessibleText(Localization.text("home.createInstanceAccessible"));
@@ -463,7 +503,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     }
 
     private StackPane createFeaturedInstanceCard(Instance instance) {
-        CoverArt art = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion());
+        CoverArt art = new CoverArt(instance.getName(), instance.getLoader());
 
         HBox badges = new HBox(6,
                 Badge.loader(instance.getLoader()),
@@ -504,7 +544,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         copy.getStyleClass().add("home-hero-copy");
         play.setMinWidth(150);
         play.setMaxWidth(Region.USE_PREF_SIZE);
-        return heroShell(art, copy);
+        return heroShell(art, copy, instance.getMinecraftVersion());
     }
 
     private VBox stat(String label, Label value) {
@@ -566,9 +606,9 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
 
     private StackPane createRecentTile(Instance instance) {
         CoverArt art = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion()).rounded(12);
-        art.setMinSize(0, 130);
-        art.setPrefSize(232, 130);
-        art.setMaxSize(Double.MAX_VALUE, 130);
+        art.setMinSize(0, 176);
+        art.setPrefSize(264, 176);
+        art.setMaxSize(Double.MAX_VALUE, 176);
 
         Region shade = new Region();
         shade.getStyleClass().add("home-tile-shade");
@@ -578,7 +618,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         Label name = new Label(instance.getName());
         name.getStyleClass().add("home-tile-name");
         name.setTextOverrun(OverrunStyle.ELLIPSIS);
-        name.setMaxWidth(200);
+        name.setMaxWidth(232);
         Label version = new Label(instance.getMinecraftVersion());
         version.getStyleClass().add("home-tile-version");
         VBox caption = new VBox(1, name, version);
@@ -601,9 +641,9 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
 
         StackPane tile = new StackPane(art, shade, caption, play, ring);
         tile.getStyleClass().add("home-tile");
-        tile.setMinSize(232, 130);
-        tile.setPrefSize(232, 130);
-        tile.setMaxSize(232, 130);
+        tile.setMinSize(264, 176);
+        tile.setPrefSize(264, 176);
+        tile.setMaxSize(264, 176);
         StackPane.setAlignment(shade, Pos.BOTTOM_CENTER);
         StackPane.setAlignment(caption, Pos.BOTTOM_LEFT);
         StackPane.setAlignment(play, Pos.TOP_RIGHT);

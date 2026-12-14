@@ -1,7 +1,7 @@
 /* ==========================================================================
    Vanta shell
    --------------------------------------------------------------------------
-   Everything that frames the pages: the window, title bar, sidebar, command
+   Everything that frames the pages: the window, title bar, top navigation, command
    palette, account menu, sign-in window, loading screen and notifications.
    ========================================================================== */
 
@@ -30,9 +30,9 @@
 /* ---------- title bar ---------------------------------------------------------- */
 
 .title-bar {
-    -fx-padding: 8px 10px 6px 12px;
+    -fx-padding: 8px 10px 2px 12px;
     -fx-spacing: 4px;
-    -fx-min-height: 46px;
+    -fx-min-height: 40px;
     -fx-alignment: center-right;
 }
 
@@ -203,79 +203,99 @@
     -fx-text-fill: -fx-vantatext;
 }
 
-/* ---------- sidebar ------------------------------------------------------------------ */
+/* ---------- top navigation --------------------------------------------------------------- */
 
-.sidebar {
-    -fx-background-color: -fx-v-frame;
-    -fx-spacing: 2px;
+.app-header {
+    -fx-background-color: transparent;
 }
 
-.sidebar-logo {
-    -fx-font-family: "Geist SemiBold";
-    -fx-font-size: 16px;
-    -fx-text-fill: -fx-vantatext;
+.top-nav {
+    -fx-padding: 2px 22px 10px 22px;
+    -fx-min-height: 48px;
+    -fx-background-color: transparent;
 }
 
-.sidebar-mark {
-    -fx-fill: -fx-vantaaccent;
-}
-
-.sidebar-button {
+.top-nav-link {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
-    -fx-background-radius: 9;
+    -fx-background-radius: 999;
     -fx-text-fill: -fx-vantamuted;
     -fx-font-family: "Geist Medium";
-    -fx-font-size: 13px;
-    -fx-padding: 0 12px;
-    -fx-min-height: 36px;
-    -fx-pref-height: 36px;
-    -fx-alignment: center-left;
+    -fx-font-size: 13.5px;
+    -fx-padding: 0 14px;
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
     -fx-cursor: hand;
-    -fx-vantaicon: -fx-vantasubtle;
-}
-
-.sidebar-button:hover {
-    -fx-background-color: -fx-v-hair;
-    -fx-text-fill: -fx-vantatext;
     -fx-vantaicon: -fx-vantamuted;
 }
 
-.sidebar-button:armed {
+.top-nav-link:hover {
+    -fx-background-color: -fx-v-hair;
+    -fx-text-fill: -fx-vantatext;
+    -fx-vantaicon: -fx-vantatext;
+}
+
+.top-nav-link:armed {
     -fx-translate-y: 0;
 }
 
-.sidebar-button:focused {
+.top-nav-link:focused {
     -fx-border-color: -fx-vantaaccent-a55;
     -fx-border-width: 2px;
-    -fx-border-radius: 10px;
+    -fx-border-radius: 999;
     -fx-border-insets: -1px;
 }
 
-.sidebar-button-active,
-.sidebar-button-active:hover {
-    -fx-background-color: -fx-v-hair-strong, derive(-fx-vantasurfaceraised, 2%);
-    -fx-background-insets: 0, 1;
-    -fx-background-radius: 9, 8;
+.top-nav-active,
+.top-nav-active:hover {
+    -fx-background-color: -fx-v-hair-strong;
     -fx-text-fill: -fx-vantatext;
     -fx-vantaicon: -fx-vantaaccent;
 }
 
-.sidebar-button .vanta-icon,
-.sidebar-button:hover .vanta-icon {
+.top-nav-icon {
+    -fx-padding: 0 10px;
+}
+
+.top-nav-link .vanta-icon,
+.top-nav-link:hover .vanta-icon {
     -fx-stroke: -fx-vantaicon;
 }
 
-.sidebar-compact .sidebar-button {
-    -fx-padding: 0;
-    -fx-alignment: center;
+.top-nav-menu {
+    -fx-background-color: -fx-v-hair-strong, -fx-v-card;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 14, 13;
+    -fx-padding: 8px;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.55), 28, 0.1, 0, 10);
 }
 
-.sidebar-build {
-    -fx-font-family: "JetBrains Mono";
+.top-nav-menu .menu-item,
+.top-nav-menu .custom-menu-item {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.top-nav-menu-entry {
+    -fx-background-color: transparent;
+    -fx-background-radius: 9;
+    -fx-text-fill: -fx-vantatext;
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 13px;
+    -fx-padding: 8px 12px 2px 12px;
+    -fx-cursor: hand;
+    -fx-vantaicon: -fx-vantamuted;
+}
+
+.top-nav-menu-entry:hover {
+    -fx-background-color: -fx-v-hair;
+}
+
+.top-nav-menu-hint {
     -fx-font-size: 11px;
     -fx-text-fill: -fx-vantasubtle;
-    -fx-padding: 8px 12px 0 12px;
+    -fx-padding: 0 12px 8px 42px;
+    -fx-max-width: 260px;
 }
 
 /* ---------- command palette -------------------------------------------------------------- */
@@ -545,38 +565,6 @@
     -fx-background-color: -fx-vantaaccent;
 }
 
-.button.sidebar-group-toggle {
-    -fx-alignment: center-left;
-    -fx-background-color: transparent;
-    -fx-text-fill: -fx-vantasubtle;
-    -fx-font-family: "Geist Medium";
-    -fx-font-size: 12px;
-    -fx-padding: 6 12;
-    -fx-cursor: hand;
-}
-
-.button.sidebar-group-toggle:hover {
-    -fx-text-fill: -fx-vantatext;
-}
-
-.button.sidebar-group-toggle:focused {
-    -fx-border-color: -fx-vantaaccent-a55;
-    -fx-border-width: 2px;
-    -fx-border-radius: 8px;
-    -fx-border-insets: -1px;
-}
-
-.sidebar-chevron {
-    -fx-stroke: -fx-vantasubtle;
-    -fx-stroke-width: 1.4px;
-    -fx-stroke-line-cap: round;
-    -fx-stroke-line-join: round;
-}
-
-.sidebar-group-body {
-    -fx-padding: 0;
-}
-
 /* ---------- logo ------------------------------------------------------------ */
 
 .vanta-logo-arm-primary {
@@ -614,31 +602,13 @@
 
 
 /* Winter Alya details, isolated from the default Vanta theme. */
-.winter-alya .sidebar {
-    -fx-background-color: linear-gradient(to bottom, #0B1B30, -fx-v-frame 72%);
-    -fx-border-color: transparent rgba(157, 202, 244, 0.13) transparent transparent;
-    -fx-border-width: 0 1px 0 0;
-}
-.winter-alya .sidebar-logo,
-.winter-alya .sidebar-build { -fx-text-fill: #BFD9F4; }
-.winter-alya .sidebar-button { -fx-font-family: "Poppins Medium"; }
-.winter-alya .sidebar-button-active,
-.winter-alya .sidebar-button-active:hover {
-    -fx-background-color: rgba(118, 177, 235, 0.17), rgba(15, 107, 255, 0.08);
-    -fx-background-insets: 0, 1;
-    -fx-border-color: transparent transparent transparent #9CCBFA;
-    -fx-border-width: 0 0 0 2px;
-    -fx-border-radius: 9;
-}
-.winter-alya .sidebar-winter-edition {
-    -fx-font-family: "Poppins SemiBold";
-    -fx-font-size: 9px;
-    -fx-text-fill: #B7D8F7;
-    -fx-background-color: rgba(119, 174, 231, 0.12);
-    -fx-background-radius: 7px;
-    -fx-border-color: rgba(170, 211, 250, 0.24);
-    -fx-border-radius: 7px;
-    -fx-padding: 6px 9px;
+.winter-alya .top-nav-link { -fx-font-family: "Poppins Medium"; }
+.winter-alya .top-nav-active,
+.winter-alya .top-nav-active:hover {
+    -fx-background-color: rgba(118, 177, 235, 0.17);
+    -fx-border-color: rgba(156, 203, 250, 0.35);
+    -fx-border-width: 1px;
+    -fx-border-radius: 999;
 }
 .winter-alya .page-title,
 .winter-alya .page-header-title { -fx-font-family: "Poppins SemiBold"; }

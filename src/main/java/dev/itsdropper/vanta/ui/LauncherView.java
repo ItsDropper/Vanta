@@ -4,6 +4,7 @@ import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import dev.itsdropper.vanta.launcher.instance.InstanceInstaller;
@@ -37,6 +38,7 @@ import dev.itsdropper.vanta.ui.async.UiExecutor;
 import dev.itsdropper.vanta.ui.LauncherSettings;
 import dev.itsdropper.vanta.telemetry.TelemetryService;
 import dev.itsdropper.vanta.ui.components.Sidebar;
+import dev.itsdropper.vanta.ui.components.TopNav;
 import dev.itsdropper.vanta.ui.components.MinecraftBackdrop;
 import dev.itsdropper.vanta.ui.views.*;
 
@@ -69,7 +71,7 @@ public class LauncherView {
     private final EnvironmentGuardianService environmentGuardianService;
     private final DiscordPresenceService discordPresenceService;
 
-    private final Sidebar sidebar;
+    private final TopNav sidebar;
     private final StackPane content;
     private final ViewHost viewHost;
 
@@ -286,29 +288,10 @@ public class LauncherView {
                 discordPresenceService::shutdown
         );
 
-        window.setTop(
-                titleBar
-        );
-
-        sidebar =
-                new Sidebar();
-        VantaUI.applySurface(sidebar, VantaUI.SurfaceRole.SIDEBAR);
-        sidebar.setCompact(!LauncherSettings.isWideSidebarEnabled());
-
-        root.widthProperty().addListener((observable, oldWidth, newWidth) -> {
-            boolean compact = !LauncherSettings.isWideSidebarEnabled() || newWidth.doubleValue() < 1120;
-            sidebar.setCompact(compact);
-        });
-
-        // The sidebar is part of the window frame; it carries its own gutter.
-        BorderPane.setMargin(
-                sidebar,
-                Insets.EMPTY
-        );
-
-        window.setLeft(
-                sidebar
-        );
+        sidebar = new TopNav();
+        VBox header = new VBox(titleBar, sidebar);
+        header.getStyleClass().add("app-header");
+        window.setTop(header);
 
         content =
                 new StackPane();
@@ -330,7 +313,7 @@ public class LauncherView {
 
         BorderPane.setMargin(
                 content,
-                new Insets(0, 8, 8, 0)
+                new Insets(0, 14, 14, 14)
         );
 
         window.setCenter(
@@ -346,6 +329,14 @@ public class LauncherView {
                         this::showCreateInstanceView,
                         () -> showPage(Sidebar.Page.INSTANCES)
                 );
+
+        homeView.setOnFeaturedVersion(version -> {
+            if (version != null && !version.isBlank() && !version.equals(backdropVersion)) {
+                backdropVersion = version;
+                LauncherSettings.setBackdropVersion(version);
+                versionArt.setVersion(version);
+            }
+        });
 
         accountsView =
                 new AccountsView(
@@ -1891,7 +1882,6 @@ public class LauncherView {
                 window,
                 accent
         );
-        sidebar.setCompact(!LauncherSettings.isWideSidebarEnabled() || root.getWidth() < 1120);
         backdrop.setAccent(accent);
         backdrop.setEnabled(
                 LauncherSettings.isAmbientSceneEnabled(),
