@@ -136,8 +136,8 @@ public class LauncherView {
 
         // The selected instance's release artwork sits over the painted scene (which stays as the fallback)
         // and under a scrim that keeps text readable while the picture stays visible through the panels.
-        versionArt = new dev.itsdropper.vanta.ui.kit.ArtPane(
-                LauncherSettings.getBackdropVersion(), false);
+        versionArt = dev.itsdropper.vanta.ui.kit.ArtPane.backdrop(
+                LauncherSettings.getBackdropVersion());
         versionArt.getStyleClass().add("version-backdrop");
         versionArt.setVisible(!screenshotMode);
         javafx.scene.layout.Region versionScrim = new javafx.scene.layout.Region();
@@ -293,9 +293,10 @@ public class LauncherView {
         sidebar =
                 new Sidebar();
         VantaUI.applySurface(sidebar, VantaUI.SurfaceRole.SIDEBAR);
+        sidebar.setCompact(!LauncherSettings.isWideSidebarEnabled());
 
         root.widthProperty().addListener((observable, oldWidth, newWidth) -> {
-            boolean compact = newWidth.doubleValue() < 1120;
+            boolean compact = !LauncherSettings.isWideSidebarEnabled() || newWidth.doubleValue() < 1120;
             sidebar.setCompact(compact);
         });
 
@@ -1890,6 +1891,7 @@ public class LauncherView {
                 window,
                 accent
         );
+        sidebar.setCompact(!LauncherSettings.isWideSidebarEnabled() || root.getWidth() < 1120);
         backdrop.setAccent(accent);
         backdrop.setEnabled(
                 LauncherSettings.isAmbientSceneEnabled(),

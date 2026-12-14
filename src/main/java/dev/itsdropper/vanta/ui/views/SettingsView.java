@@ -559,7 +559,18 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
             onAccentChanged.accept(accentColor);
         });
 
-        glassCard.getChildren().addAll(glassEnabled, glassStrengthRow, ambientEnabled);
+        CheckBox wideSidebar = new CheckBox("Show sidebar labels (wide sidebar)");
+        wideSidebar.setSelected(LauncherSettings.isWideSidebarEnabled());
+        wideSidebar.getStyleClass().add("settings-checkbox");
+        wideSidebar.setTooltip(new javafx.scene.control.Tooltip(
+                "Off keeps the slim icon rail so the version artwork has more room."
+        ));
+        wideSidebar.setOnAction(event -> {
+            LauncherSettings.setWideSidebarEnabled(wideSidebar.isSelected());
+            onAccentChanged.accept(accentColor);
+        });
+
+        glassCard.getChildren().addAll(glassEnabled, glassStrengthRow, ambientEnabled, wideSidebar);
 
         VBox customColors = card(
                 "Advanced color overrides",
