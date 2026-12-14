@@ -3,55 +3,86 @@ package dev.itsdropper.vanta.ui.kit;
 import dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt;
 import dev.itsdropper.vanta.ui.components.RemoteImage;
 import javafx.application.Platform;
+import javafx.scene.effect.GaussianBlur;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 
-/** Mojang's artwork for one Minecraft release, cover-fitted, fading out towards the right. */
+/**
+ * Mojang's artwork for one Minecraft release, cover-fitted into the pane.
+ *
+ * <p>Mojang publishes this picture as a 540x540 square, so it is only ever used
+ * for the exact release it belongs to. A release without a picture shows nothing
+ * (callers keep their own cover) instead of borrowing another version's art, and
+ * a late answer for a previous version never replaces a newer request.</p>
+ */
 public final class ArtPane extends StackPane {
+    private static final int SOURCE_EDGE = 540;
+
     private final ImageView picture = new ImageView();
-    private boolean fallbackToNewest = true;
+    private final boolean fallbackToNewest;
+    private int request;
 
-    /** Art for exactly this release, or nothing: callers keep their own picture when Mojang has none. */
-    public static ArtPane exact(String minecraftVersion) {
-        ArtPane pane = new ArtPane(null, false);
-        pane.fallbackToNewest = false;
-        pane.setVersion(minecraftVersion);
-        return pane;
-    }
-
+    /** Side pane that fades towards the right; shows the newest release's art until a version is known. */
     public ArtPane(String minecraftVersion) {
-        this(minecraftVersion, true);
+        this(minecraftVersion, true, true, false);
     }
 
-    /** @param fadeRight whether the art fades out towards the right edge (side panes) or fills evenly (backdrops) */
-    public ArtPane(String minecraftVersion, boolean fadeRight) {
+    /** Exact-release art only, evenly filling the pane. Nothing is shown when Mojang has no picture. */
+    public static ArtPane exact(String minecraftVersion) {
+        return new ArtPane(minecraftVersion, false, false, false);
+    }
+
+    /**
+     * Exact-release art, enlarged and blurred so the square picture works as a full-window backdrop
+     * without visible upscaling.
+     */
+    public static ArtPane backdrop(String minecraftVersion) {
+        return new ArtPane(minecraftVersion, false, false, true);
+    }
+
+    private ArtPane(String minecraftVersion, boolean fadeRight, boolean fallbackToNewest, boolean blur) {
+        this.fallbackToNewest = fallbackToNewest;
         setMouseTransparent(true);
         setMinSize(0, 0);
         picture.setPreserveRatio(true);
         picture.setSmooth(true);
-        Region fade = new Region();
-        fade.getStyleClass().add("art-pane-fade");
+        if (blur) {
+            picture.setEffect(new GaussianBlur(36));
+        }
         getChildren().add(picture);
         if (fadeRight) {
+            Region fade = new Region();
+            fade.getStyleClass().add("art-pane-fade");
             getChildren().add(fade);
         }
         setVersion(minecraftVersion);
     }
 
-    /** Loads the artwork for another release, keeping the current image until the new one arrives. */
+    /** Loads the artwork for another release; the current picture stays until the new one arrives. */
     public void setVersion(String minecraftVersion) {
-        if (minecraftVersion == null && !fallbackToNewest) {
+        boolean known = minecraftVersion != null && !minecraftVersion.isBlank();
+        if (!known && !fallbackToNewest) {
             return;
         }
-        MojangReleaseArt.imageFor(minecraftVersion).thenCompose(url ->
-                url != null || !fallbackToNewest
-                        ? java.util.concurrent.CompletableFuture.completedFuture(url) : MojangReleaseArt.newestImage())
+        int mine = ++request;
+        (known ? MojangReleaseArt.imageFor(minecraftVersion) : MojangReleaseArt.newestImage())
+                .thenCompose(url -> url != null || !fallbackToNewest
+                        ? java.util.concurrent.CompletableFuture.completedFuture(url)
+                        : MojangReleaseArt.newestImage())
                 .thenAccept(url -> {
                     if (url != null) {
-                        Platform.runLater(() -> RemoteImage.load(url, 1280, 1080, 0,
-                                RemoteImage.Shape.ROUNDED, this::show));
+                        Platform.runLater(() -> {
+                            if (mine == request) {
+                                RemoteImage.load(url, SOURCE_EDGE, SOURCE_EDGE, 0,
+                                        RemoteImage.Shape.ROUNDED, image -> {
+                                            if (mine == request) {
+                                                show(image);
+                                            }
+                                        });
+                            }
+                        });
                     }
                 });
     }
@@ -72,7 +103,9 @@ public final class ArtPane extends StackPane {
         if (image == null || image.getWidth() <= 0 || image.getHeight() <= 0) {
             return;
         }
-        double scale = Math.max(getWidth() / image.getWidth(), getHeight() / image.getHeight());
+        // Blurred edges fade to transparent, so overscan slightly to keep the window edges filled.
+        double scale = Math.max(getWidth() / image.getWidth(), getHeight() / image.getHeight())
+                * (picture.getEffect() == null ? 1.0 : 1.12);
         picture.setFitWidth(image.getWidth() * scale);
         picture.setFitHeight(image.getHeight() * scale);
         picture.relocate((getWidth() - picture.getFitWidth()) / 2, (getHeight() - picture.getFitHeight()) / 2);
