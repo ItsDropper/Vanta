@@ -97,15 +97,6 @@ public final class LauncherSettings {
         setString("backdropVersion", version == null ? "" : version);
     }
 
-    /** Full-width sidebar with labels; the default is the slim icon rail. */
-    public static boolean isWideSidebarEnabled() {
-        return getBoolean("wideSidebar", false);
-    }
-
-    public static void setWideSidebarEnabled(boolean enabled) {
-        setBoolean("wideSidebar", enabled);
-    }
-
     public static boolean isAmbientSceneEnabled() {
         return ambientSceneEnabledCache;
     }
