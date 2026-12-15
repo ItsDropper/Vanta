@@ -55,7 +55,7 @@
     -fx-v-loader-vanilla: #7FC47F;
 
     -fx-font-family: "Geist";
-    -fx-font-size: 13px;
+    -fx-font-size: 14px;
     -fx-text-fill: -fx-vantatext;
     -fx-vantaicon: -fx-vantamuted;
 }
@@ -65,26 +65,26 @@
    size carry the hierarchy, not capitals or tracking. */
 
 .vanta-type-page-title {
-    -fx-font-family: "Geist SemiBold";
-    -fx-font-size: 22px;
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 28px;
     -fx-text-fill: -fx-vantatext;
 }
 
 .vanta-type-section-title {
-    -fx-font-family: "Geist SemiBold";
-    -fx-font-size: 15px;
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 18px;
     -fx-text-fill: -fx-vantatext;
 }
 
 .vanta-type-body {
     -fx-font-family: "Geist";
-    -fx-font-size: 13px;
+    -fx-font-size: 14px;
     -fx-text-fill: -fx-vantatext;
 }
 
 .vanta-type-muted {
     -fx-font-family: "Geist";
-    -fx-font-size: 13px;
+    -fx-font-size: 14px;
     -fx-text-fill: -fx-vantamuted;
 }
 
