@@ -32,7 +32,7 @@
 }
 
 .modrinth-project-stats .modrinth-stat-value {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 12px;
     -fx-text-fill: -fx-vantamuted;
 }

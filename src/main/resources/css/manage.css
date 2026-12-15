@@ -33,7 +33,7 @@
 
 .accounts-hero-uuid,
 .accounts-card-uuid {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 11px;
     -fx-text-fill: -fx-vantasubtle;
 }
@@ -187,7 +187,7 @@
 }
 
 .download-stat-value {
-    -fx-font-family: "JetBrains Mono Medium";
+    -fx-font-family: "Geist Medium";
     -fx-font-size: 22px;
     -fx-text-fill: -fx-vantatext;
 }
@@ -238,7 +238,7 @@
 
 .download-task-source,
 .download-status {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 11px;
     -fx-text-fill: -fx-vantasubtle;
 }

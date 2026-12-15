@@ -3,7 +3,6 @@ package dev.itsdropper.vanta.ui.kit;
 import dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt;
 import dev.itsdropper.vanta.ui.components.RemoteImage;
 import javafx.application.Platform;
-import javafx.scene.effect.GaussianBlur;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Region;
@@ -42,15 +41,17 @@ public final class ArtPane extends StackPane {
         return new ArtPane(minecraftVersion, false, false, true);
     }
 
+    private final boolean softSource;
+
     private ArtPane(String minecraftVersion, boolean fadeRight, boolean fallbackToNewest, boolean blur) {
         this.fallbackToNewest = fallbackToNewest;
         setMouseTransparent(true);
         setMinSize(0, 0);
         picture.setPreserveRatio(true);
         picture.setSmooth(true);
-        if (blur) {
-            picture.setEffect(new GaussianBlur(36));
-        }
+        // A tiny source scaled up smoothly reads as a blur without a per-frame Gaussian pass,
+        // which is very slow on the software renderer used in CI.
+        this.softSource = blur;
         getChildren().add(picture);
         if (fadeRight) {
             Region fade = new Region();
@@ -75,7 +76,7 @@ public final class ArtPane extends StackPane {
                     if (url != null) {
                         Platform.runLater(() -> {
                             if (mine == request) {
-                                RemoteImage.load(url, SOURCE_EDGE, SOURCE_EDGE, 0,
+                                RemoteImage.load(url, softSource ? 64 : SOURCE_EDGE, softSource ? 64 : SOURCE_EDGE, 0,
                                         RemoteImage.Shape.ROUNDED, image -> {
                                             if (mine == request) {
                                                 show(image);

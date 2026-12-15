@@ -391,7 +391,7 @@
 
 .command-result-shortcut,
 .command-palette-key {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 11px;
     -fx-text-fill: -fx-vantasubtle;
     -fx-background-color: -fx-v-hair, -fx-v-well;
@@ -477,7 +477,7 @@
 }
 
 .verification-code {
-    -fx-font-family: "JetBrains Mono Medium";
+    -fx-font-family: "Geist Medium";
     -fx-font-size: 30px;
     -fx-text-fill: -fx-vantaaccent;
     -fx-background-color: -fx-v-hair-strong, -fx-v-well;
@@ -512,7 +512,7 @@
 }
 
 .loading-status {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 11px;
     -fx-text-fill: -fx-vantamuted;
 }
@@ -624,8 +624,13 @@
 .winter-alya .card-title { -fx-font-family: "Poppins Medium"; }
 
 /* Selected instance's release artwork behind the whole shell. */
+.app-base {
+    -fx-background-color: -fx-vantabgsolid;
+}
+
+/* The selected version's art stays visible but dark enough that every panel on top reads cleanly. */
 .version-backdrop-scrim {
-    -fx-background-color: linear-gradient(to bottom, rgba(6, 9, 15, 0.30), rgba(6, 9, 15, 0.52));
+    -fx-background-color: linear-gradient(to bottom, rgba(7, 10, 16, 0.58), rgba(7, 10, 16, 0.86));
 }
 
 /* Page headers: big, quiet title with a subtitle, like a destination page rather than a panel. */

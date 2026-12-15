@@ -24,7 +24,7 @@ public final class LauncherSettings {
     private static volatile String motionProfileCache = normalizeMotionProfile(getString("motionProfile", "Balanced"));
     private static volatile boolean glassUiEnabledCache = getBoolean("glassUiEnabled", true);
     private static volatile int glassStrengthCache = getInt("glassStrength", 75, 0, 100);
-    private static volatile boolean ambientSceneEnabledCache = getBoolean("ambientSceneEnabled", true);
+    private static volatile boolean ambientSceneEnabledCache = getBoolean("ambientSceneEnabled", false);
 
     private LauncherSettings() {
     }
@@ -517,7 +517,7 @@ public final class LauncherSettings {
             motionProfileCache = normalizeMotionProfile(snapshot.getProperty("motionProfile", "Balanced"));
             glassUiEnabledCache = Boolean.parseBoolean(snapshot.getProperty("glassUiEnabled", "true"));
             glassStrengthCache = parseBoundedInt(snapshot.getProperty("glassStrength"), 75, 0, 100);
-            ambientSceneEnabledCache = Boolean.parseBoolean(snapshot.getProperty("ambientSceneEnabled", "true"));
+            ambientSceneEnabledCache = Boolean.parseBoolean(snapshot.getProperty("ambientSceneEnabled", "false"));
             return true;
         } catch (IOException failure) {
             return false;

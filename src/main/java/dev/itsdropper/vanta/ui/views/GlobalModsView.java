@@ -296,9 +296,9 @@ public class GlobalModsView extends VBox {
         categoryPanel.setAnimated(true);
         Label categoriesTitle = new Label(Localization.text("modrinth.categories"));
         categoriesTitle.getStyleClass().add("browse-rail-title");
-        categoryScroll.setMaxHeight(Double.MAX_VALUE);
+        // A fixed-height list keeps Loader and Game version directly under Categories instead of pinned to the window bottom.
+        categoryScroll.setMaxHeight(300);
         categoryScroll.setPrefViewportHeight(260);
-        VBox.setVgrow(categoryScroll, Priority.ALWAYS);
         loaderPanel.setExpanded(false);
         versionPanel.setExpanded(false);
         clearFiltersButton.getStyleClass().add("browse-rail-clear");

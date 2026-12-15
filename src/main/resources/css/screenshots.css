@@ -177,7 +177,7 @@
 }
 
 .screenshot-delete-file {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 12px;
     -fx-text-fill: -fx-vantatext;
     -fx-background-color: -fx-v-well;
