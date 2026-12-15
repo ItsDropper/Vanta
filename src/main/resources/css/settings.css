@@ -18,8 +18,8 @@
 .ob-progress > .bar { -fx-background-color: -fx-vantaaccent; -fx-background-radius: 0; -fx-background-insets: 0; -fx-padding: 0; }
 .ob-step-label { -fx-font-family: "Geist Medium"; -fx-font-size: 12px; -fx-text-fill: -fx-vantamuted; }
 .art-pane-fade { -fx-background-color: linear-gradient(to right, rgba(5, 8, 14, 0.0) 55%, rgba(5, 8, 14, 0.58) 100%); }
-.ob-title { -fx-font-family: "Geist SemiBold"; -fx-font-size: 34px; -fx-text-fill: white; }
-.ob-subtitle { -fx-font-family: "Geist"; -fx-font-size: 14px; -fx-text-fill: -fx-vantamuted; -fx-wrap-text: true; }
+.ob-title { -fx-font-family: "Poppins SemiBold"; -fx-font-size: 46px; -fx-text-fill: white; }
+.ob-subtitle { -fx-font-family: "Geist"; -fx-font-size: 16px; -fx-text-fill: -fx-vantamuted; -fx-wrap-text: true; }
 .ob-question { -fx-font-family: "Geist SemiBold"; -fx-font-size: 14px; -fx-text-fill: -fx-vantatext; -fx-padding: 8 0 0 0; }
 .ob-hint { -fx-font-family: "Geist"; -fx-font-size: 12px; -fx-text-fill: -fx-vantasubtle; -fx-wrap-text: true; }
 .ob-link { -fx-background-color: transparent; -fx-text-fill: -fx-vantamuted; -fx-font-size: 13px; -fx-cursor: hand; }
@@ -344,4 +344,57 @@
     -fx-text-fill: #70A7FF;
     -fx-font-family: "Geist SemiBold";
     -fx-font-size: 11px;
+}
+
+/* Onboarding shell: version art behind a step rail and one content panel. */
+.ob-scrim { -fx-background-color: linear-gradient(to right, rgba(5, 8, 14, 0.78), rgba(5, 8, 14, 0.55)); }
+.ob-rail {
+    -fx-padding: 28 24 24 26;
+    -fx-background-color: rgba(8, 12, 20, 0.55);
+    -fx-background-radius: 20;
+    -fx-border-color: rgba(255, 255, 255, 0.08);
+    -fx-border-radius: 20;
+}
+.ob-rail-dot {
+    -fx-background-color: rgba(255, 255, 255, 0.07);
+    -fx-background-radius: 999;
+    -fx-text-fill: -fx-vantamuted;
+    -fx-font-family: "Geist SemiBold";
+    -fx-font-size: 12px;
+}
+.ob-rail-dot.active { -fx-background-color: -fx-vantaaccent; -fx-text-fill: white; }
+.ob-rail-dot.done { -fx-background-color: -fx-vantaaccent-a30; -fx-text-fill: -fx-vantaaccent; }
+.ob-rail-name { -fx-font-family: "Geist Medium"; -fx-font-size: 15px; -fx-text-fill: -fx-vantamuted; }
+.ob-rail-name.active { -fx-text-fill: white; -fx-font-family: "Geist SemiBold"; }
+.ob-rail-line { -fx-background-color: rgba(255, 255, 255, 0.12); }
+.ob-rail-line.done { -fx-background-color: -fx-vantaaccent; }
+.ob-panel {
+    -fx-background-color: rgba(8, 12, 20, 0.62);
+    -fx-background-radius: 20;
+    -fx-border-color: rgba(255, 255, 255, 0.08);
+    -fx-border-radius: 20;
+}
+.ob-footer { -fx-padding: 14 28 20 28; -fx-border-color: rgba(255, 255, 255, 0.07) transparent transparent transparent; }
+.ob-footer-note { -fx-font-family: "Geist Medium"; -fx-font-size: 14px; -fx-text-fill: -fx-vantatext; }
+.ob-tab {
+    -fx-background-color: rgba(255, 255, 255, 0.06);
+    -fx-background-radius: 999;
+    -fx-text-fill: -fx-vantamuted;
+    -fx-font-family: "Geist Medium";
+    -fx-padding: 7 16;
+    -fx-cursor: hand;
+}
+.ob-tab:hover { -fx-text-fill: white; }
+.ob-tab.active { -fx-background-color: -fx-vantaaccent-a30; -fx-text-fill: white; }
+.ob-count-badge {
+    -fx-background-color: -fx-vantaaccent-a30;
+    -fx-background-radius: 999;
+    -fx-text-fill: white;
+    -fx-font-family: "Geist SemiBold";
+    -fx-font-size: 12.5px;
+    -fx-padding: 6 14;
+}
+.ob-mod-card.selected {
+    -fx-background-color: -fx-vantaaccent-a18;
+    -fx-border-color: -fx-vantaaccent;
 }

@@ -33,7 +33,8 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -95,6 +96,10 @@ public class OnboardingView extends StackPane {
         thread.setDaemon(true);
         return thread;
     });
+    private final VBox rail = new VBox();
+    private final Label footerNote = new Label();
+    private String modTab = "all";
+    private Label modBadge;
     private Label gpuLine;
     private VBox nvidiumBox;
 
@@ -127,26 +132,25 @@ public class OnboardingView extends StackPane {
 
         steps.addAll(List.of(Step.WELCOME, Step.TERMS, Step.ACCOUNT, Step.CLIENT, Step.MODS, Step.REVIEW));
 
-        ArtPane art = new ArtPane(minecraftVersion);
-        art.setPrefWidth(0);
-        art.prefWidthProperty().bind(widthProperty().multiply(0.42));
-        art.minWidthProperty().bind(art.prefWidthProperty());
-        art.maxWidthProperty().bind(art.prefWidthProperty());
-        art.visibleProperty().bind(widthProperty().greaterThan(1050));
-        art.managedProperty().bind(art.visibleProperty());
+        // Selected version's art, blurred, fills the whole window; panels sit on top of it.
+        ArtPane backdrop = ArtPane.backdrop(minecraftVersion);
+        Region scrim = new Region();
+        scrim.getStyleClass().add("ob-scrim");
 
-        Node logo = VantaLogo.full(26, 18);
+        Node logo = VantaLogo.full(28, 20);
+        rail.getStyleClass().add("ob-rail");
+        rail.setPrefWidth(290);
+        rail.setMinWidth(290);
+        rail.setMaxWidth(290);
+        rail.visibleProperty().bind(widthProperty().greaterThan(900));
+        rail.managedProperty().bind(rail.visibleProperty());
+
         stepLabel.getStyleClass().add("ob-step-label");
-        Region topSpacer = new Region();
-        HBox.setHgrow(topSpacer, Priority.ALWAYS);
-        HBox top = new HBox(12, logo, topSpacer, stepLabel);
-        top.setAlignment(Pos.CENTER_LEFT);
-        top.setPadding(new Insets(22, 36, 0, 36));
 
         topProgress.setMaxWidth(Double.MAX_VALUE);
         topProgress.getStyleClass().add("ob-progress");
 
-        pageHost.setAlignment(Pos.CENTER_LEFT);
+        pageHost.setAlignment(Pos.TOP_LEFT);
         ScrollPane scroll = new ScrollPane(pageHost);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -163,20 +167,26 @@ public class OnboardingView extends StackPane {
             OnboardingManager.markCompleted();
             onFinished.run();
         });
+        footerNote.getStyleClass().add("ob-footer-note");
         Region footerSpacer = new Region();
         HBox.setHgrow(footerSpacer, Priority.ALWAYS);
-        HBox footer = new HBox(10, skipButton, footerSpacer, backButton, nextButton);
+        HBox footer = new HBox(12, footerNote, footerSpacer, skipButton, backButton, nextButton);
+        footer.getStyleClass().add("ob-footer");
         footer.setAlignment(Pos.CENTER_RIGHT);
-        footer.setPadding(new Insets(14, 36, 26, 36));
 
-        VBox column = new VBox(top, scroll, footer);
+        VBox column = new VBox(scroll, footer);
+        column.getStyleClass().add("ob-panel");
         HBox.setHgrow(column, Priority.ALWAYS);
-        HBox layout = new HBox(art, column);
+        HBox.setMargin(column, new Insets(20, 20, 20, 0));
+        HBox.setMargin(rail, new Insets(20, 16, 20, 20));
+        HBox layout = new HBox(rail, column);
 
         BorderPane frame = new BorderPane();
         frame.setTop(topProgress);
         frame.setCenter(layout);
-        getChildren().add(frame);
+        getChildren().addAll(backdrop, scrim, frame);
+        // The rail carries the logo; keep it a child so it stays with the steps.
+        rail.getChildren().add(logo);
 
         showStep();
     }
@@ -211,11 +221,83 @@ public class OnboardingView extends StackPane {
         return view;
     }
 
+    private static String stepName(Step step) {
+        return switch (step) {
+            case WELCOME -> "Welcome";
+            case TERMS -> "Terms";
+            case ACCOUNT -> "Account";
+            case CLIENT -> "Vanta Client";
+            case MODS -> "Mods";
+            case REVIEW -> "Finish";
+        };
+    }
+
+    /** Vertical step list: done steps get a check, the current step is filled, a line joins them. */
+    private void rebuildRail() {
+        Node logo = rail.getChildren().isEmpty() ? null : rail.getChildren().get(0);
+        rail.getChildren().clear();
+        if (logo != null) rail.getChildren().add(logo);
+        Region gap = new Region();
+        gap.setMinHeight(34);
+        rail.getChildren().add(gap);
+
+        List<Step> shown = new ArrayList<>();
+        for (Step step : steps) if (stepVisible(step)) shown.add(step);
+        for (int i = 0; i < shown.size(); i++) {
+            Step step = shown.get(i);
+            int stepIndex = steps.indexOf(step);
+            boolean done = stepIndex < index;
+            boolean active = stepIndex == index;
+
+            Label dot = new Label(done ? "\u2713" : String.valueOf(i + 1));
+            dot.getStyleClass().add("ob-rail-dot");
+            if (done) dot.getStyleClass().add("done");
+            if (active) dot.getStyleClass().add("active");
+            dot.setMinSize(28, 28);
+            dot.setMaxSize(28, 28);
+            dot.setAlignment(Pos.CENTER);
+            Label name = new Label(stepName(step));
+            name.getStyleClass().add("ob-rail-name");
+            if (active) name.getStyleClass().add("active");
+            HBox row = new HBox(14, dot, name);
+            row.setAlignment(Pos.CENTER_LEFT);
+            rail.getChildren().add(row);
+
+            if (i < shown.size() - 1) {
+                Region line = new Region();
+                line.getStyleClass().add("ob-rail-line");
+                if (done) line.getStyleClass().add("done");
+                line.setMinSize(2, 26);
+                line.setPrefSize(2, 26);
+                line.setMaxSize(2, 26);
+                VBox.setMargin(line, new Insets(0, 0, 0, 13));
+                rail.getChildren().add(line);
+            }
+        }
+        Region fill = new Region();
+        VBox.setVgrow(fill, Priority.ALWAYS);
+        rail.getChildren().add(fill);
+    }
+
+    private void updateFooterNote() {
+        Step step = current();
+        if (step == Step.MODS) {
+            footerNote.setText("Selected " + selectedMods().size() + " mods");
+        } else {
+            footerNote.setText("");
+        }
+        if (modBadge != null) modBadge.setText(selectedMods().size() + " Mods Selected");
+        footerNote.setVisible(!footerNote.getText().isEmpty());
+        footerNote.setManaged(footerNote.isVisible());
+    }
+
     private void showStep() {
         Step step = current();
         int total = visibleCount();
         int position = visiblePosition();
         stepLabel.setText(position + " of " + total);
+        rebuildRail();
+        updateFooterNote();
         topProgress.setProgress(position / (double) total);
         backButton.setDisable(index == 0 || installing);
         backButton.setVisible(!installing);
@@ -274,9 +356,9 @@ public class OnboardingView extends StackPane {
         subtitleLabel.getStyleClass().add("ob-subtitle");
         subtitleLabel.setWrapText(true);
         VBox box = new VBox(18, titleLabel, subtitleLabel);
-        box.setPadding(new Insets(24, 56, 24, 56));
-        box.setAlignment(Pos.CENTER_LEFT);
-        box.setMaxWidth(760);
+        box.setPadding(new Insets(40, 48, 24, 48));
+        box.setAlignment(Pos.TOP_LEFT);
+        box.setMaxWidth(Double.MAX_VALUE);
         return box;
     }
 
@@ -409,27 +491,59 @@ public class OnboardingView extends StackPane {
 
     private Node modsPage() {
         VBox box = page("Mods", "Everything you need is already included. Turn off anything you don't want.");
-        box.setMaxWidth(980);
-        addModSection(box, "Frame-rate mods", PERFORMANCE_BUNDLE);
-        if (hardware != null && hardware.supportsNvidium() && addNvidium) {
-            addModSection(box, "Nvidium", NVIDIUM_BUNDLE);
+        boolean nvidium = hardware != null && hardware.supportsNvidium() && addNvidium;
+        if (!nvidium && NVIDIUM_BUNDLE.equals(modTab)) modTab = "all";
+
+        HBox tabs = new HBox(8);
+        tabs.setAlignment(Pos.CENTER_LEFT);
+        tabs.getChildren().add(modTabButton("All", "all"));
+        tabs.getChildren().add(modTabButton("Frame-rate", PERFORMANCE_BUNDLE));
+        if (nvidium) tabs.getChildren().add(modTabButton("Nvidium", NVIDIUM_BUNDLE));
+        Region tabSpacer = new Region();
+        HBox.setHgrow(tabSpacer, Priority.ALWAYS);
+        Label badge = new Label(selectedMods().size() + " Mods Selected");
+        badge.getStyleClass().add("ob-count-badge");
+        tabs.getChildren().addAll(tabSpacer, badge);
+        box.getChildren().add(tabs);
+
+        List<String> slugs = new ArrayList<>();
+        if ("all".equals(modTab) || PERFORMANCE_BUNDLE.equals(modTab)) slugs.addAll(modsOf(PERFORMANCE_BUNDLE));
+        if (nvidium && ("all".equals(modTab) || NVIDIUM_BUNDLE.equals(modTab))) slugs.addAll(modsOf(NVIDIUM_BUNDLE));
+
+        GridPane grid = new GridPane();
+        grid.setHgap(14);
+        grid.setVgap(14);
+        for (int c = 0; c < 3; c++) {
+            ColumnConstraints constraints = new ColumnConstraints();
+            constraints.setPercentWidth(100.0 / 3);
+            constraints.setHgrow(Priority.ALWAYS);
+            grid.getColumnConstraints().add(constraints);
         }
+        int position = 0;
+        for (String slug : slugs) {
+            ModCard card = modCards.computeIfAbsent(slug, this::createModCard);
+            card.root().setMaxWidth(Double.MAX_VALUE);
+            grid.add(card.root(), position % 3, position / 3);
+            position++;
+        }
+        box.getChildren().add(grid);
+        modBadge = badge;
+
         Label included = new Label("Also included: Fabric API and the Vanta Client mod.");
         included.getStyleClass().add("ob-hint");
         box.getChildren().add(included);
         return box;
     }
 
-    private void addModSection(VBox box, String heading, String bundleId) {
-        Label label = new Label(heading);
-        label.getStyleClass().add("ob-question");
-        FlowPane grid = new FlowPane(12, 12);
-        grid.setPrefWrapLength(860);
-        for (String slug : modsOf(bundleId)) {
-            ModCard card = modCards.computeIfAbsent(slug, this::createModCard);
-            grid.getChildren().add(card.root());
-        }
-        box.getChildren().addAll(label, grid);
+    private Button modTabButton(String label, String key) {
+        Button tab = new Button(label);
+        tab.getStyleClass().add("ob-tab");
+        if (key.equals(modTab)) tab.getStyleClass().add("active");
+        tab.setOnAction(event -> {
+            modTab = key;
+            showStep();
+        });
+        return tab;
     }
 
     private List<String> modsOf(String bundleId) {
@@ -458,21 +572,27 @@ public class OnboardingView extends StackPane {
         Label description = new Label("Loading…");
         description.getStyleClass().add("ob-mod-description");
         description.setWrapText(true);
-        description.setMaxHeight(34);
+        description.setMaxHeight(48);
+        description.setMinHeight(48);
+        description.setAlignment(Pos.TOP_LEFT);
         CheckBox toggle = new CheckBox();
         toggle.getStyleClass().add("settings-checkbox");
         toggle.selectedProperty().bindBidirectional(selected);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        VBox text = new VBox(2, title, description);
-        HBox.setHgrow(text, Priority.ALWAYS);
-        HBox head = new HBox(12, icon, text, toggle);
-        head.setAlignment(Pos.CENTER_LEFT);
-        VBox root = new VBox(head);
+        VBox text = new VBox(4, title, description);
+        HBox head = new HBox(12, icon, spacer, toggle);
+        head.setAlignment(Pos.TOP_LEFT);
+        VBox root = new VBox(12, head, text);
         root.getStyleClass().add("ob-mod-card");
-        root.setPrefWidth(280);
-        root.setMinWidth(240);
+        if (selected.get()) root.getStyleClass().add("selected");
+        selected.addListener((o, was, now) -> {
+            updateFooterNote();
+            root.getStyleClass().remove("selected");
+            if (now) root.getStyleClass().add("selected");
+        });
+        root.setMinWidth(0);
         root.setOnMouseClicked(event -> {
             if (!toggle.isDisabled()) selected.set(!selected.get());
         });
@@ -493,7 +613,7 @@ public class OnboardingView extends StackPane {
                 }
                 title.setText(found.getTitle() == null || found.getTitle().isBlank() ? prettySlug(slug) : found.getTitle());
                 String text2 = found.getDescription() == null ? "" : found.getDescription();
-                description.setText(text2.length() > 90 ? text2.substring(0, 87) + "…" : text2);
+                description.setText(text2.length() > 110 ? text2.substring(0, 107) + "…" : text2);
                 boolean fits = found.getVersions() != null && found.getVersions().contains(minecraftVersion)
                         && (found.getLoaders() == null || found.getLoaders().contains("fabric"));
                 if (!fits) {
