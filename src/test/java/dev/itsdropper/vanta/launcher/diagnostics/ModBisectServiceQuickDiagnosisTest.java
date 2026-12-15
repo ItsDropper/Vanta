@@ -2,6 +2,7 @@ package dev.itsdropper.vanta.launcher.diagnostics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.itsdropper.vanta.launcher.instance.InstalledModManager;
@@ -74,6 +75,29 @@ class ModBisectServiceQuickDiagnosisTest {
                 "{\"other\":\"*\",\"third\":\"*\"}");
         createMod(mods.resolve("third.jar"), "third", "{}");
         assertTrue(new ModBisectService().findUniqueManagedConflict(instance).isEmpty());
+    }
+
+    @Test
+    void neverOverwritesAnExistingDisabledJar() throws IOException {
+        Instance instance = new Instance(
+                "existing-disabled", "Existing disabled file", "1.21.1",
+                "Fabric", "0.16.0", temporaryDirectory);
+        Path mods = Files.createDirectories(temporaryDirectory.resolve("mods"));
+        createMod(mods.resolve("declaring.jar"), "declaring", "{\"other\":\"*\"}");
+        createMod(mods.resolve("other.jar"), "other", "{}");
+        InstalledModManager.save(instance, List.of(
+                new InstalledModRecord("declaring-project", "v1", "declaring", "1.0",
+                        "declaring.jar")));
+        Path existingDisabled = mods.resolve("declaring.jar.DISABLED");
+        Files.writeString(existingDisabled, "preserve this existing file");
+
+        ModBisectService service = new ModBisectService();
+        ModBisectService.QuickConflict conflict =
+                service.findUniqueManagedConflict(instance).orElseThrow();
+
+        assertThrows(IOException.class, () -> service.disableManagedConflict(instance, conflict));
+        assertTrue(Files.isRegularFile(mods.resolve("declaring.jar")));
+        assertEquals("preserve this existing file", Files.readString(existingDisabled));
     }
 
     private static void createMod(Path file, String id, String breaks) throws IOException {
