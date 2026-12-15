@@ -32,11 +32,32 @@ import java.util.function.Consumer;
 
 /** Captures all top-level sidebar destinations from a running JavaFX scene. */
 public final class SidebarScreenshotCapture {
-    private static final double PAGE_SETTLE_MILLIS = 700.0;
+    private static final double PAGE_SETTLE_MILLIS = 1600.0;
     private static final int OVERVIEW_COLUMNS = 3;
     private static final int THUMBNAIL_WIDTH = 480;
     private static final int THUMBNAIL_HEIGHT = 300;
     private static final int LABEL_HEIGHT = 38;
+
+    private static int lastNativeFingerprint;
+
+    private static void logArtPanes(Node node, String label) {
+        if (node instanceof dev.itsdropper.vanta.ui.kit.ArtPane art) {
+            System.out.println("[" + label + "] " + art.diagnostic()
+                    + " inScene=" + (art.getScene() != null) + " treeVisible=" + isTreeVisible(art));
+        }
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                logArtPanes(child, label);
+            }
+        }
+    }
+
+    private static boolean isTreeVisible(Node node) {
+        for (Node n = node; n != null; n = n.getParent()) {
+            if (!n.isVisible()) return false;
+        }
+        return true;
+    }
 
     private SidebarScreenshotCapture() {
     }
@@ -103,6 +124,7 @@ public final class SidebarScreenshotCapture {
                             root.getLayoutBounds().getHeight());
                     dumpNodeTree(root, 0, 4);
                 }
+                logArtPanes(root, page.name());
                 BufferedImage image = captureVisibleWindow(
                         root,
                         outputDirectory.resolve("debug-native.png"),
@@ -310,6 +332,26 @@ public final class SidebarScreenshotCapture {
             Path nativeDiagnostic,
             Path nodeDiagnostic
     ) throws IOException {
+        // The window grab can show a frame the software renderer has not repainted yet (the scene graph
+        // already holds the new page and its pictures), so render the scene itself first.
+        try {
+            root.applyCss();
+            root.layout();
+            SnapshotParameters direct = new SnapshotParameters();
+            direct.setFill(javafx.scene.paint.Color.web("#0B0D12"));
+            if (root.getScene() != null) {
+                // Content that overflows the window must not make the picture taller than the window.
+                direct.setViewport(new javafx.geometry.Rectangle2D(
+                        root.getLayoutBounds().getMinX(), root.getLayoutBounds().getMinY(),
+                        root.getScene().getWidth(), root.getScene().getHeight()));
+            }
+            BufferedImage rendered = toBufferedImage(root.snapshot(direct, null));
+            if (hasVisualVariation(rendered)) {
+                return rendered;
+            }
+        } catch (RuntimeException snapshotFailure) {
+            System.err.println("JavaFX snapshot failed, trying the window grab: " + snapshotFailure);
+        }
         Window window = root.getScene() == null ? null : root.getScene().getWindow();
         if (window != null && window.isShowing()) {
             int x = (int) Math.floor(window.getX());
@@ -322,11 +364,19 @@ public final class SidebarScreenshotCapture {
                             null, x, y, width, height, true
                     );
                     BufferedImage captured = toBufferedImage(screen);
+                    int fingerprint = java.util.Arrays.hashCode(
+                            captured.getRGB(0, 0, captured.getWidth(), captured.getHeight(), null, 0, captured.getWidth()));
                     if (hasVisualVariation(captured)) {
-                        return captured;
-                    }
+                        if (fingerprint != lastNativeFingerprint) {
+                            lastNativeFingerprint = fingerprint;
+                            return captured;
+                        }
+                        // The window grabbed the same pixels as the previous page: the frame is stale, so render the scene directly.
+                        System.err.println("Native window capture repeated the previous page; using a JavaFX snapshot.");
+                    } else {
                     writePngUnchecked(captured, nativeDiagnostic);
                     System.err.println("Native window capture was blank; preserved debug-native.png.");
+                    }
                 } catch (RuntimeException failure) {
                     System.err.println("Native window capture unavailable; trying JavaFX node snapshot: "
                             + failure.getMessage());

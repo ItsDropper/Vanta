@@ -680,6 +680,66 @@ public class LauncherView {
     }
 
     public void captureUiScreenshots(Path outputDirectory, Consumer<Throwable> completion) {
+        // Screenshots should show Mojang's artwork when it is reachable, and record why when it is not.
+        java.util.concurrent.CompletableFuture
+                .supplyAsync(() -> {
+                    StringBuilder report = new StringBuilder();
+                    try {
+                        java.util.Map<String, String> art = dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.all()
+                                .get(25, java.util.concurrent.TimeUnit.SECONDS);
+                        report.append(dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.diagnostic()).append('\n');
+                        for (String version : new String[]{"1.21.11", "1.21.4", "1.8.9"}) {
+                            report.append(version).append(" -> ").append(art.get(version)).append('\n');
+                        }
+                        String probeUrl = art.get("1.21.11");
+                        if (probeUrl != null) {
+                            try {
+                                java.net.http.HttpResponse<byte[]> probe = java.net.http.HttpClient.newHttpClient().send(
+                                        java.net.http.HttpRequest.newBuilder(java.net.URI.create(probeUrl))
+                                                .header("User-Agent", "VantaLauncher/1.0").GET().build(),
+                                        java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+                                report.append("probe HTTP ").append(probe.statusCode()).append(", ")
+                                        .append(probe.headers().firstValue("content-type").orElse("?")).append(", ")
+                                        .append(probe.body().length).append(" bytes\n");
+                                java.awt.image.BufferedImage decoded = javax.imageio.ImageIO.read(
+                                        new java.io.ByteArrayInputStream(probe.body()));
+                                report.append("probe decode: ")
+                                        .append(decoded == null ? "null (no reader)" : decoded.getWidth() + "x" + decoded.getHeight())
+                                        .append('\n');
+                            } catch (Throwable probeFailure) {
+                                report.append("probe failed: ").append(probeFailure).append('\n');
+                            }
+                        }
+                        java.util.concurrent.CountDownLatch loaded = new java.util.concurrent.CountDownLatch(2);
+                        java.util.concurrent.atomic.AtomicInteger loadedOk = new java.util.concurrent.atomic.AtomicInteger();
+                        for (String version : new String[]{"1.21.11", "1.21.4"}) {
+                            String url = art.get(version);
+                            if (url == null) {
+                                loaded.countDown();
+                                continue;
+                            }
+                            javafx.application.Platform.runLater(() ->
+                                    dev.itsdropper.vanta.ui.components.RemoteImage.load(url, 540, 540, 0,
+                                            dev.itsdropper.vanta.ui.components.RemoteImage.Shape.ROUNDED,
+                                            image -> { loadedOk.incrementAndGet(); loaded.countDown(); }, loaded::countDown));
+                        }
+                        loaded.await(25, java.util.concurrent.TimeUnit.SECONDS);
+                        report.append("RemoteImage loaded ").append(loadedOk.get()).append(" of 2\n");
+                    } catch (Throwable failure) {
+                        report.append("art preload failed: ").append(failure).append('\n');
+                    }
+                    try {
+                        Files.createDirectories(outputDirectory);
+                        Files.writeString(outputDirectory.resolve("mojang-art.txt"), report.toString());
+                    } catch (java.io.IOException ignored) {
+                        // Diagnostic only.
+                    }
+                    return null;
+                })
+                .thenRun(() -> javafx.application.Platform.runLater(() -> runUiCapture(outputDirectory, completion)));
+    }
+
+    private void runUiCapture(Path outputDirectory, Consumer<Throwable> completion) {
         SidebarScreenshotCapture.capture(root, this::showPageForCapture, outputDirectory, failure -> {
             if (failure != null) {
                 completion.accept(failure);
