@@ -71,7 +71,7 @@ class InstanceBackupServiceTest {
 
         Path archive = temporaryDirectory.resolve("shared-backup.zip");
         Path anotherWritersTemporary = temporaryDirectory.resolve(
-                "shared-backup.zip.backup-in-progress-other-writer");
+                "shared-backup.zip.backup-in-progress");
         Files.writeString(anotherWritersTemporary, "in-flight backup owned by another operation");
 
         InstanceBackupService.createBackup(instance, archive);
