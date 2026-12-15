@@ -157,7 +157,7 @@ public class InstanceManager {
             String loader,
             String loaderVersion
     ) throws IOException {
-        InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.PREPARING_INSTANCE, "Creating the instance directory and initial configuration.");
+        InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.PREPARING_INSTANCE, "Validating instance settings and reserving its directory.");
 
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException(
@@ -187,6 +187,8 @@ public class InstanceManager {
         String id = directory.getFileName().toString();
 
         try {
+            InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                    "Creating the installation recovery marker.");
             /*
              * Mark the instance as incomplete immediately. If Vanta crashes,
              * loses power, or is force-closed during installation, normal
@@ -195,10 +197,13 @@ public class InstanceManager {
             markInstallationStarted(directory);
 
             createDirectory(directory, "mods");
+            InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.PREPARING_INSTANCE, "Creating configuration and resource-pack folders.");
             createDirectory(directory, "config");
             createDirectory(directory, "resourcepacks");
+            InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.PREPARING_INSTANCE, "Creating shader-pack and world-save folders.");
             createDirectory(directory, "shaderpacks");
             createDirectory(directory, "saves");
+            InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.PREPARING_INSTANCE, "Creating logs, screenshots, and native-library folders.");
             createDirectory(directory, "logs");
             createDirectory(directory, "screenshots");
             createDirectory(directory, "natives");
@@ -212,8 +217,12 @@ public class InstanceManager {
                     directory
             );
 
+            InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                    "Writing instance metadata.");
             saveInstance(instance);
 
+            InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                    "Applying default memory, display, and Java settings.");
             InstanceSettings defaults = new InstanceSettings();
             defaults.setRamMb(LauncherSettings.getDefaultRamMb());
             defaults.setWidth(LauncherSettings.getDefaultWidth());
@@ -222,6 +231,8 @@ public class InstanceManager {
             defaults.setJavaPath(LauncherSettings.getDefaultJavaPath());
             defaults.setJavaArguments(LauncherSettings.getDefaultJavaArguments());
             saveSettings(instance, defaults);
+            InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                    "Instance structure and default settings are ready.");
 
             return instance;
         } catch (IOException | RuntimeException failure) {
