@@ -6,6 +6,7 @@ import dev.itsdropper.vanta.launcher.MinecraftLauncher;
 import dev.itsdropper.vanta.launcher.account.Account;
 import dev.itsdropper.vanta.launcher.model.Instance;
 import dev.itsdropper.vanta.launcher.diagnostics.AutomaticModCrashRecovery;
+import dev.itsdropper.vanta.launcher.diagnostics.ModBisectService;
 import dev.itsdropper.vanta.launcher.instance.MinecraftSecurityUpdateService;
 import dev.itsdropper.vanta.launcher.instance.MinecraftSecurityException;
 import dev.itsdropper.vanta.launcher.repair.CrashCaseRepository;
@@ -887,6 +888,7 @@ public class LaunchService {
                 AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
                 boolean automaticTest = false;
                 boolean crashIsolationApprovalRequested = false;
+                ModBisectService.QuickConflict quickConflictForApproval = null;
                 long recoveryGeneration;
 
                 synchronized (this) {
@@ -930,7 +932,14 @@ public class LaunchService {
                             } else if (!intentionalClose && exitCode != 0
                                     && AutomaticModCrashRecovery.isEligibleCrash(exitedInstance, diagnosticContext)) {
                                 LauncherSettings.CrashIsolationMode mode = LauncherSettings.getCrashIsolationMode();
-                                if (mode == LauncherSettings.CrashIsolationMode.ALWAYS_ALLOW) {
+                                if (mode != LauncherSettings.CrashIsolationMode.OFF) {
+                                    quickConflictForApproval = new ModBisectService()
+                                            .findUniqueManagedConflict(exitedInstance).orElse(null);
+                                }
+                                if (quickConflictForApproval != null) {
+                                    // Offer a single, metadata-proven incompatibility before starting a multi-launch search.
+                                    crashIsolationApprovalRequested = true;
+                                } else if (mode == LauncherSettings.CrashIsolationMode.ALWAYS_ALLOW) {
                                     if (AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
                                         recoveryResult = AutomaticModCrashRecovery.Result.NEXT_TEST;
                                     }
@@ -1008,23 +1017,32 @@ public class LaunchService {
 
                 if (crashIsolationApprovalRequested && exitedInstance != null) {
                     BiConsumer<Instance, Runnable> approvalHandler = crashIsolationApprovalHandler;
+                    ModBisectService.QuickConflict approvedQuickConflict = quickConflictForApproval;
                     if (approvalHandler != null) {
                         approvalHandler.accept(exitedInstance, () -> {
                             Thread approvedRecovery = new Thread(() -> {
                                 try {
                                     synchronized (this) {
                                         // A fresh user launch or shutdown while the prompt was open
-                                        // invalidates this approval; never isolate mods under a live JVM.
+                                        // invalidates this approval; never modify mods under a live JVM.
                                         if (recoveryGeneration != automaticRecoveryGeneration
                                                 || (minecraftProcess != null && minecraftProcess.isAlive())) {
                                             return;
                                         }
-                                        if (AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
+                                        if (approvedQuickConflict != null) {
+                                            new ModBisectService().disableManagedConflict(
+                                                    exitedInstance, approvedQuickConflict);
+                                            System.out.println("[Vanta Auto Repair] Disabled the confirmed incompatible mod "
+                                                    + approvedQuickConflict.declaringModId()
+                                                    + " while preserving its JAR as .DISABLED.");
+                                            launch(exitedInstance);
+                                        } else if (AutomaticModCrashRecovery.startForCrash(
+                                                exitedInstance, diagnosticContext)) {
                                             launch(exitedInstance);
                                         }
                                     }
                                 } catch (Exception approvalFailure) {
-                                    System.err.println("[Vanta Auto Repair] Approved mod isolation could not start: "
+                                    System.err.println("[Vanta Auto Repair] Approved quick repair/isolation could not start: "
                                             + approvalFailure.getClass().getSimpleName());
                                     try {
                                         AutomaticModCrashRecovery.cancel(exitedInstance);
