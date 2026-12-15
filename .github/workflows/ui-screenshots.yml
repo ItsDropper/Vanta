@@ -97,6 +97,19 @@ jobs:
                       raise SystemExit(f"{path.name}: expected 1440x900, got {width}x{height}")
           PY
 
+      - name: Dump Mojang feed entries
+        if: always()
+        run: |
+          curl -fsSL https://launchercontent.mojang.com/v2/javaPatchNotes.json -o /tmp/feed.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/feed.json'))
+          print("top-level keys:", list(d.keys()))
+          for i, e in enumerate(d['entries']):
+              img = e.get('image') or {}
+              print(i, e.get('type'), e.get('version'), '|', e.get('title'), '|', img.get('url'), '|', img.get('title'), '|', e.get('date', '')[:10])
+          PY
+
       - name: Print Mojang art diagnostic
         if: always()
         run: |
