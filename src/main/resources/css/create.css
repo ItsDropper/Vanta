@@ -63,7 +63,7 @@
 }
 
 .create-preview-meta {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 12px;
     -fx-text-fill: -fx-vantamuted;
 }
@@ -93,7 +93,7 @@
 /* ---- preset rows ---------------------------------------------------------- */
 
 .button.preset-choice-card .preset-choice-meta {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 11.5px;
     -fx-text-fill: -fx-vantamuted;
 }

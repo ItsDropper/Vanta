@@ -19,7 +19,7 @@
 }
 
 .badge-mono {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 11px;
 }
 
@@ -207,7 +207,7 @@
 }
 
 .stat-tile-hint {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 11px;
     -fx-text-fill: -fx-vantasubtle;
 }

@@ -398,3 +398,15 @@
     -fx-background-color: -fx-vantaaccent-a18;
     -fx-border-color: -fx-vantaaccent;
 }
+
+/* Collapsible "Advanced" blocks: a quiet text row instead of a boxed bar. */
+.settings-advanced-pane { -fx-box-border: transparent; -fx-background-color: transparent; }
+.settings-advanced-pane > .title {
+    -fx-background-color: transparent;
+    -fx-padding: 8 0;
+    -fx-text-fill: -fx-vantamuted;
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 13px;
+}
+.settings-advanced-pane > .title:hover { -fx-text-fill: -fx-vantatext; }
+.settings-advanced-pane > .content { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 4 0 0 0; }

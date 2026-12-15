@@ -137,14 +137,18 @@ public class LauncherView {
                 LauncherSettings.isAmbientSceneEnabled(),
                 LauncherSettings.isAnimationsEnabled() && !screenshotMode
         );
-        root.getChildren().add(backdrop);
+        // Solid midnight base: with the painted scene off, the version artwork and panels sit on this.
+        javafx.scene.layout.Region base = new javafx.scene.layout.Region();
+        base.getStyleClass().add("app-base");
+        base.setMouseTransparent(true);
+        backdrop.setVisible(LauncherSettings.isAmbientSceneEnabled() && !screenshotMode);
+        root.getChildren().addAll(base, backdrop);
 
         // The selected instance's release artwork sits over the painted scene (which stays as the fallback)
         // and under a scrim that keeps text readable while the picture stays visible through the panels.
         versionArt = dev.itsdropper.vanta.ui.kit.ArtPane.backdrop(
                 LauncherSettings.getBackdropVersion());
         versionArt.getStyleClass().add("version-backdrop");
-        versionArt.setVisible(!screenshotMode);
         javafx.scene.layout.Region versionScrim = new javafx.scene.layout.Region();
         versionScrim.getStyleClass().add("version-backdrop-scrim");
         versionScrim.setMouseTransparent(true);
@@ -1972,7 +1976,7 @@ public class LauncherView {
         backdrop.setEnabled(
                 LauncherSettings.isAmbientSceneEnabled(),
                 LauncherSettings.isAnimationsEnabled() && !screenshotMode
-        );
+        );        backdrop.setVisible(LauncherSettings.isAmbientSceneEnabled() && !screenshotMode);
     }
 
     // =============================================================

@@ -745,7 +745,13 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         });
 
         actions.getChildren().addAll(save, importButton, exportButton, savePalette, deleteButton);
-        managerBox.getChildren().addAll(heading, description, actions, buildThemeComponentEditor(themeBox));
+        // The per-component editor is a developer tool: keep it out of sight until asked for.
+        javafx.scene.control.TitledPane advanced = new javafx.scene.control.TitledPane(
+                "Advanced: component editor", buildThemeComponentEditor(themeBox));
+        advanced.setExpanded(false);
+        advanced.setAnimated(false);
+        advanced.getStyleClass().add("settings-advanced-pane");
+        managerBox.getChildren().addAll(heading, description, actions, advanced);
         return managerBox;
     }
 

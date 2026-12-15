@@ -53,7 +53,7 @@
 }
 
 .home-stat-value {
-    -fx-font-family: "JetBrains Mono Medium";
+    -fx-font-family: "Geist Medium";
     -fx-font-size: 15px;
     -fx-text-fill: -fx-vantatext;
 }
@@ -82,7 +82,7 @@
 }
 
 .home-tile-version {
-    -fx-font-family: "JetBrains Mono";
+    -fx-font-family: "Geist";
     -fx-font-size: 11px;
     -fx-text-fill: rgba(236, 234, 228, 0.72);
 }
