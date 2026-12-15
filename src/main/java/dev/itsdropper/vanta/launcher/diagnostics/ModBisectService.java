@@ -203,6 +203,10 @@ public final class ModBisectService {
         }
 
         Path mods = modsDirectory(instance).toAbsolutePath().normalize();
+        if (Files.isSymbolicLink(mods)
+                || !Files.isDirectory(mods, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("The instance mods directory is missing or unsafe.");
+        }
         Path source = mods.resolve(conflict.filename()).normalize();
         Path destination = mods.resolve(conflict.filename() + ".DISABLED").normalize();
         if (!source.startsWith(mods) || !destination.startsWith(mods)
@@ -216,8 +220,11 @@ public final class ModBisectService {
         // disabled file can never be overwritten.
         Files.move(source, destination);
         try {
-            InstalledModManager.renameByFilename(instance, conflict.filename(),
+            int updatedRecords = InstalledModManager.renameByFilename(instance, conflict.filename(),
                     conflict.filename() + ".DISABLED");
+            if (updatedRecords < 1) {
+                throw new IOException("The managed-mod registry changed before the disable operation completed.");
+            }
         } catch (IOException registryFailure) {
             try {
                 Files.move(destination, source);
