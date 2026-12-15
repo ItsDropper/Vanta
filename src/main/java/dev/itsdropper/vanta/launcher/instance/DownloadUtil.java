@@ -168,12 +168,13 @@ public class DownloadUtil {
                     throw new DownloadHttpException(response.statusCode(),
                             response.headers().firstValue("Retry-After").orElse(null));
                 }
-                if (expectedResponseHost != null) {
-                    validateFinalResponseUri(response.uri(), expectedResponseHost);
-                }
-
                 long declaredLength = response.headers().firstValueAsLong("Content-Length").orElse(-1L);
                 try (InputStream input = response.body()) {
+                    // Validate the final redirect target inside the body scope so a rejected
+                    // redirect still releases the response stream and its pooled connection.
+                    if (expectedResponseHost != null) {
+                        validateFinalResponseUri(response.uri(), expectedResponseHost);
+                    }
                     if (declaredLength > 0) validateJsonResponseSize(declaredLength);
                     byte[] json = input.readNBytes(MAX_JSON_RESPONSE_BYTES + 1);
                     validateJsonResponseSize(json.length);
