@@ -212,11 +212,9 @@ public final class ModBisectService {
             throw new IOException("The mod file is missing, unsafe, or already has a disabled copy.");
         }
 
-        try {
-            Files.move(source, destination, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-        } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
-            Files.move(source, destination);
-        }
+        // Same-directory rename; without REPLACE_EXISTING so a racing or pre-existing
+        // disabled file can never be overwritten.
+        Files.move(source, destination);
         try {
             InstalledModManager.renameByFilename(instance, conflict.filename(),
                     conflict.filename() + ".DISABLED");
