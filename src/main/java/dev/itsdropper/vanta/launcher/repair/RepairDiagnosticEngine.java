@@ -83,6 +83,13 @@ public final class RepairDiagnosticEngine {
                     Pattern.CASE_INSENSITIVE
             );
 
+    private static final Pattern MOD_CONFLICT =
+            Pattern.compile(
+                    "(mod .{1,100} (?:is )?(?:incompatible with|conflicts with) .{1,100}|"
+                            + "incompatible mod(?:s)? detected|mod incompatibility)",
+                    Pattern.CASE_INSENSITIVE
+            );
+
     private static final Pattern DUPLICATE_MOD =
             Pattern.compile(
                     "(duplicate mod(?: id)?|duplicate mods? found|mod id .{0,100} already exists|duplicate entry: .+\\.jar)",
@@ -640,6 +647,22 @@ public final class RepairDiagnosticEngine {
                             "Identify the mod named in the mixin stack trace.",
                             "Check compatibility with the exact Minecraft, loader and dependency versions.",
                             "Disable or replace only the confirmed incompatible mod; preserve worlds and configuration."
+                    )
+            ));
+        }
+
+        if (MOD_CONFLICT.matcher(text).find()) {
+            diagnoses.add(new RepairDiagnosis(
+                    FailureCategory.MOD_CONFLICT,
+                    RepairConfidence.AMBIGUOUS,
+                    "Mod incompatibility detected",
+                    "A mod reported that it cannot run with another installed mod.",
+                    findEvidence(output, "incompatible with", "conflicts with",
+                            "incompatible mod", "mod incompatibility"),
+                    List.of(
+                            "Inspect both mods' declared compatibility metadata.",
+                            "If one exact managed mod declares the incompatibility, offer to disable it.",
+                            "Otherwise use controlled isolation rather than guessing which mod to disable."
                     )
             ));
         }
