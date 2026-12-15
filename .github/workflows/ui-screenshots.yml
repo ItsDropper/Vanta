@@ -51,7 +51,7 @@ jobs:
           screenshots=(build/ui-screenshots/[0-9][0-9]-*.png)
           test "${#screenshots[@]}" -eq 13
           test -s build/ui-screenshots/index.md
-          grep -qx 'Winter Alya' build/ui-screenshots/capture-theme.txt
+          grep -qx 'Vanta' build/ui-screenshots/capture-theme.txt
           grep -qx 'Accent: #0F6BFF' build/ui-screenshots/capture-theme.txt
           test -s build/ui-screenshots/overview.png
 
