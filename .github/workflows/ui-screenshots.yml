@@ -97,6 +97,14 @@ jobs:
                       raise SystemExit(f"{path.name}: expected 1440x900, got {width}x{height}")
           PY
 
+      - name: Print Mojang art diagnostic
+        if: always()
+        run: |
+          for f in build/ui-screenshots/mojang-art.txt build/ui-screenshots/*/mojang-art.txt; do
+            [ -f "$f" ] && { echo "== $f"; cat "$f"; }
+          done
+          true
+
       - name: Publish screenshots and capture diagnostics
         if: always()
         uses: actions/upload-artifact@v4
