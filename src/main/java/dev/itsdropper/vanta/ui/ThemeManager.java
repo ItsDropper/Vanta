@@ -494,9 +494,20 @@ public final class ThemeManager {
                 "-fx-vantaglassinset: " + glassInset + ";" +
                 // Set the root's actual Paint property directly. JavaFX does
                 // not reliably type custom inline lookup properties as Paint.
-                "-fx-background-color: " + (glassEnabled ? glassWindow : background) + ";"
+                "-fx-background-color: " + frameBackground(node, glassEnabled, glassWindow, background) + ";"
         );
         applyComponentStylesRecursively(node);
+    }
+
+    /**
+     * The launcher frame is see-through in glass mode so the selected version's artwork shows behind every page;
+     * the window root and non-glass themes keep their solid or tinted colour.
+     */
+    private static String frameBackground(Node node, boolean glassEnabled, String glassWindow, String background) {
+        if (glassEnabled && node.getStyleClass().contains("launcher")) {
+            return "transparent";
+        }
+        return glassEnabled ? glassWindow : background;
     }
 
     private static void toggleStyleClass(Node node, String styleClass, boolean enabled) {
