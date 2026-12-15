@@ -32,7 +32,7 @@ import java.util.function.Consumer;
 
 /** Captures all top-level sidebar destinations from a running JavaFX scene. */
 public final class SidebarScreenshotCapture {
-    private static final double PAGE_SETTLE_MILLIS = 1600.0;
+    private static final double PAGE_SETTLE_MILLIS = 600.0;
     private static final int OVERVIEW_COLUMNS = 3;
     private static final int THUMBNAIL_WIDTH = 480;
     private static final int THUMBNAIL_HEIGHT = 300;

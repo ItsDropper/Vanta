@@ -690,7 +690,7 @@ public class LauncherView {
                     StringBuilder report = new StringBuilder();
                     try {
                         java.util.Map<String, String> art = dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.all()
-                                .get(25, java.util.concurrent.TimeUnit.SECONDS);
+                                .get(10, java.util.concurrent.TimeUnit.SECONDS);
                         report.append(dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.diagnostic()).append('\n');
                         for (String version : new String[]{"1.21.11", "1.21.4", "1.8.9"}) {
                             report.append(version).append(" -> ").append(art.get(version)).append('\n');
@@ -727,7 +727,7 @@ public class LauncherView {
                                             dev.itsdropper.vanta.ui.components.RemoteImage.Shape.ROUNDED,
                                             image -> { loadedOk.incrementAndGet(); loaded.countDown(); }, loaded::countDown));
                         }
-                        loaded.await(25, java.util.concurrent.TimeUnit.SECONDS);
+                        loaded.await(10, java.util.concurrent.TimeUnit.SECONDS);
                         report.append("RemoteImage loaded ").append(loadedOk.get()).append(" of 2\n");
                     } catch (Throwable failure) {
                         report.append("art preload failed: ").append(failure).append('\n');
