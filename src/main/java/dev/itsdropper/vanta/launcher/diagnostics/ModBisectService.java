@@ -129,6 +129,112 @@ public final class ModBisectService {
         return Optional.of(ModBisectSession.create(modsDirectory(instance), candidates, renamerFor(instance)));
     }
 
+    /** A single metadata-declared incompatibility involving a Vanta-managed mod. */
+    public record QuickConflict(String declaringModId, String incompatibleModId, String filename) {
+    }
+
+    /**
+     * Finds one unambiguous, wildcard-version incompatibility declared by an installed mod.
+     * Only the declaring JAR is offered for disabling, and only when its identity still
+     * matches Vanta's installed-mod registry. Ambiguous or manually installed candidates
+     * are deliberately left for the normal diagnostic/bisect flow.
+     */
+    public Optional<QuickConflict> findUniqueManagedConflict(Instance instance) throws IOException {
+        if (instance == null || instance.getDirectory() == null) return Optional.empty();
+
+        List<InstalledMod> installed = scanner.scan(instance);
+        Map<String, List<InstalledMod>> byId = new HashMap<>();
+        for (InstalledMod mod : installed) {
+            if (mod != null && mod.getModId() != null) {
+                byId.computeIfAbsent(mod.getModId().toLowerCase(Locale.ROOT), ignored -> new ArrayList<>())
+                        .add(mod);
+            }
+        }
+
+        List<QuickConflict> conflicts = new ArrayList<>();
+        for (InstalledMod declaring : installed) {
+            if (declaring == null || declaring.getModId() == null || declaring.getFilename() == null
+                    || declaring.getBreaks() == null) continue;
+            for (DependencyRequirement broken : declaring.getBreaks()) {
+                if (broken == null || broken.getModId() == null
+                        || !"*".equals(broken.getVersionConstraint())) continue;
+                for (InstalledMod incompatible : byId.getOrDefault(
+                        broken.getModId().toLowerCase(Locale.ROOT), List.of())) {
+                    if (incompatible.getFilename().equals(declaring.getFilename())) continue;
+                    conflicts.add(new QuickConflict(declaring.getModId(), incompatible.getModId(),
+                            declaring.getFilename()));
+                }
+            }
+        }
+
+        if (conflicts.size() != 1) return Optional.empty();
+        QuickConflict conflict = conflicts.get(0);
+        boolean stillManaged = false;
+        Path mods = modsDirectory(instance);
+        for (dev.itsdropper.vanta.launcher.instance.InstalledModRecord record
+                : InstalledModManager.load(instance)) {
+            if (conflict.filename().equals(record.getFilename())
+                    && record.getModId() != null
+                    && record.getModId().equalsIgnoreCase(conflict.declaringModId())) {
+                Path jar = mods.resolve(conflict.filename());
+                InstalledMod metadata = scanner.scanFile(jar);
+                stillManaged = metadata != null
+                        && record.getVersion() != null
+                        && record.getVersion().equals(metadata.getVersion())
+                        && record.getModId().equalsIgnoreCase(metadata.getModId());
+                break;
+            }
+        }
+        return stillManaged ? Optional.of(conflict) : Optional.empty();
+    }
+
+    /**
+     * Disables the exact managed JAR from a previously confirmed quick diagnosis.
+     * The file is preserved as .DISABLED; registry changes are rolled back if they fail.
+     */
+    public void disableManagedConflict(Instance instance, QuickConflict conflict) throws IOException {
+        if (instance == null || instance.getDirectory() == null || conflict == null) {
+            throw new IllegalArgumentException("A valid instance and conflict are required.");
+        }
+        QuickConflict current = findUniqueManagedConflict(instance).orElseThrow(
+                () -> new IOException("The incompatibility is no longer uniquely verified."));
+        if (!current.equals(conflict)) {
+            throw new IOException("The mod metadata changed after the repair was approved.");
+        }
+
+        Path mods = modsDirectory(instance).toAbsolutePath().normalize();
+        if (Files.isSymbolicLink(mods)
+                || !Files.isDirectory(mods, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("The instance mods directory is missing or unsafe.");
+        }
+        Path source = mods.resolve(conflict.filename()).normalize();
+        Path destination = mods.resolve(conflict.filename() + ".DISABLED").normalize();
+        if (!source.startsWith(mods) || !destination.startsWith(mods)
+                || Files.isSymbolicLink(source)
+                || !Files.isRegularFile(source, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                || Files.exists(destination, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("The mod file is missing, unsafe, or already has a disabled copy.");
+        }
+
+        // Same-directory rename; without REPLACE_EXISTING so a racing or pre-existing
+        // disabled file can never be overwritten.
+        Files.move(source, destination);
+        try {
+            int updatedRecords = InstalledModManager.renameByFilename(instance, conflict.filename(),
+                    conflict.filename() + ".DISABLED");
+            if (updatedRecords < 1) {
+                throw new IOException("The managed-mod registry changed before the disable operation completed.");
+            }
+        } catch (IOException registryFailure) {
+            try {
+                Files.move(destination, source);
+            } catch (IOException rollbackFailure) {
+                registryFailure.addSuppressed(rollbackFailure);
+            }
+            throw registryFailure;
+        }
+    }
+
     private static ModBisectSession.Renamer renamerFor(Instance instance) {
         return (from, to) -> InstalledModManager.renameByFilename(instance, from, to);
     }

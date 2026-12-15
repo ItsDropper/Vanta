@@ -43,11 +43,12 @@ public final class AutomaticModCrashRecovery {
                 || isActive(instance) || ModBisectService.hasSavedSearch(instance)) {
             return false;
         }
-        FailureCategory primaryCategory = RepairDiagnosticEngine.diagnose(evidence).stream()
+        return RepairDiagnosticEngine.diagnose(evidence).stream()
                 .map(diagnosis -> diagnosis.category())
-                .findFirst().orElse(FailureCategory.UNKNOWN);
-        return primaryCategory == FailureCategory.MOD_CRASH
-                || primaryCategory == FailureCategory.MOD_MIXIN_FAILURE;
+                .anyMatch(category -> category == FailureCategory.MOD_CRASH
+                        || category == FailureCategory.MOD_MIXIN_FAILURE
+                        || category == FailureCategory.MOD_CONFLICT
+                        || category == FailureCategory.DUPLICATE_MOD);
     }
 
     /**
@@ -60,11 +61,12 @@ public final class AutomaticModCrashRecovery {
             return false;
         }
         String fingerprint = CrashCaseRepository.fingerprint(CrashCaseRepository.sanitize(evidence));
-        FailureCategory primaryCategory = RepairDiagnosticEngine.diagnose(evidence).stream()
+        boolean modCrash = RepairDiagnosticEngine.diagnose(evidence).stream()
                 .map(diagnosis -> diagnosis.category())
-                .findFirst().orElse(FailureCategory.UNKNOWN);
-        boolean modCrash = primaryCategory == FailureCategory.MOD_CRASH
-                || primaryCategory == FailureCategory.MOD_MIXIN_FAILURE;
+                .anyMatch(category -> category == FailureCategory.MOD_CRASH
+                        || category == FailureCategory.MOD_MIXIN_FAILURE
+                        || category == FailureCategory.MOD_CONFLICT
+                        || category == FailureCategory.DUPLICATE_MOD);
         Path marker = markerFor(instance);
         Path lastAttempt = lastAttemptFor(instance);
         if (!modCrash || isActive(instance) || ModBisectService.hasSavedSearch(instance)
@@ -155,13 +157,13 @@ public final class AutomaticModCrashRecovery {
         }
 
         if (exitCode != 0 && !successfulStartup) {
-            FailureCategory primaryCategory = diagnosticEvidence == null
-                    ? FailureCategory.UNKNOWN
-                    : RepairDiagnosticEngine.diagnose(diagnosticEvidence).stream()
+            boolean sameModCrash = diagnosticEvidence != null
+                    && RepairDiagnosticEngine.diagnose(diagnosticEvidence).stream()
                     .map(diagnosis -> diagnosis.category())
-                    .findFirst().orElse(FailureCategory.UNKNOWN);
-            boolean sameModCrash = primaryCategory == FailureCategory.MOD_CRASH
-                    || primaryCategory == FailureCategory.MOD_MIXIN_FAILURE;
+                    .anyMatch(category -> category == FailureCategory.MOD_CRASH
+                            || category == FailureCategory.MOD_MIXIN_FAILURE
+                            || category == FailureCategory.MOD_CONFLICT
+                            || category == FailureCategory.DUPLICATE_MOD);
             if (!sameModCrash) {
                 session.get().stop();
                 Files.deleteIfExists(markerFor(instance));

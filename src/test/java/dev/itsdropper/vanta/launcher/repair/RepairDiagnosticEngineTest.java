@@ -24,6 +24,14 @@ class RepairDiagnosticEngineTest {
     }
 
     @Test
+    void diagnosesExplicitModIncompatibilities() {
+        assertCategory("Mod examplemod is incompatible with another installed mod",
+                FailureCategory.MOD_CONFLICT);
+        assertCategory("Mod examplemod conflicts with exampleapi",
+                FailureCategory.MOD_CONFLICT);
+    }
+
+    @Test
     void diagnosesDuplicateMods() {
         assertCategory("Duplicate mod ID found: examplemod", FailureCategory.DUPLICATE_MOD);
     }
