@@ -17,14 +17,14 @@ public final class ResponsiveLayout {
 
     /** Horizontal page gutter for a given page width; shared by every top-level page. */
     public static double gutter(double width) {
-        return width < 600 ? 16 : width < 900 ? 20 : 28;
+        return width < 600 ? 16 : width < 900 ? 24 : width < 1200 ? 36 : 48;
     }
 
     public static void bindPagePadding(Region region) {
         region.paddingProperty().bind(Bindings.createObjectBinding(() -> {
             double width = region.getWidth();
-            double horizontal = width < 600 ? 16 : width < 900 ? 20 : 28;
-            double vertical = width < 600 ? 16 : 24;
+            double horizontal = gutter(width);
+            double vertical = width < 600 ? 16 : 28;
             return new Insets(vertical, horizontal, vertical, horizontal);
         }, region.widthProperty()));
     }
