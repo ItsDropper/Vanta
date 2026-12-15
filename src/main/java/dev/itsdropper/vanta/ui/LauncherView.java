@@ -206,14 +206,34 @@ public class LauncherView {
                 new MultiLaunchService(
                         accountService
                 );
-        launchService.setCrashIsolationApprovalHandler((instance, approve) ->
-                notifications.confirm(
-                        "Allow automatic mod isolation?",
-                        "Possible mod crash in " + instance.getName()
-                                + ". Allow controlled isolation tests? No mod files will be deleted.",
-                        "Allow isolation",
-                        approve
-                ));
+        launchService.setCrashIsolationApprovalHandler((instance, approve) -> {
+            try {
+                var conflict = new dev.itsdropper.vanta.launcher.diagnostics.ModBisectService()
+                        .findUniqueManagedConflict(instance);
+                if (conflict.isPresent()) {
+                    var candidate = conflict.get();
+                    notifications.confirm(
+                            "Incompatible mods detected",
+                            candidate.declaringModId() + " declares an incompatibility with "
+                                    + candidate.incompatibleModId() + ". Disable "
+                                    + candidate.declaringModId() + " and retry? Its JAR will be preserved as .DISABLED.",
+                            "Disable mod",
+                            approve
+                    );
+                    return;
+                }
+            } catch (Exception diagnosisFailure) {
+                System.err.println("[Vanta Auto Repair] Quick incompatibility check failed: "
+                        + diagnosisFailure.getClass().getSimpleName());
+            }
+            notifications.confirm(
+                    "Allow automatic mod isolation?",
+                    "Possible mod crash in " + instance.getName()
+                            + ". Allow controlled isolation tests? Mod files will be preserved.",
+                    "Allow isolation",
+                    approve
+            );
+        });
 
         environmentGuardianService = new EnvironmentGuardianService(launchService);
 
