@@ -690,29 +690,10 @@ public class LauncherView {
                     StringBuilder report = new StringBuilder();
                     try {
                         java.util.Map<String, String> art = dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.all()
-                                .get(10, java.util.concurrent.TimeUnit.SECONDS);
+                                .get(6, java.util.concurrent.TimeUnit.SECONDS);
                         report.append(dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.diagnostic()).append('\n');
                         for (String version : new String[]{"1.21.11", "1.21.4", "1.8.9"}) {
                             report.append(version).append(" -> ").append(art.get(version)).append('\n');
-                        }
-                        String probeUrl = art.get("1.21.11");
-                        if (probeUrl != null) {
-                            try {
-                                java.net.http.HttpResponse<byte[]> probe = java.net.http.HttpClient.newHttpClient().send(
-                                        java.net.http.HttpRequest.newBuilder(java.net.URI.create(probeUrl))
-                                                .header("User-Agent", "VantaLauncher/1.0").GET().build(),
-                                        java.net.http.HttpResponse.BodyHandlers.ofByteArray());
-                                report.append("probe HTTP ").append(probe.statusCode()).append(", ")
-                                        .append(probe.headers().firstValue("content-type").orElse("?")).append(", ")
-                                        .append(probe.body().length).append(" bytes\n");
-                                java.awt.image.BufferedImage decoded = javax.imageio.ImageIO.read(
-                                        new java.io.ByteArrayInputStream(probe.body()));
-                                report.append("probe decode: ")
-                                        .append(decoded == null ? "null (no reader)" : decoded.getWidth() + "x" + decoded.getHeight())
-                                        .append('\n');
-                            } catch (Throwable probeFailure) {
-                                report.append("probe failed: ").append(probeFailure).append('\n');
-                            }
                         }
                         java.util.concurrent.CountDownLatch loaded = new java.util.concurrent.CountDownLatch(2);
                         java.util.concurrent.atomic.AtomicInteger loadedOk = new java.util.concurrent.atomic.AtomicInteger();
@@ -727,7 +708,7 @@ public class LauncherView {
                                             dev.itsdropper.vanta.ui.components.RemoteImage.Shape.ROUNDED,
                                             image -> { loadedOk.incrementAndGet(); loaded.countDown(); }, loaded::countDown));
                         }
-                        loaded.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                        loaded.await(6, java.util.concurrent.TimeUnit.SECONDS);
                         report.append("RemoteImage loaded ").append(loadedOk.get()).append(" of 2\n");
                     } catch (Throwable failure) {
                         report.append("art preload failed: ").append(failure).append('\n');
@@ -740,7 +721,8 @@ public class LauncherView {
                     }
                     return null;
                 })
-                .thenRun(() -> javafx.application.Platform.runLater(() -> runUiCapture(outputDirectory, completion)));
+                .orTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .whenComplete((ignored, failure) -> javafx.application.Platform.runLater(() -> runUiCapture(outputDirectory, completion)));
     }
 
     private void runUiCapture(Path outputDirectory, Consumer<Throwable> completion) {
