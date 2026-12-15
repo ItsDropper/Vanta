@@ -248,58 +248,54 @@ public class InstanceCard extends StackPane {
     // ================================================================ layouts
 
     private void buildGrid(StackPane iconPlate) {
-        CoverArt cover = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion()).rounded(8);
+        CoverArt cover = new CoverArt(instance.getName(), instance.getLoader())
+                .release(instance.getMinecraftVersion()).rounded(18);
         cover.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
 
-        HBox topActions = new HBox(6, settingsButton, menuButton);
-        topActions.setAlignment(Pos.TOP_RIGHT);
-        topActions.setPickOnBounds(false);
-        StackPane.setAlignment(topActions, Pos.TOP_RIGHT);
-        StackPane.setMargin(topActions, new Insets(8));
-
-        HBox topLeft = new HBox(6, iconPlate, statusBadge);
+        // Art-led card: the picture is the card. Loader pill top-left, name and version bottom-left,
+        // actions appear on hover so the picture stays clean.
+        HBox topLeft = new HBox(6, loaderBadge, statusBadge);
         topLeft.setAlignment(Pos.TOP_LEFT);
         topLeft.setPickOnBounds(false);
         topLeft.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         StackPane.setAlignment(topLeft, Pos.TOP_LEFT);
-        StackPane.setMargin(topLeft, new Insets(10));
+        StackPane.setMargin(topLeft, new Insets(14));
+
+        HBox topActions = new HBox(6, settingsButton, menuButton);
+        topActions.setAlignment(Pos.TOP_RIGHT);
+        topActions.setPickOnBounds(false);
+        topActions.getStyleClass().add("instance-card-hover-actions");
+        StackPane.setAlignment(topActions, Pos.TOP_RIGHT);
+        StackPane.setMargin(topActions, new Insets(12));
 
         Region shade = new Region();
-        shade.getStyleClass().add("home-tile-shade");
+        shade.getStyleClass().add("instance-card-shade");
         shade.setMouseTransparent(true);
-        shade.setMaxHeight(96);
+        shade.setMaxHeight(150);
         StackPane.setAlignment(shade, Pos.BOTTOM_CENTER);
 
         nameLabel.getStyleClass().add("instance-card-art-name");
         nameLabel.setMouseTransparent(true);
-        StackPane.setAlignment(nameLabel, Pos.BOTTOM_LEFT);
-        StackPane.setMargin(nameLabel, new Insets(0, 12, 12, 14));
+        versionBadge.getStyleClass().add("instance-card-art-version");
+        versionBadge.setMouseTransparent(true);
+        VBox titles = new VBox(2, nameLabel, versionBadge);
+        titles.setAlignment(Pos.BOTTOM_LEFT);
+        titles.setMouseTransparent(true);
+        titles.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        StackPane.setAlignment(titles, Pos.BOTTOM_LEFT);
+        StackPane.setMargin(titles, new Insets(0, 16, 16, 18));
 
-        StackPane.setAlignment(playButton, Pos.CENTER);
+        playButton.getStyleClass().add("instance-card-play");
+        StackPane.setAlignment(playButton, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(playButton, new Insets(0, 14, 14, 0));
 
-        StackPane art = new StackPane(cover, shade, topLeft, topActions, nameLabel, playButton);
+        StackPane art = new StackPane(cover, shade, topLeft, topActions, titles, playButton);
         art.getStyleClass().add("instance-card-art");
-        art.setMinHeight(150);
-        art.setPrefHeight(150);
-        art.setMaxHeight(150);
-        nameLabel.maxWidthProperty().bind(art.widthProperty().subtract(28));
-
-        HBox badges = new HBox(6, loaderBadge, versionBadge);
-        badges.setAlignment(Pos.CENTER_LEFT);
-
-        Region fill = new Region();
-        HBox.setHgrow(fill, Priority.ALWAYS);
-        HBox meta = new HBox(8, badges, fill, playtimeLabel);
-        meta.setAlignment(Pos.CENTER_LEFT);
-
-        VBox body = new VBox(8, meta);
-        body.setPadding(new Insets(10, 6, 6, 6));
-
-        VBox column = new VBox(art, body);
-        column.setPadding(new Insets(6));
-        getChildren().add(column);
-
-        reveal(topActions, playButton);
+        art.setMinHeight(228);
+        art.setPrefHeight(228);
+        art.setMaxHeight(228);
+        nameLabel.maxWidthProperty().bind(art.widthProperty().subtract(150));
+        getChildren().add(art);
     }
 
     private void buildList() {

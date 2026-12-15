@@ -222,8 +222,61 @@
 
 .instance-card-art-name {
     -fx-font-family: "Poppins SemiBold";
-    -fx-font-size: 16px;
+    -fx-font-size: 26px;
     -fx-text-fill: white;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 10, 0.2, 0, 2);
+}
+
+.instance-card-art-version,
+.instance-card-art-version .label {
+    -fx-background-color: transparent;
+    -fx-text-fill: rgba(255, 255, 255, 0.78);
+    -fx-font-size: 13px;
+    -fx-padding: 0;
+}
+
+.instance-card-shade {
+    -fx-background-color: linear-gradient(to top, rgba(4, 6, 10, 0.78), transparent);
+    -fx-background-radius: 0 0 18 18;
+}
+
+.instance-card-hover-actions {
+    -fx-opacity: 0;
+}
+
+.instance-card:hover .instance-card-hover-actions,
+.instance-card:focused .instance-card-hover-actions {
+    -fx-opacity: 1;
+}
+
+.instance-card-play {
+    -fx-background-radius: 999;
+    -fx-padding: 0 16 0 14;
+    -fx-opacity: 0.0;
+}
+
+.instance-card:hover .instance-card-play,
+.instance-card:focused .instance-card-play,
+.instance-card:selected .instance-card-play,
+.instance-card-live .instance-card-play {
+    -fx-opacity: 1;
+}
+
+/* Art-led grid card: no panel behind the picture, the selected one carries an accent ring. */
+.instance-card-grid {
+    -fx-background-color: -fx-v-hair;
+    -fx-background-insets: 0;
+    -fx-background-radius: 19;
+    -fx-padding: 1;
+}
+
+.instance-card-grid:hover {
+    -fx-background-color: -fx-vantaaccent-a55;
+}
+
+.instance-card-grid:selected {
+    -fx-background-color: -fx-vantaaccent;
+    -fx-effect: dropshadow(gaussian, -fx-vantaaccent-a30, 22, 0.0, 0, 6);
 }
 
 .instance-card:selected {
@@ -231,14 +284,18 @@
 }
 
 .instance-detail {
-    -fx-background-color: -fx-v-hair-strong, -fx-v-card, linear-gradient(to bottom, -fx-v-gloss, transparent 55%);
-    -fx-background-insets: 0, 1, 1;
-    -fx-background-radius: 14, 13, 13;
+    -fx-background-color: -fx-v-hair, -fx-v-card;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 20, 19;
+}
+
+.instance-detail-tags {
+    -fx-padding: 0;
 }
 
 .instance-detail-name {
     -fx-font-family: "Poppins SemiBold";
-    -fx-font-size: 20px;
+    -fx-font-size: 28px;
     -fx-text-fill: -fx-vantatext;
 }
 

@@ -84,7 +84,7 @@ public class InstancesView extends VBox {
     private static final String SORT_LOADER = "Loader";
 
     private static final double GRID_GAP = 16;
-    private static final double GRID_MIN_CARD = 236;
+    private static final double GRID_MIN_CARD = 300;
     private static final int INSTANCE_PAGE_SIZE = 48;
 
     private static final String ALL_INSTANCES = "All instances";

@@ -24,7 +24,7 @@ import java.util.Locale;
 /** Persistent side panel showing the selected instance with one large action. */
 final class InstanceDetailPanel extends VBox {
 
-    static final double WIDTH = 300;
+    static final double WIDTH = 360;
 
     private final Runnable onPlay;
     private final Runnable onSettings;
@@ -48,7 +48,7 @@ final class InstanceDetailPanel extends VBox {
         setPadding(new Insets(14));
 
         CoverArt art = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion())
-                .rounded(10).sized(WIDTH - 28, 150);
+                .rounded(14).sized(WIDTH - 28, 210);
         StackPane artBox = new StackPane(art);
         artBox.setMaxWidth(WIDTH - 28);
 
@@ -79,14 +79,19 @@ final class InstanceDetailPanel extends VBox {
         playButton.setOnAction(event -> onPlay.run());
         setLaunchState(launchState);
 
-        Button settings = new Button("Instance settings");
+        Button settings = new Button("Manage");
         settings.getStyleClass().add("vanta-button-secondary");
-        settings.setMaxWidth(Double.MAX_VALUE);
+        settings.setMinHeight(46);
+        settings.setPrefHeight(46);
         settings.setOnAction(event -> onSettings.run());
+
+        HBox actions = new HBox(10, playButton, settings);
+        HBox.setHgrow(playButton, Priority.ALWAYS);
+        playButton.setMaxWidth(Double.MAX_VALUE);
 
         VBox spacer = new VBox();
         VBox.setVgrow(spacer, Priority.ALWAYS);
-        getChildren().addAll(artBox, name, badges, facts, spacer, playButton, settings);
+        getChildren().addAll(artBox, name, badges, facts, spacer, actions);
     }
 
     void setLaunchState(LaunchService.LaunchState state) {
