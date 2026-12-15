@@ -34,7 +34,7 @@
 
 .home-hero-name {
     -fx-font-family: "Poppins SemiBold";
-    -fx-font-size: 46px;
+    -fx-font-size: 64px;
     -fx-text-fill: white;
 }
 
@@ -76,8 +76,8 @@
 }
 
 .home-tile-name {
-    -fx-font-family: "Geist SemiBold";
-    -fx-font-size: 15px;
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 20px;
     -fx-text-fill: white;
 }
 

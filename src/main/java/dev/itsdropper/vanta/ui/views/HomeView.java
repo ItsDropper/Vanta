@@ -192,7 +192,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     }
 
     private VBox createRecentInstancesSection() {
-        recentList = new dev.itsdropper.vanta.ui.kit.CardGrid(16, 250, 4);
+        recentList = new dev.itsdropper.vanta.ui.kit.CardGrid(18, 300, 4);
         recentList.setMinHeight(0);
         recentList.getStyleClass().add("home-tiles");
 
@@ -250,9 +250,31 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         recentServersList.getChildren().clear();
         recentServersStatus.setText(Localization.text("home.previewRecentServers"));
 
-        // Same actionable first-run state a real empty library shows; screenshot
-        // mode must not invent a Minecraft installation.
-        featuredContainer.getChildren().setAll(createFirstInstanceCard());
+        // Sample library so the screenshot shows the populated layout. Nothing is written or launched.
+        try {
+            List<Instance> samples = List.of(
+                    new Instance("preview-vanta", "Vanta Client", "1.21.11", "fabric", "0.18.1",
+                            java.nio.file.Path.of("preview", "vanta-client")),
+                    new Instance("preview-survival", "Survival", "1.21.4", "fabric", "0.16.9",
+                            java.nio.file.Path.of("preview", "survival")),
+                    new Instance("preview-pvp", "PvP", "1.8.9", "forge", "11.15.1",
+                            java.nio.file.Path.of("preview", "pvp")));
+            recentTiles.clear();
+            recentPlayButtons.clear();
+            recentTileInstances.clear();
+            for (Instance instance : samples) {
+                Node tile = createRecentTile(instance);
+                recentTiles.put(instance.getId(), tile);
+                recentList.getChildren().add(tile);
+            }
+            recentList.getChildren().add(createNewTile());
+            recentStatus.setText("");
+            recentStatus.setVisible(false);
+            recentStatus.setManaged(false);
+            selectFeatured(samples.get(0));
+        } catch (RuntimeException ex) {
+            featuredContainer.getChildren().setAll(createFirstInstanceCard());
+        }
     }
 
     public void onShown() {
@@ -483,9 +505,9 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         box.setAlignment(Pos.CENTER);
         StackPane tile = new StackPane(box);
         tile.getStyleClass().addAll("home-tile", "home-tile-new");
-        tile.setMinSize(264, 176);
-        tile.setPrefSize(264, 176);
-        tile.setMaxSize(264, 176);
+        tile.setMinSize(300, 210);
+        tile.setPrefSize(300, 210);
+        tile.setMaxSize(300, 210);
         tile.setFocusTraversable(true);
         tile.setAccessibleRole(AccessibleRole.BUTTON);
         tile.setAccessibleText(Localization.text("home.createInstanceAccessible"));
@@ -514,7 +536,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         name.getStyleClass().add("home-hero-name");
         name.setWrapText(true);
         name.setMinWidth(0);
-        name.setMaxHeight(64);
+        name.setMaxHeight(84);
 
         Label playtime = new Label(playtimeText(instance));
         playtime.getStyleClass().add("home-stat-value");
@@ -606,19 +628,19 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
 
     private StackPane createRecentTile(Instance instance) {
         CoverArt art = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion()).rounded(12);
-        art.setMinSize(0, 176);
-        art.setPrefSize(264, 176);
-        art.setMaxSize(Double.MAX_VALUE, 176);
+        art.setMinSize(0, 210);
+        art.setPrefSize(300, 210);
+        art.setMaxSize(Double.MAX_VALUE, 210);
 
         Region shade = new Region();
         shade.getStyleClass().add("home-tile-shade");
         shade.setMouseTransparent(true);
-        shade.setMaxHeight(84);
+        shade.setMaxHeight(110);
 
         Label name = new Label(instance.getName());
         name.getStyleClass().add("home-tile-name");
         name.setTextOverrun(OverrunStyle.ELLIPSIS);
-        name.setMaxWidth(232);
+        name.setMaxWidth(268);
         Label version = new Label(instance.getMinecraftVersion());
         version.getStyleClass().add("home-tile-version");
         VBox caption = new VBox(1, name, version);
@@ -641,9 +663,9 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
 
         StackPane tile = new StackPane(art, shade, caption, play, ring);
         tile.getStyleClass().add("home-tile");
-        tile.setMinSize(264, 176);
-        tile.setPrefSize(264, 176);
-        tile.setMaxSize(264, 176);
+        tile.setMinSize(300, 210);
+        tile.setPrefSize(300, 210);
+        tile.setMaxSize(300, 210);
         StackPane.setAlignment(shade, Pos.BOTTOM_CENTER);
         StackPane.setAlignment(caption, Pos.BOTTOM_LEFT);
         StackPane.setAlignment(play, Pos.TOP_RIGHT);
