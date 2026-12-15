@@ -43,11 +43,24 @@ public final class AutomaticModCrashRecovery {
                 || isActive(instance) || ModBisectService.hasSavedSearch(instance)) {
             return false;
         }
-        FailureCategory primaryCategory = RepairDiagnosticEngine.diagnose(evidence).stream()
-                .map(diagnosis -> diagnosis.category())
-                .findFirst().orElse(FailureCategory.UNKNOWN);
-        return primaryCategory == FailureCategory.MOD_CRASH
-                || primaryCategory == FailureCategory.MOD_MIXIN_FAILURE;
+        return shouldBisect(evidence);
+    }
+
+    /**
+     * Prefer deterministic dependency, incompatibility, and duplicate-mod handling
+     * over a multi-launch bisect. A report can contain several diagnoses, so do
+     * not inspect only the first classifier result.
+     */
+    private static boolean shouldBisect(String evidence) {
+        var diagnoses = RepairDiagnosticEngine.diagnose(evidence);
+        boolean identifiesModRuntimeFailure = diagnoses.stream().anyMatch(diagnosis ->
+                diagnosis.category() == FailureCategory.MOD_CRASH
+                        || diagnosis.category() == FailureCategory.MOD_MIXIN_FAILURE);
+        boolean hasDirectModIssue = diagnoses.stream().anyMatch(diagnosis ->
+                diagnosis.category() == FailureCategory.MOD_DEPENDENCY
+                        || diagnosis.category() == FailureCategory.MOD_CONFLICT
+                        || diagnosis.category() == FailureCategory.DUPLICATE_MOD);
+        return identifiesModRuntimeFailure && !hasDirectModIssue;
     }
 
     /**
@@ -60,11 +73,7 @@ public final class AutomaticModCrashRecovery {
             return false;
         }
         String fingerprint = CrashCaseRepository.fingerprint(CrashCaseRepository.sanitize(evidence));
-        FailureCategory primaryCategory = RepairDiagnosticEngine.diagnose(evidence).stream()
-                .map(diagnosis -> diagnosis.category())
-                .findFirst().orElse(FailureCategory.UNKNOWN);
-        boolean modCrash = primaryCategory == FailureCategory.MOD_CRASH
-                || primaryCategory == FailureCategory.MOD_MIXIN_FAILURE;
+        boolean modCrash = shouldBisect(evidence);
         Path marker = markerFor(instance);
         Path lastAttempt = lastAttemptFor(instance);
         if (!modCrash || isActive(instance) || ModBisectService.hasSavedSearch(instance)

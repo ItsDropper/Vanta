@@ -238,6 +238,27 @@ class AutomaticModCrashRecoveryTest {
         }
     }
 
+    @Test
+    void directDependencyDiagnosisTakesPriorityOverModBisection() throws IOException {
+        Path directory = Files.createDirectories(temporaryDirectory.resolve("dependency-first"));
+        Instance instance = new Instance(
+                "dependency-first-test", "Dependency-first test", "1.21.1",
+                "Fabric", "0.16.0", directory);
+        Path mods = Files.createDirectories(directory.resolve("mods"));
+        createMod(mods.resolve("managed.jar"), "managed");
+        InstalledModManager.save(instance, List.of(
+                new InstalledModRecord("managed-project", "v1", "managed", "1", "managed.jar")
+        ));
+
+        String evidence = "Mod managed failed to initialize during startup. "
+                + "Mod managed requires fabric-api mod version 0.100 or newer.";
+
+        assertFalse(AutomaticModCrashRecovery.isEligibleCrash(instance, evidence));
+        assertFalse(AutomaticModCrashRecovery.startForCrash(instance, evidence));
+        assertTrue(Files.exists(mods.resolve("managed.jar")));
+        assertFalse(AutomaticModCrashRecovery.isActive(instance));
+    }
+
     private static void createMod(Path file, String id) throws IOException {
         try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(file))) {
             jar.putNextEntry(new JarEntry("fabric.mod.json"));

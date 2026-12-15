@@ -2142,10 +2142,11 @@ public class LauncherView {
     private void attemptManagedInstallationRepair(Instance instance, LaunchFailure failure) {
         notifications.showProgress(
                 "Repairing Minecraft",
-                "Rebuilding Vanta-managed Minecraft files..."
+                "Checking installation state before rebuilding managed Minecraft files..."
         );
         UiExecutor.shared().execute(() -> {
             try {
+                notifications.updateProgress("Verifying Minecraft metadata, libraries and native files...");
                 Instance repairedInstance =
                         dev.itsdropper.vanta.launcher.instance.InstanceRepairService.repair(instance);
                 notifications.success(
@@ -2174,7 +2175,7 @@ public class LauncherView {
 
         notifications.showProgress(
                 "Repairing Minecraft",
-                "Applying " + repairPlan.size() + " verified repair action"
+                "Preparing " + repairPlan.size() + " verified repair action"
                         + (repairPlan.size() == 1 ? "..." : "s...")
         );
 
@@ -2187,6 +2188,7 @@ public class LauncherView {
                     if (issue.canRepairMinecraftVersion()) {
                         String targetVersion = issue.repairMinecraftVersion();
                         if (!targetVersion.equalsIgnoreCase(repairedInstance.getMinecraftVersion())) {
+                            notifications.updateProgress("Updating Minecraft to " + targetVersion + "...");
                             System.out.println("[Vanta Repair] Updating Minecraft to " + targetVersion);
                             repairedInstance = InstanceInstaller.updateMinecraftVersion(
                                     repairedInstance, targetVersion);
@@ -2196,10 +2198,15 @@ public class LauncherView {
                         // previous version update partially reconciled the tracked
                         // mods. The operation is idempotent and leaves untracked JARs
                         // and previously disabled projects alone.
+                        notifications.updateProgress("Checking Vanta-managed mods for compatibility with "
+                                + targetVersion + "...");
                         ModrinthService.ModReconciliationResult reconciliation =
                                 modrinthService.reconcileManagedModsForCurrentVersion(
                                         repairedInstance,
-                                        progress -> System.out.println("[Vanta Repair] " + progress)
+                                        progress -> {
+                                            notifications.updateProgress(progress);
+                                            System.out.println("[Vanta Repair] " + progress);
+                                        }
                                 );
                         if (!reconciliation.failures().isEmpty()) {
                             throw new IOException(
@@ -2217,6 +2224,7 @@ public class LauncherView {
                         throw new IOException("An automatic repair action did not contain a Modrinth project.");
                     }
 
+                    notifications.updateProgress("Resolving dependency " + projectSlug + "...");
                     System.out.println("[Vanta Repair] Resolving Modrinth project " + projectSlug
                             + " with required versions " + issue.repairVersions());
                     ModrinthProject project = modrinthService.getProjectBySlug(projectSlug);
@@ -2225,14 +2233,18 @@ public class LauncherView {
                         throw new IOException("Could not resolve Modrinth project: " + projectSlug);
                     }
 
+                    notifications.updateProgress("Installing " + project.getTitle()
+                            + " and resolving its required dependencies...");
                     modrinthService.repairModDependency(
                             repairedInstance,
                             project.getProjectId(),
                             issue.repairVersions()
                     );
+                    notifications.updateProgress("Installed " + project.getTitle() + ".");
                     System.out.println("[Vanta Repair] Repaired Modrinth project " + projectSlug);
                 }
 
+                notifications.updateProgress("All repair actions completed. Verifying the instance with a fresh launch...");
                 notifications.success(
                         "Repair complete",
                         "Vanta applied all identified repairs and is checking the instance again."
