@@ -297,6 +297,8 @@ jobs:
             -ArgumentList '--capture-sidebar-screenshots', 'build/app-image-smoke' -PassThru
           if (!$process.WaitForExit(90000)) {
             $process.Kill()
+            Get-ChildItem 'build/app-image-smoke' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "captured: $($_.Name)" }
+            if (Test-Path 'build/app-image-smoke/mojang-art.txt') { Get-Content 'build/app-image-smoke/mojang-art.txt' | Write-Host }
             throw 'Vanta screenshot smoke test timed out after 90 seconds'
           }
           if ($process.ExitCode -ne 0) { throw "Vanta exited with code $($process.ExitCode)" }
@@ -376,6 +378,8 @@ jobs:
             -ArgumentList '--capture-sidebar-screenshots', 'build/app-image-smoke' -PassThru
           if (!$process.WaitForExit(90000)) {
             $process.Kill()
+            Get-ChildItem 'build/app-image-smoke' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "captured: $($_.Name)" }
+            if (Test-Path 'build/app-image-smoke/mojang-art.txt') { Get-Content 'build/app-image-smoke/mojang-art.txt' | Write-Host }
             throw 'Vanta screenshot smoke test timed out after 90 seconds'
           }
           if ($process.ExitCode -ne 0) { throw "Vanta exited with code $($process.ExitCode)" }
