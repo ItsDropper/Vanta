@@ -43,7 +43,7 @@ public final class TopNav extends HBox {
         setAlignment(Pos.CENTER_LEFT);
         setSpacing(4);
 
-        HBox brand = new HBox(8, VantaLogo.mark(22), VantaLogo.wordmark(14));
+        HBox brand = new HBox(8, VantaLogo.mark(26), VantaLogo.wordmark(17));
         brand.setAlignment(Pos.CENTER_LEFT);
         brand.getStyleClass().add("top-nav-brand");
         brand.setAccessibleText("Vanta");

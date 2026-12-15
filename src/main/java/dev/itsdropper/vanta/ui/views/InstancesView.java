@@ -356,7 +356,25 @@ public class InstancesView extends VBox {
             statusLabel.setText(Localization.text("instances.previewNotice"));
             statusLabel.setVisible(false);
             statusLabel.setManaged(false);
-            instanceList.getChildren().setAll(createEmptyState());
+            try {
+                loadedInstances = List.of(
+                        new Instance("preview-vanta", "Vanta Client", "1.21.11", "fabric", "0.18.1",
+                                java.nio.file.Path.of("preview", "vanta-client")),
+                        new Instance("preview-survival", "Survival", "1.21.4", "fabric", "0.16.9",
+                                java.nio.file.Path.of("preview", "survival")),
+                        new Instance("preview-pvp", "PvP", "1.8.9", "forge", "11.15.1",
+                                java.nio.file.Path.of("preview", "pvp")),
+                        new Instance("preview-vanilla", "Vanilla", "1.20.1", "vanilla", "",
+                                java.nio.file.Path.of("preview", "vanilla")));
+                rebuildSearchIndex();
+                updateCount(loadedInstances.size());
+                rebuildLoaderChips();
+                rebuildOrganizationFilter();
+                filterInstances("");
+            } catch (RuntimeException ex) {
+                loadedInstances = List.of();
+                instanceList.getChildren().setAll(createEmptyState());
+            }
         } else {
             refresh();
         }

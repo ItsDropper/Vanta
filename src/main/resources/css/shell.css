@@ -225,19 +225,20 @@
 .top-nav-link {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
-    -fx-background-radius: 999;
+    -fx-background-radius: 0;
     -fx-text-fill: -fx-vantamuted;
     -fx-font-family: "Geist Medium";
-    -fx-font-size: 13.5px;
-    -fx-padding: 0 14px;
-    -fx-min-height: 34px;
-    -fx-pref-height: 34px;
+    -fx-font-size: 14.5px;
+    -fx-padding: 0 16px;
+    -fx-min-height: 44px;
+    -fx-pref-height: 44px;
     -fx-cursor: hand;
     -fx-vantaicon: -fx-vantamuted;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2px 0;
 }
 
 .top-nav-link:hover {
-    -fx-background-color: -fx-v-hair;
     -fx-text-fill: -fx-vantatext;
     -fx-vantaicon: -fx-vantatext;
 }
@@ -247,17 +248,20 @@
 }
 
 .top-nav-link:focused {
-    -fx-border-color: -fx-vantaaccent-a55;
-    -fx-border-width: 2px;
-    -fx-border-radius: 999;
-    -fx-border-insets: -1px;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2px 0;
 }
 
 .top-nav-active,
-.top-nav-active:hover {
-    -fx-background-color: -fx-v-hair-strong;
+.top-nav-active:hover,
+.top-nav-active:focused {
+    -fx-background-color: transparent;
     -fx-text-fill: -fx-vantatext;
     -fx-vantaicon: -fx-vantaaccent;
+    -fx-border-color: transparent transparent -fx-vantaaccent transparent;
+    -fx-border-width: 0 0 2px 0;
 }
 
 .top-nav-icon {
@@ -623,3 +627,13 @@
 .version-backdrop-scrim {
     -fx-background-color: linear-gradient(to bottom, rgba(6, 9, 15, 0.30), rgba(6, 9, 15, 0.52));
 }
+
+/* Page headers: big, quiet title with a subtitle, like a destination page rather than a panel. */
+.page-header .page-header-title {
+    -fx-font-size: 40px;
+}
+
+.page-header .page-header-subtitle {
+    -fx-font-size: 15px;
+}
+
