@@ -5,7 +5,7 @@
 
 .onboarding-overlay {
     /* Fully occludes the app behind it, including when the glass theme is on. */
-    -fx-background-color: -fx-vantabg;
+    -fx-background-color: -fx-vantabgsolid;
     -fx-alignment: center;
 }
 

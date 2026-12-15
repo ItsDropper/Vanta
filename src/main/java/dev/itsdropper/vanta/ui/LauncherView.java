@@ -58,6 +58,9 @@ import java.util.function.Consumer;
 
 public class LauncherView {
 
+    /** Height of the combined title bar and navigation row; full-window overlays start below it. */
+    private static final double TITLE_BAR_HEIGHT = 56;
+
     private final StackPane root;
     private final MinecraftBackdrop backdrop;
     private final dev.itsdropper.vanta.ui.kit.ArtPane versionArt;
@@ -289,9 +292,8 @@ public class LauncherView {
         );
 
         sidebar = new TopNav();
-        VBox header = new VBox(titleBar, sidebar);
-        header.getStyleClass().add("app-header");
-        window.setTop(header);
+        titleBar.setNavigation(sidebar);
+        window.setTop(titleBar);
 
         content =
                 new StackPane();
@@ -540,7 +542,7 @@ public class LauncherView {
         // Covers the whole window apart from the title bar, so it can still be moved, minimised and closed.
         StackPane overlay = new StackPane(onboardingView);
         overlay.getStyleClass().add("onboarding-overlay");
-        StackPane.setMargin(overlay, new Insets(46, 0, 0, 0));
+        StackPane.setMargin(overlay, new Insets(TITLE_BAR_HEIGHT, 0, 0, 0));
         AnimationUtils.installInteractiveAnimations(onboardingView);
         root.getChildren().add(overlay);
         AnimationUtils.slideFadeIn(overlay, 18);
@@ -807,11 +809,15 @@ public class LauncherView {
                         new SidebarScreenshotCapture.CaptureTarget(
                                 "onboarding-vanta-client", "Onboarding Vanta Client",
                                 () -> {
+                                    if (progressDialogCapture[0] != null) {
+                                        progressDialogCapture[0].closeForScreenshot();
+                                        progressDialogCapture[0] = null;
+                                    }
                                     dev.itsdropper.vanta.ui.views.OnboardingView preview =
                                             dev.itsdropper.vanta.ui.views.OnboardingView.createClientStepScreenshotPreview();
                                     StackPane overlay = new StackPane(preview);
                                     overlay.getStyleClass().add("onboarding-overlay");
-                                    StackPane.setMargin(overlay, new Insets(46, 0, 0, 0));
+                                    StackPane.setMargin(overlay, new Insets(TITLE_BAR_HEIGHT, 0, 0, 0));
                                     root.getChildren().add(overlay);
                                 })
                 );
