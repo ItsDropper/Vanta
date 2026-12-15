@@ -40,13 +40,9 @@ class DownloadUtilTest {
         }
 
         TrackingInputStream body = new TrackingInputStream();
-        assertThrows(IOException.class, () -> {
-            try (java.io.InputStream input = body) {
-                DownloadUtil.validateFinalResponseUri(
-                        java.net.URI.create("http://attacker.example/metadata.json"),
-                        "piston-meta.mojang.com");
-            }
-        });
+        assertThrows(IOException.class, () -> DownloadUtil.validateFinalResponseUriOrClose(
+                java.net.URI.create("http://attacker.example/metadata.json"),
+                "piston-meta.mojang.com", body));
         assertTrue(body.closed);
     }
 
