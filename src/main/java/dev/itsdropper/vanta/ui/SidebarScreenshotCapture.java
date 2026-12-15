@@ -38,6 +38,8 @@ public final class SidebarScreenshotCapture {
     private static final int THUMBNAIL_HEIGHT = 300;
     private static final int LABEL_HEIGHT = 38;
 
+    private static int lastNativeFingerprint;
+
     private SidebarScreenshotCapture() {
     }
 
@@ -322,11 +324,19 @@ public final class SidebarScreenshotCapture {
                             null, x, y, width, height, true
                     );
                     BufferedImage captured = toBufferedImage(screen);
+                    int fingerprint = java.util.Arrays.hashCode(
+                            captured.getRGB(0, 0, captured.getWidth(), captured.getHeight(), null, 0, captured.getWidth()));
                     if (hasVisualVariation(captured)) {
-                        return captured;
-                    }
+                        if (fingerprint != lastNativeFingerprint) {
+                            lastNativeFingerprint = fingerprint;
+                            return captured;
+                        }
+                        // The window grabbed the same pixels as the previous page: the frame is stale, so render the scene directly.
+                        System.err.println("Native window capture repeated the previous page; using a JavaFX snapshot.");
+                    } else {
                     writePngUnchecked(captured, nativeDiagnostic);
                     System.err.println("Native window capture was blank; preserved debug-native.png.");
+                    }
                 } catch (RuntimeException failure) {
                     System.err.println("Native window capture unavailable; trying JavaFX node snapshot: "
                             + failure.getMessage());

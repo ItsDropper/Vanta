@@ -671,7 +671,27 @@ public class LauncherView {
                         for (String version : new String[]{"1.21.11", "1.21.4", "1.8.9"}) {
                             report.append(version).append(" -> ").append(art.get(version)).append('\n');
                         }
+                        String probeUrl = art.get("1.21.11");
+                        if (probeUrl != null) {
+                            try {
+                                java.net.http.HttpResponse<byte[]> probe = java.net.http.HttpClient.newHttpClient().send(
+                                        java.net.http.HttpRequest.newBuilder(java.net.URI.create(probeUrl))
+                                                .header("User-Agent", "VantaLauncher/1.0").GET().build(),
+                                        java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+                                report.append("probe HTTP ").append(probe.statusCode()).append(", ")
+                                        .append(probe.headers().firstValue("content-type").orElse("?")).append(", ")
+                                        .append(probe.body().length).append(" bytes\n");
+                                java.awt.image.BufferedImage decoded = javax.imageio.ImageIO.read(
+                                        new java.io.ByteArrayInputStream(probe.body()));
+                                report.append("probe decode: ")
+                                        .append(decoded == null ? "null (no reader)" : decoded.getWidth() + "x" + decoded.getHeight())
+                                        .append('\n');
+                            } catch (Throwable probeFailure) {
+                                report.append("probe failed: ").append(probeFailure).append('\n');
+                            }
+                        }
                         java.util.concurrent.CountDownLatch loaded = new java.util.concurrent.CountDownLatch(2);
+                        java.util.concurrent.atomic.AtomicInteger loadedOk = new java.util.concurrent.atomic.AtomicInteger();
                         for (String version : new String[]{"1.21.11", "1.21.4"}) {
                             String url = art.get(version);
                             if (url == null) {
@@ -681,9 +701,10 @@ public class LauncherView {
                             javafx.application.Platform.runLater(() ->
                                     dev.itsdropper.vanta.ui.components.RemoteImage.load(url, 540, 540, 0,
                                             dev.itsdropper.vanta.ui.components.RemoteImage.Shape.ROUNDED,
-                                            image -> loaded.countDown(), loaded::countDown));
+                                            image -> { loadedOk.incrementAndGet(); loaded.countDown(); }, loaded::countDown));
                         }
-                        report.append("images loaded: ").append(loaded.await(25, java.util.concurrent.TimeUnit.SECONDS)).append('\n');
+                        loaded.await(25, java.util.concurrent.TimeUnit.SECONDS);
+                        report.append("RemoteImage loaded ").append(loadedOk.get()).append(" of 2\n");
                     } catch (Throwable failure) {
                         report.append("art preload failed: ").append(failure).append('\n');
                     }
