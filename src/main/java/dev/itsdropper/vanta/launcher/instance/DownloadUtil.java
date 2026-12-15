@@ -173,7 +173,7 @@ public class DownloadUtil {
                     // Validate the final redirect target inside the body scope so a rejected
                     // redirect still releases the response stream and its pooled connection.
                     if (expectedResponseHost != null) {
-                        validateFinalResponseUriOrClose(response.uri(), expectedResponseHost, input);
+                        validateFinalResponseUri(response.uri(), expectedResponseHost);
                     }
                     if (declaredLength > 0) validateJsonResponseSize(declaredLength);
                     byte[] json = input.readNBytes(MAX_JSON_RESPONSE_BYTES + 1);
@@ -732,21 +732,6 @@ public class DownloadUtil {
         }
         if (failure instanceof InterruptedException) return false;
         return failure instanceof IOException;
-    }
-
-    static void validateFinalResponseUriOrClose(
-            URI finalUri, String expectedHost, InputStream responseBody
-    ) throws IOException {
-        try {
-            validateFinalResponseUri(finalUri, expectedHost);
-        } catch (IOException invalidOrigin) {
-            try {
-                responseBody.close();
-            } catch (IOException closeFailure) {
-                invalidOrigin.addSuppressed(closeFailure);
-            }
-            throw invalidOrigin;
-        }
     }
 
     static void validateFinalResponseUri(URI finalUri, String expectedHost) throws IOException {
