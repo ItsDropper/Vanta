@@ -28,6 +28,29 @@ class DownloadUtilTest {
     }
 
     @Test
+    void closesResponseBodyWhenRedirectOriginValidationFails() {
+        class TrackingInputStream extends java.io.ByteArrayInputStream {
+            private boolean closed;
+            TrackingInputStream() { super(new byte[]{1, 2, 3}); }
+            @Override
+            public void close() throws IOException {
+                closed = true;
+                super.close();
+            }
+        }
+
+        TrackingInputStream body = new TrackingInputStream();
+        assertThrows(IOException.class, () -> {
+            try (java.io.InputStream input = body) {
+                DownloadUtil.validateFinalResponseUri(
+                        java.net.URI.create("http://attacker.example/metadata.json"),
+                        "piston-meta.mojang.com");
+            }
+        });
+        assertTrue(body.closed);
+    }
+
+    @Test
     void acceptsExactSegmentByteRange() throws Exception {
         assertDoesNotThrow(() ->
                 DownloadUtil.validateContentRange("bytes 0-99/400", 0, 99, 400));
