@@ -87,6 +87,15 @@ public final class ArtPane extends StackPane {
                 });
     }
 
+    /** One-line state for screenshot diagnostics. */
+    public String diagnostic() {
+        Image image = picture.getImage();
+        return String.format("ArtPane %.0fx%.0f visible=%s requestedAt=%d image=%s opacity=%.2f fit=%.0fx%.0f",
+                getWidth(), getHeight(), isVisible(), request,
+                image == null ? "none" : (int) image.getWidth() + "x" + (int) image.getHeight(),
+                picture.getOpacity(), picture.getFitWidth(), picture.getFitHeight());
+    }
+
     private void show(Image image) {
         picture.setImage(image);
         picture.setOpacity(0);

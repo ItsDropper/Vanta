@@ -40,6 +40,25 @@ public final class SidebarScreenshotCapture {
 
     private static int lastNativeFingerprint;
 
+    private static void logArtPanes(Node node, String label) {
+        if (node instanceof dev.itsdropper.vanta.ui.kit.ArtPane art) {
+            System.out.println("[" + label + "] " + art.diagnostic()
+                    + " inScene=" + (art.getScene() != null) + " treeVisible=" + isTreeVisible(art));
+        }
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                logArtPanes(child, label);
+            }
+        }
+    }
+
+    private static boolean isTreeVisible(Node node) {
+        for (Node n = node; n != null; n = n.getParent()) {
+            if (!n.isVisible()) return false;
+        }
+        return true;
+    }
+
     private SidebarScreenshotCapture() {
     }
 
@@ -105,6 +124,7 @@ public final class SidebarScreenshotCapture {
                             root.getLayoutBounds().getHeight());
                     dumpNodeTree(root, 0, 4);
                 }
+                logArtPanes(root, page.name());
                 BufferedImage image = captureVisibleWindow(
                         root,
                         outputDirectory.resolve("debug-native.png"),
