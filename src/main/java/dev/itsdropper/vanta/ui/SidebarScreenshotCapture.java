@@ -332,6 +332,20 @@ public final class SidebarScreenshotCapture {
             Path nativeDiagnostic,
             Path nodeDiagnostic
     ) throws IOException {
+        // The window grab can show a frame the software renderer has not repainted yet (the scene graph
+        // already holds the new page and its pictures), so render the scene itself first.
+        try {
+            root.applyCss();
+            root.layout();
+            SnapshotParameters direct = new SnapshotParameters();
+            direct.setFill(javafx.scene.paint.Color.web("#0B0D12"));
+            BufferedImage rendered = toBufferedImage(root.snapshot(direct, null));
+            if (hasVisualVariation(rendered)) {
+                return rendered;
+            }
+        } catch (RuntimeException snapshotFailure) {
+            System.err.println("JavaFX snapshot failed, trying the window grab: " + snapshotFailure);
+        }
         Window window = root.getScene() == null ? null : root.getScene().getWindow();
         if (window != null && window.isShowing()) {
             int x = (int) Math.floor(window.getX());
