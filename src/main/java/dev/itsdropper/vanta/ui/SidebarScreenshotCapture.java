@@ -339,6 +339,12 @@ public final class SidebarScreenshotCapture {
             root.layout();
             SnapshotParameters direct = new SnapshotParameters();
             direct.setFill(javafx.scene.paint.Color.web("#0B0D12"));
+            if (root.getScene() != null) {
+                // Content that overflows the window must not make the picture taller than the window.
+                direct.setViewport(new javafx.geometry.Rectangle2D(
+                        root.getLayoutBounds().getMinX(), root.getLayoutBounds().getMinY(),
+                        root.getScene().getWidth(), root.getScene().getHeight()));
+            }
             BufferedImage rendered = toBufferedImage(root.snapshot(direct, null));
             if (hasVisualVariation(rendered)) {
                 return rendered;
