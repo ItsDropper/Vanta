@@ -53,8 +53,11 @@ public final class InstanceBackupService {
         }
         if (destination.getParent() != null) Files.createDirectories(destination.getParent());
 
-        Path temporary = destination.resolveSibling(destination.getFileName() + ".backup-in-progress");
-        Files.deleteIfExists(temporary);
+        // A fixed temporary filename lets a second backup delete the first
+        // backup's in-flight archive. Give every writer its own staging file;
+        // the verified archive is still published atomically to the destination.
+        Path temporary = destination.resolveSibling(destination.getFileName()
+                + ".backup-in-progress-" + UUID.randomUUID());
         long added = 0;
         try {
             try (OutputStream stream = Files.newOutputStream(temporary);
