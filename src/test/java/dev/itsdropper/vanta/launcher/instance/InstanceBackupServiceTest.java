@@ -61,6 +61,28 @@ class InstanceBackupServiceTest {
     }
 
     @Test
+    void backupDoesNotDeleteAnotherWritersInProgressArchive() throws Exception {
+        Path instanceDirectory = Files.createDirectory(temporaryDirectory.resolve("concurrent-instance"));
+        Instance instance = new Instance("concurrent-id", "Concurrent Instance", "1.21.1",
+                "fabric", "0.16.0", instanceDirectory);
+        new ObjectMapper().writerWithDefaultPrettyPrinter()
+                .writeValue(instanceDirectory.resolve("instance.json").toFile(), instance);
+        Files.writeString(instanceDirectory.resolve("options.txt"), "safe-options");
+
+        Path archive = temporaryDirectory.resolve("shared-backup.zip");
+        Path anotherWritersTemporary = temporaryDirectory.resolve(
+                "shared-backup.zip.backup-in-progress-other-writer");
+        Files.writeString(anotherWritersTemporary, "in-flight backup owned by another operation");
+
+        InstanceBackupService.createBackup(instance, archive);
+
+        assertTrue(Files.isRegularFile(archive));
+        assertEquals("in-flight backup owned by another operation",
+                Files.readString(anotherWritersTemporary));
+        assertDoesNotThrow(() -> InstanceBackupService.verifyBackup(archive));
+    }
+
+    @Test
     void rejectsArchiveWithoutVantaInstanceMetadata() throws Exception {
         Path archive = temporaryDirectory.resolve("missing-metadata.zip");
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(archive))) {
