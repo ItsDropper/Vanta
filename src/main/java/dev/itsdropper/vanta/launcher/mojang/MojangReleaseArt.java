@@ -31,6 +31,12 @@ public final class MojangReleaseArt {
             .build();
 
     private static volatile CompletableFuture<Map<String, String>> feed;
+    private static volatile String status = "feed not requested";
+
+    /** Outcome of the feed request in plain words, for diagnostics. */
+    public static String diagnostic() {
+        return status;
+    }
 
     private MojangReleaseArt() {
     }
@@ -69,15 +75,20 @@ public final class MojangReleaseArt {
             HttpResponse<InputStream> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
             if (response.statusCode() != 200) {
                 response.body().close();
+                status = "feed HTTP " + response.statusCode();
                 return Map.of();
             }
             try (InputStream body = response.body()) {
-                return parse(VantaJson.mapper().readTree(body));
+                Map<String, String> parsed = parse(VantaJson.mapper().readTree(body));
+                status = "feed ok, " + parsed.size() + " versions with art";
+                return parsed;
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+            status = "feed interrupted";
             return Map.of();
         } catch (Exception failure) {
+            status = "feed failed: " + failure;
             return Map.of();
         }
     }

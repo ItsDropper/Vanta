@@ -660,6 +660,45 @@ public class LauncherView {
     }
 
     public void captureUiScreenshots(Path outputDirectory, Consumer<Throwable> completion) {
+        // Screenshots should show Mojang's artwork when it is reachable, and record why when it is not.
+        java.util.concurrent.CompletableFuture
+                .supplyAsync(() -> {
+                    StringBuilder report = new StringBuilder();
+                    try {
+                        java.util.Map<String, String> art = dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.all()
+                                .get(25, java.util.concurrent.TimeUnit.SECONDS);
+                        report.append(dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.diagnostic()).append('\n');
+                        for (String version : new String[]{"1.21.11", "1.21.4", "1.8.9"}) {
+                            report.append(version).append(" -> ").append(art.get(version)).append('\n');
+                        }
+                        java.util.concurrent.CountDownLatch loaded = new java.util.concurrent.CountDownLatch(2);
+                        for (String version : new String[]{"1.21.11", "1.21.4"}) {
+                            String url = art.get(version);
+                            if (url == null) {
+                                loaded.countDown();
+                                continue;
+                            }
+                            javafx.application.Platform.runLater(() ->
+                                    dev.itsdropper.vanta.ui.components.RemoteImage.load(url, 540, 540, 0,
+                                            dev.itsdropper.vanta.ui.components.RemoteImage.Shape.ROUNDED,
+                                            image -> loaded.countDown(), loaded::countDown));
+                        }
+                        report.append("images loaded: ").append(loaded.await(25, java.util.concurrent.TimeUnit.SECONDS)).append('\n');
+                    } catch (Throwable failure) {
+                        report.append("art preload failed: ").append(failure).append('\n');
+                    }
+                    try {
+                        Files.createDirectories(outputDirectory);
+                        Files.writeString(outputDirectory.resolve("mojang-art.txt"), report.toString());
+                    } catch (java.io.IOException ignored) {
+                        // Diagnostic only.
+                    }
+                    return null;
+                })
+                .thenRun(() -> javafx.application.Platform.runLater(() -> runUiCapture(outputDirectory, completion)));
+    }
+
+    private void runUiCapture(Path outputDirectory, Consumer<Throwable> completion) {
         SidebarScreenshotCapture.capture(root, this::showPageForCapture, outputDirectory, failure -> {
             if (failure != null) {
                 completion.accept(failure);
