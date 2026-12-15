@@ -637,3 +637,13 @@
     -fx-font-size: 15px;
 }
 
+
+/* Counts next to page titles read as plain text, not as a code chip. */
+.instances-count,
+.instances-count .label {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 13px;
+    -fx-text-fill: -fx-vantamuted;
+}

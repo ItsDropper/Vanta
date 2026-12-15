@@ -11,7 +11,6 @@ import dev.itsdropper.vanta.ui.kit.Badge;
 import dev.itsdropper.vanta.ui.kit.Card;
 import dev.itsdropper.vanta.ui.kit.CoverArt;
 import dev.itsdropper.vanta.ui.kit.StatTile;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -47,7 +46,7 @@ public final class StatisticsView extends StackPane implements LauncherViewLifec
 
         content.setFillWidth(true);
         content.setMaxWidth(Double.MAX_VALUE);
-        content.setPadding(new Insets(24, 28, 28, 28));
+        dev.itsdropper.vanta.ui.ResponsiveLayout.bindPagePadding(content);
 
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);

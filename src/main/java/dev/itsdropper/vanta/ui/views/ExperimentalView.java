@@ -11,7 +11,6 @@ import dev.itsdropper.vanta.ui.Localization;
 import dev.itsdropper.vanta.ui.async.UiExecutor;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
@@ -145,7 +144,7 @@ public final class ExperimentalView extends VBox implements LauncherViewLifecycl
 
         VBox pageContent = new VBox(18, eyebrow, title, intro, authCard, socialCard, performanceCard, crashCasesCard);
         pageContent.setFillWidth(true);
-        pageContent.setPadding(new Insets(24));
+        dev.itsdropper.vanta.ui.ResponsiveLayout.bindPagePadding(pageContent);
 
         ScrollPane scroll = new ScrollPane(pageContent);
         scroll.setFitToWidth(true);

@@ -46,10 +46,10 @@
 /* ---- empty state ---------------------------------------------------------- */
 
 .empty-state {
-    -fx-padding: 56 24 56 24;
+    -fx-padding: 88 32 88 32;
     -fx-background-color: -fx-v-hair, -fx-v-well;
     -fx-background-insets: 0, 1;
-    -fx-background-radius: 14, 13;
+    -fx-background-radius: 20, 19;
 }
 
 .empty-state-plate {
@@ -64,12 +64,12 @@
 
 .empty-state-title {
     -fx-font-family: "Poppins SemiBold";
-    -fx-font-size: 17px;
+    -fx-font-size: 24px;
     -fx-text-fill: -fx-vantatext;
 }
 
 .empty-state-description {
-    -fx-font-size: 13px;
+    -fx-font-size: 15px;
     -fx-text-fill: -fx-vantamuted;
     -fx-text-alignment: center;
 }

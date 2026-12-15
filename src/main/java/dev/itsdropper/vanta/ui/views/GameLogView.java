@@ -73,7 +73,7 @@ public final class GameLogView extends StackPane {
         getStyleClass().add("game-log");
 
         VBox root = new VBox(14);
-        root.setPadding(new Insets(24, 28, 24, 28));
+        dev.itsdropper.vanta.ui.ResponsiveLayout.bindPagePadding(root);
 
         search.setPromptText("Search logs");
         search.getStyleClass().add("browse-search");
