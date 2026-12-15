@@ -478,6 +478,7 @@ public final class ThemeManager {
                 "-fx-vantaaccent-a30: rgba(" + rgb + ",0.30);" +
                 "-fx-vantaaccent-a55: rgba(" + rgb + ",0.55);" +
                 "-fx-vantabg: " + (glassEnabled ? glassWindow : background) + ";" +
+                "-fx-vantabgsolid: " + background + ";" +
                 "-fx-vantasurface: " + (glassEnabled ? glassPage : surface) + ";" +
                 "-fx-vantasurfaceraised: " + (glassEnabled ? glassCard : raised) + ";" +
                 "-fx-vantasurfacehover: " + (glassEnabled ? glassHover : hoverSurface) + ";" +

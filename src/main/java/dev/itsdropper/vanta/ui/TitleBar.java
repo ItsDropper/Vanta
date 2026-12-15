@@ -21,6 +21,12 @@ public class TitleBar extends HBox {
 
     private double dragX;
     private double dragY;
+    /** Puts the navigation in the title bar's own row; it takes all free space so only one header row is needed. */
+    public void setNavigation(javafx.scene.Node navigation) {
+        HBox.setHgrow(navigation, Priority.ALWAYS);
+        getChildren().add(0, navigation);
+    }
+
     private boolean draggingWindow;
 
     private final Button updateButton;

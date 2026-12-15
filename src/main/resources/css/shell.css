@@ -37,9 +37,9 @@
 /* ---------- title bar ---------------------------------------------------------- */
 
 .title-bar {
-    -fx-padding: 8px 10px 2px 12px;
+    -fx-padding: 6px 10px 4px 12px;
     -fx-spacing: 4px;
-    -fx-min-height: 40px;
+    -fx-min-height: 56px;
     -fx-alignment: center-right;
 }
 
@@ -217,8 +217,8 @@
 }
 
 .top-nav {
-    -fx-padding: 2px 22px 10px 22px;
-    -fx-min-height: 48px;
+    -fx-padding: 0 8px 0 10px;
+    -fx-min-height: 44px;
     -fx-background-color: transparent;
 }
 
@@ -612,10 +612,7 @@
 .winter-alya .top-nav-link { -fx-font-family: "Poppins Medium"; }
 .winter-alya .top-nav-active,
 .winter-alya .top-nav-active:hover {
-    -fx-background-color: rgba(118, 177, 235, 0.17);
-    -fx-border-color: rgba(156, 203, 250, 0.35);
-    -fx-border-width: 1px;
-    -fx-border-radius: 999;
+    -fx-background-color: rgba(118, 177, 235, 0.20);
 }
 .winter-alya .page-title,
 .winter-alya .page-header-title { -fx-font-family: "Poppins SemiBold"; }
