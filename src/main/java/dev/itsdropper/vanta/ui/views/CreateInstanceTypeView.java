@@ -43,7 +43,7 @@ public class CreateInstanceTypeView extends VBox {
         grid.getStyleClass().add("create-type-grid");
         grid.setHgap(16);
         grid.setVgap(16);
-        grid.setMaxWidth(1040);
+        grid.setMaxWidth(Double.MAX_VALUE);
         ColumnConstraints left = new ColumnConstraints();
         left.setPercentWidth(50);
         left.setFillWidth(true);
@@ -75,10 +75,19 @@ public class CreateInstanceTypeView extends VBox {
                     GridPane.setRowIndex(options.get(index), index);
                 }
             } else {
-                grid.getColumnConstraints().setAll(left, right);
+                int columns = grid.getWidth() >= 900 ? 3 : 2;
+                java.util.List<ColumnConstraints> equal = new java.util.ArrayList<>();
+                for (int column = 0; column < columns; column++) {
+                    ColumnConstraints constraint = new ColumnConstraints();
+                    constraint.setPercentWidth(100.0 / columns);
+                    constraint.setFillWidth(true);
+                    constraint.setMinWidth(0);
+                    equal.add(constraint);
+                }
+                grid.getColumnConstraints().setAll(equal);
                 for (int index = 0; index < options.size(); index++) {
-                    GridPane.setColumnIndex(options.get(index), index % 2);
-                    GridPane.setRowIndex(options.get(index), index / 2);
+                    GridPane.setColumnIndex(options.get(index), index % columns);
+                    GridPane.setRowIndex(options.get(index), index / columns);
                 }
             }
         };
@@ -87,7 +96,7 @@ public class CreateInstanceTypeView extends VBox {
 
         VBox content = new VBox(14, grid);
         content.getStyleClass().add("create-type-content");
-        content.setMaxWidth(1040);
+        content.setMaxWidth(Double.MAX_VALUE);
 
         Button back = new Button(Localization.text("common.back"));
         back.getStyleClass().add("secondary-button");
@@ -96,7 +105,7 @@ public class CreateInstanceTypeView extends VBox {
         back.setOnAction(event -> this.onBack.run());
         HBox footer = new HBox(back);
         footer.setAlignment(Pos.CENTER_LEFT);
-        footer.setMaxWidth(1040);
+        footer.setMaxWidth(Double.MAX_VALUE);
         footer.getStyleClass().add("create-type-footer");
         getChildren().addAll(heading, content, footer);
     }
@@ -110,10 +119,10 @@ public class CreateInstanceTypeView extends VBox {
         button.setAccessibleRole(javafx.scene.AccessibleRole.BUTTON);
         button.setAccessibleText(Localization.text(prefix + "title") + ". " + Localization.text(prefix + "description"));
 
-        CoverArt art = new CoverArt(seed, loader).sized(10, 110);
-        art.setMinHeight(110);
-        art.setPrefHeight(110);
-        art.setMaxHeight(110);
+        CoverArt art = new CoverArt(seed, loader).sized(10, 170);
+        art.setMinHeight(170);
+        art.setPrefHeight(170);
+        art.setMaxHeight(170);
         Region shade = new Region();
         shade.getStyleClass().add("create-tile-shade");
         StackPane plate = new StackPane(IconView.create(icon, 20));
@@ -125,14 +134,14 @@ public class CreateInstanceTypeView extends VBox {
         StackPane.setMargin(plate, new Insets(0, 0, 14, 16));
         StackPane header = new StackPane(art, shade, plate);
         header.getStyleClass().add("create-tile-header");
-        header.setMinHeight(110);
-        header.setPrefHeight(110);
-        header.setMaxHeight(110);
+        header.setMinHeight(170);
+        header.setPrefHeight(170);
+        header.setMaxHeight(170);
 
         art.prefWidthProperty().bind(header.widthProperty());
         Rectangle clip = new Rectangle();
         clip.widthProperty().bind(header.widthProperty());
-        clip.setHeight(110);
+        clip.setHeight(170);
         clip.setArcWidth(22);
         clip.setArcHeight(22);
         header.setClip(clip);
