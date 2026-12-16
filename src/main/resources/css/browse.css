@@ -255,12 +255,12 @@
 /* Category rail: plain rows, no card around them. */
 
 .global-mods-page .modrinth-filter-sidebar {
-    -fx-background-color: transparent;
-    -fx-background-insets: 0;
-    -fx-border-color: transparent;
+    -fx-background-color: -fx-v-hair-strong, -fx-v-card;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 14, 13;
     -fx-border-width: 0;
-    -fx-padding: 4 0 0 0;
-    -fx-spacing: 8;
+    -fx-padding: 10 12 12 12;
+    -fx-spacing: 4;
 }
 
 .global-mods-page .browse-rail-title {

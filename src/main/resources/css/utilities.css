@@ -427,14 +427,15 @@
 
 /* ---------- empty state ------------------------------------------------------------------- */
 
+/* Empty states are an invitation, not another card: a dashed outline with no fill
+   so they never read as a card nested inside a card. */
 .vanta-empty-state {
-    -fx-background-color:
-        -fx-v-hair,
-        -fx-v-well;
-    -fx-background-insets: 0, 1;
-    -fx-background-radius: 20, 19;
-    -fx-border-color: transparent;
-    -fx-padding: 64 32 64 32;
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(255, 255, 255, 0.12);
+    -fx-border-style: segments(7, 6);
+    -fx-border-width: 1;
+    -fx-border-radius: 16;
+    -fx-padding: 56 32 56 32;
 }
 
 .vanta-empty-state-icon .vanta-icon {

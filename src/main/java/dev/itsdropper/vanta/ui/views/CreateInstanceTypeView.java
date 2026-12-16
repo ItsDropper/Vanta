@@ -71,23 +71,35 @@ public class CreateInstanceTypeView extends VBox {
             if (narrow) {
                 grid.getColumnConstraints().setAll(full);
                 for (int index = 0; index < options.size(); index++) {
+                    GridPane.setColumnSpan(options.get(index), 1);
                     GridPane.setColumnIndex(options.get(index), 0);
                     GridPane.setRowIndex(options.get(index), index);
                 }
             } else {
-                int columns = grid.getWidth() >= 900 ? 3 : 2;
+                boolean wide = grid.getWidth() >= 900;
+                // Six tracks: three tiles across the top row, two wider tiles beneath, so no row is left short.
+                int tracks = wide ? 6 : 2;
                 java.util.List<ColumnConstraints> equal = new java.util.ArrayList<>();
-                for (int column = 0; column < columns; column++) {
+                for (int column = 0; column < tracks; column++) {
                     ColumnConstraints constraint = new ColumnConstraints();
-                    constraint.setPercentWidth(100.0 / columns);
+                    constraint.setPercentWidth(100.0 / tracks);
                     constraint.setFillWidth(true);
                     constraint.setMinWidth(0);
                     equal.add(constraint);
                 }
                 grid.getColumnConstraints().setAll(equal);
                 for (int index = 0; index < options.size(); index++) {
-                    GridPane.setColumnIndex(options.get(index), index % columns);
-                    GridPane.setRowIndex(options.get(index), index / columns);
+                    if (wide) {
+                        boolean topRow = index < 3;
+                        int span = topRow ? 2 : 3;
+                        GridPane.setColumnSpan(options.get(index), span);
+                        GridPane.setColumnIndex(options.get(index), topRow ? index * 2 : (index - 3) * 3);
+                        GridPane.setRowIndex(options.get(index), topRow ? 0 : 1);
+                    } else {
+                        GridPane.setColumnSpan(options.get(index), 1);
+                        GridPane.setColumnIndex(options.get(index), index % 2);
+                        GridPane.setRowIndex(options.get(index), index / 2);
+                    }
                 }
             }
         };

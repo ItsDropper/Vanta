@@ -461,7 +461,9 @@ public class OnboardingView extends StackPane {
             gpuLine.setText("Checking your graphics card…");
             return;
         }
-        gpuLine.setText("Graphics card: " + profile.gpuName());
+        String gpuName = profile.gpuName();
+        boolean readable = gpuName != null && !gpuName.isBlank() && gpuName.chars().anyMatch(Character::isLetter);
+        gpuLine.setText(readable ? "Graphics card: " + gpuName : "Graphics card: not detected");
         nvidiumBox.getChildren().clear();
         if (profile.supportsNvidium()) {
             Label question = new Label("Add Nvidium?");
