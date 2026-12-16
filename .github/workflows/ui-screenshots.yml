@@ -135,7 +135,7 @@ jobs:
               print("news feed failed:", ex)
           PY
 
-      - name: Probe Minecraft Wiki version banners
+      - name: Probe Minecraft Wiki update page images
         if: always()
         run: |
           set +e
@@ -143,43 +143,37 @@ jobs:
           import json, io, urllib.request, urllib.parse
           from PIL import Image, ImageDraw
           API = "https://minecraft.wiki/api.php"
+          UA = {"User-Agent": "VantaLauncher-art-research/1.0 (github.com/ItsDropper/Vanta)"}
           def api(**params):
               params["format"] = "json"
-              req = urllib.request.Request(API + "?" + urllib.parse.urlencode(params), headers={"User-Agent": "VantaLauncher-art-research/1.0 (github.com/ItsDropper/Vanta)"})
-              return json.loads(urllib.request.urlopen(req, timeout=60).read())
-          members, cont = [], {}
-          while True:
-              d = api(action="query", list="categorymembers", cmtitle="Category:Version_banners", cmlimit="500", cmtype="file", **cont)
-              members += [m["title"] for m in d["query"]["categorymembers"]]
-              if "continue" not in d: break
-              cont = d["continue"]
-          print(len(members), "banner files")
-          info = {}
-          for i in range(0, len(members), 40):
-              d = api(action="query", prop="imageinfo", iiprop="url|size|mime", iiurlwidth="400", titles="|".join(members[i:i+40]))
-              for pg in d["query"]["pages"].values():
-                  if "imageinfo" in pg: info[pg["title"]] = pg["imageinfo"][0]
-          for t in sorted(info):
-              ii = info[t]
-              print(t, ii["width"], "x", ii["height"], ii["url"])
-          # contact sheet of Java 1.13+ style names
-          keep = [t for t in sorted(info) if any(k in t for k in ("1.13", "1.14", "1.15", "1.16", "1.17", "1.18", "1.19", "1.2", "26", "Update", "Java", "Release", "release"))]
-          cell, cols = 240, 6
-          rows = (len(keep) + cols - 1) // cols
-          sheet = Image.new("RGB", (cols * cell, max(1, rows) * (cell + 34)), (20, 22, 28))
-          d = ImageDraw.Draw(sheet)
-          for i, t in enumerate(keep):
-              x, y = (i % cols) * cell, (i // cols) * (cell + 34)
-              d.text((x + 4, y + 4), t[5:][:38], fill=(255, 255, 255))
+              return json.loads(urllib.request.urlopen(urllib.request.Request(API + "?" + urllib.parse.urlencode(params), headers=UA), timeout=60).read())
+          versions = ["1.8.9","1.9","1.10","1.11","1.12","1.13","1.14","1.15","1.16","1.17","1.18","1.19","1.20","1.21","1.21.4","1.21.5","1.21.6","1.21.9","1.21.11","26.1","26.2","26.3","26.4"]
+          rows = []
+          for v in versions:
+              title = "Java Edition " + v
               try:
-                  data = urllib.request.urlopen(urllib.request.Request(info[t].get("thumburl") or info[t]["url"], headers={"User-Agent": "VantaLauncher-art-research/1.0"}), timeout=30).read()
-                  im = Image.open(io.BytesIO(data)).convert("RGB")
-                  im.thumbnail((cell, cell))
-                  sheet.paste(im, (x, y + 34))
+                  d = api(action="query", prop="pageimages|images", piprop="original|name", pilimit="1", imlimit="20", titles=title, redirects="1")
+                  pg = list(d["query"]["pages"].values())[0]
+                  orig = (pg.get("original") or {}).get("source")
+                  imgs = [i["title"] for i in pg.get("images", [])][:12]
+                  print(v, "|", pg.get("pageimage"), "|", orig, "|", imgs)
+                  rows.append((v, orig))
               except Exception as ex:
-                  d.text((x + 4, y + 40), "ERR " + str(ex)[:30], fill=(255, 90, 90))
-          sheet.save("build/ui-screenshots/wiki-banner-sheet.png")
-          print("sheet items:", len(keep))
+                  print(v, "ERR", ex)
+          cell, cols = 300, 5
+          rws = (len(rows) + cols - 1) // cols
+          sheet = Image.new("RGB", (cols * cell, rws * (cell + 24)), (20, 22, 28))
+          dr = ImageDraw.Draw(sheet)
+          for i, (v, url) in enumerate(rows):
+              x, y = (i % cols) * cell, (i // cols) * (cell + 24)
+              dr.text((x + 4, y + 5), v, fill=(255, 255, 255))
+              if not url: continue
+              try:
+                  im = Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read())).convert("RGB")
+                  im.thumbnail((cell, cell)); sheet.paste(im, (x, y + 24))
+              except Exception as ex:
+                  dr.text((x + 4, y + 30), "ERR " + str(ex)[:30], fill=(255, 90, 90))
+          sheet.save("build/ui-screenshots/wiki-update-sheet.png")
           PY
           true
 
