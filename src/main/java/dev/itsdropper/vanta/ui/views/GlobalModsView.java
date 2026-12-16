@@ -308,6 +308,7 @@ public class GlobalModsView extends VBox {
         filterSidebar.setPrefWidth(220);
         filterSidebar.setMinWidth(200);
         filterSidebar.setMaxWidth(240);
+        filterSidebar.setMaxHeight(Region.USE_PREF_SIZE);
 
         loaderSearchField.textProperty().addListener((obs, oldValue, newValue) -> rebuildLoaderFilterOptions());
         categorySearchField.textProperty().addListener((obs, oldValue, newValue) -> rebuildCategoryFilterOptions());
