@@ -1,6 +1,5 @@
 package dev.itsdropper.vanta.ui.kit;
 
-import dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt;
 import dev.itsdropper.vanta.ui.components.RemoteImage;
 import javafx.application.Platform;
 import javafx.scene.image.Image;
@@ -68,24 +67,21 @@ public final class ArtPane extends StackPane {
             return;
         }
         int mine = ++request;
-        (known ? MojangReleaseArt.imageFor(minecraftVersion) : MojangReleaseArt.newestImage())
-                .thenCompose(url -> url != null || !fallbackToNewest
-                        ? java.util.concurrent.CompletableFuture.completedFuture(url)
-                        : MojangReleaseArt.newestImage())
-                .thenAccept(url -> {
-                    if (url != null) {
-                        Platform.runLater(() -> {
-                            if (mine == request) {
-                                RemoteImage.load(url, softSource ? 64 : SOURCE_EDGE, softSource ? 64 : SOURCE_EDGE, 0,
-                                        RemoteImage.Shape.ROUNDED, image -> {
-                                            if (mine == request) {
-                                                show(image);
-                                            }
-                                        });
-                            }
-                        });
-                    }
-                });
+        String url = known
+                ? dev.itsdropper.vanta.launcher.mojang.ReleaseKeyArt.urlFor(minecraftVersion.trim())
+                : dev.itsdropper.vanta.launcher.mojang.ReleaseKeyArt.newestUrl();
+        if (url == null && known && fallbackToNewest) {
+            url = dev.itsdropper.vanta.launcher.mojang.ReleaseKeyArt.newestUrl();
+        }
+        if (url != null) {
+            String chosen = url;
+            RemoteImage.load(chosen, softSource ? 64 : 960, softSource ? 36 : 540, 0,
+                    RemoteImage.Shape.ROUNDED, image -> {
+                        if (mine == request) {
+                            show(image);
+                        }
+                    });
+        }
     }
 
     /** One-line state for screenshot diagnostics. */

@@ -689,27 +689,41 @@ public class LauncherView {
                 .supplyAsync(() -> {
                     StringBuilder report = new StringBuilder();
                     try {
-                        java.util.Map<String, String> art = dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.all()
-                                .get(6, java.util.concurrent.TimeUnit.SECONDS);
-                        report.append(dev.itsdropper.vanta.launcher.mojang.MojangReleaseArt.diagnostic()).append('\n');
-                        for (String version : new String[]{"1.21.11", "1.21.4", "1.8.9"}) {
-                            report.append(version).append(" -> ").append(art.get(version)).append('\n');
+                        java.util.concurrent.atomic.AtomicInteger okCount = new java.util.concurrent.atomic.AtomicInteger();
+                        java.util.List<String> urls = dev.itsdropper.vanta.launcher.mojang.ReleaseKeyArt.allUrls();
+                        java.util.concurrent.CountDownLatch probed = new java.util.concurrent.CountDownLatch(urls.size());
+                        java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                                .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+                                .connectTimeout(java.time.Duration.ofSeconds(6)).build();
+                        java.util.concurrent.ConcurrentHashMap<String, String> results = new java.util.concurrent.ConcurrentHashMap<>();
+                        for (String url : urls) {
+                            client.sendAsync(java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
+                                            .timeout(java.time.Duration.ofSeconds(12))
+                                            .header("User-Agent", "VantaLauncher/1.0").GET().build(),
+                                    java.net.http.HttpResponse.BodyHandlers.ofByteArray())
+                                    .whenComplete((response, error) -> {
+                                        if (error != null) {
+                                            results.put(url, "failed: " + error);
+                                        } else {
+                                            results.put(url, "HTTP " + response.statusCode() + " "
+                                                    + response.headers().firstValue("content-type").orElse("?")
+                                                    + " " + response.body().length + " bytes");
+                                        }
+                                        probed.countDown();
+                                    });
                         }
-                        java.util.concurrent.CountDownLatch loaded = new java.util.concurrent.CountDownLatch(2);
-                        java.util.concurrent.atomic.AtomicInteger loadedOk = new java.util.concurrent.atomic.AtomicInteger();
-                        for (String version : new String[]{"1.21.11", "1.21.4"}) {
-                            String url = art.get(version);
-                            if (url == null) {
-                                loaded.countDown();
-                                continue;
-                            }
+                        probed.await(15, java.util.concurrent.TimeUnit.SECONDS);
+                        urls.forEach(url -> report.append(url).append(" -> ").append(results.getOrDefault(url, "timeout")).append('\n'));
+                        java.util.concurrent.CountDownLatch loaded = new java.util.concurrent.CountDownLatch(3);
+                        for (String version : new String[]{"1.21.11", "1.21.4", "26.2"}) {
+                            String url = dev.itsdropper.vanta.launcher.mojang.ReleaseKeyArt.urlFor(version);
                             javafx.application.Platform.runLater(() ->
-                                    dev.itsdropper.vanta.ui.components.RemoteImage.load(url, 540, 540, 0,
+                                    dev.itsdropper.vanta.ui.components.RemoteImage.load(url, 960, 540, 0,
                                             dev.itsdropper.vanta.ui.components.RemoteImage.Shape.ROUNDED,
-                                            image -> { loadedOk.incrementAndGet(); loaded.countDown(); }, loaded::countDown));
+                                            image -> { okCount.incrementAndGet(); loaded.countDown(); }, loaded::countDown));
                         }
-                        loaded.await(6, java.util.concurrent.TimeUnit.SECONDS);
-                        report.append("RemoteImage loaded ").append(loadedOk.get()).append(" of 2\n");
+                        loaded.await(8, java.util.concurrent.TimeUnit.SECONDS);
+                        report.append("RemoteImage loaded ").append(okCount.get()).append(" of 3\n");
                     } catch (Throwable failure) {
                         report.append("art preload failed: ").append(failure).append('\n');
                     }
