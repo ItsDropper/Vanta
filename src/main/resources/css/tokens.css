@@ -325,6 +325,8 @@
     -fx-v-thumb: rgba(16, 24, 40, 0.22);
     -fx-v-thumb-hover: rgba(16, 24, 40, 0.38);
 
+    -fx-v-danger-soft: derive(-fx-vantadanger, 86%);
+    -fx-v-success-soft: derive(-fx-vantasuccess, 86%);
     -fx-v-warning: #9A5F00;
     -fx-v-warning-soft: #FFF0D2;
     -fx-v-info: #1F5FD6;
@@ -348,4 +350,14 @@
 .light-ui .context-menu,
 .light-ui .popup-surface {
     -fx-effect: dropshadow(gaussian, rgba(16, 24, 40, 0.18), 24, 0.1, 0, 8);
+}
+
+.light-ui .danger-button,
+.light-ui .vanta-button-danger {
+    -fx-background-color: derive(-fx-vantadanger, 55%), -fx-v-danger-soft;
+}
+
+.light-ui .danger-button:hover,
+.light-ui .vanta-button-danger:hover {
+    -fx-background-color: -fx-vantadanger, derive(-fx-vantadanger, 78%);
 }
