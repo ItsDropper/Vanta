@@ -561,13 +561,13 @@
 }
 
 .scroll-bar > .thumb {
-    -fx-background-color: rgba(255, 255, 255, 0.14);
+    -fx-background-color: -fx-v-thumb;
     -fx-background-insets: 2;
     -fx-background-radius: 6;
 }
 
 .scroll-bar > .thumb:hover {
-    -fx-background-color: rgba(255, 255, 255, 0.26);
+    -fx-background-color: -fx-v-thumb-hover;
 }
 
 .scroll-bar > .thumb:pressed {

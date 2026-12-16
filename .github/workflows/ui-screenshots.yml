@@ -135,43 +135,55 @@ jobs:
               print("news feed failed:", ex)
           PY
 
-      - name: Probe OneClient version art manifest
-        if: always()
+      - name: Capture light mode screenshots
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/vanta-data-light
+          JAVA_TOOL_OPTIONS: -Dprism.order=sw -Djava.awt.headless=false
         run: |
-          set +e
-          echo '{}' > /tmp/arts.json
-          curl -sS -m 30 -o /tmp/arts.json -w "arts.json HTTP %{http_code} %{content_type}\n" https://meta.polyfrost.org/oneclient/versions/arts.json
-          head -c 3500 /tmp/arts.json; echo
+          set -euo pipefail
+          mkdir -p "$XDG_DATA_HOME"
+          xvfb-run -a -s "-screen 0 1600x1000x24" ./gradlew run --args="--capture-ui-screenshots build/ui-screenshots-light --capture-theme Light"
+
+          grep -qx 'Light' build/ui-screenshots-light/capture-theme.txt
+          screenshots=(build/ui-screenshots-light/[0-9][0-9]-*.png)
+          test "${#screenshots[@]}" -eq 13
+          additional=(build/ui-screenshots-light/additional/[0-9][0-9]-*.png)
+          test "${#additional[@]}" -eq 17
+          test -s build/ui-screenshots-light/overview.png
+
           python3 - <<'PY'
-          import json, io, urllib.request
-          try:
-              from PIL import Image, ImageDraw
-          except Exception:
-              raise SystemExit("no PIL")
-          try:
-              arts = json.load(open('/tmp/arts.json'))
-          except Exception:
-              raise SystemExit('arts.json not JSON (endpoint unavailable)')
-          print(len(arts), "keys")
-          items = list(arts.items())
-          cell, cols = 220, 6
-          rows = (len(items) + cols - 1) // cols
-          sheet = Image.new("RGB", (cols * cell, rows * (cell + 22)), (20, 22, 28))
-          d = ImageDraw.Draw(sheet)
-          for i, (k, path) in enumerate(items):
-              x, y = (i % cols) * cell, (i // cols) * (cell + 22)
-              d.text((x + 4, y + 5), k + "  " + path[-28:], fill=(255, 255, 255))
-              try:
-                  data = urllib.request.urlopen(urllib.request.Request("https://meta.polyfrost.org" + path, headers={"User-Agent": "VantaLauncher"}), timeout=30).read()
-                  im = Image.open(io.BytesIO(data)).convert("RGB")
-                  print(k, path, im.size)
-                  im.thumbnail((cell, cell))
-                  sheet.paste(im, (x, y + 22))
-              except Exception as ex:
-                  d.text((x + 4, y + 30), "ERR " + str(ex)[:28], fill=(255, 90, 90))
-          sheet.save("build/ui-screenshots/oneclient-art-sheet.png")
+          from pathlib import Path
+          import struct
+
+          for directory in (Path("build/ui-screenshots-light"), Path("build/ui-screenshots-light/additional")):
+              for path in sorted(directory.glob("[0-9][0-9]-*.png")):
+                  header = path.read_bytes()[:24]
+                  width, height = struct.unpack(">II", header[16:24])
+                  if (width, height) != (1440, 900):
+                      raise SystemExit(f"{path.name}: expected 1440x900, got {width}x{height}")
           PY
-          true
+          pip install --quiet pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          # A light-mode capture of a page must actually be light; a dark average means the theme did not apply.
+          for name in ("01-home.png", "03-mods.png", "09-settings.png", "10-download-center.png"):
+              im = Image.open(Path("build/ui-screenshots-light") / name).convert("L").resize((64, 40))
+              px = list(im.getdata())
+              mean = sum(px) / len(px)
+              print(name, "mean luma", round(mean, 1))
+              if name != "01-home.png" and mean < 110:
+                  raise SystemExit(f"{name} is too dark for light mode ({mean:.0f})")
+          PY
+
+      - name: Publish light mode screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-ui-screenshots-light
+          path: build/ui-screenshots-light/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Print Mojang art diagnostic
         if: always()
