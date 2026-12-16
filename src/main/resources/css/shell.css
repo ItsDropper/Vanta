@@ -29,7 +29,7 @@
 
 /* With glass on there is no sheet: pages sit directly on the version artwork and their cards float on it. */
 .glass-ui .app-content {
-    -fx-background-color: rgba(8, 10, 14, 0.18);
+    -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-background-radius: 18;
 }

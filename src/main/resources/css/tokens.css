@@ -31,6 +31,9 @@
     -fx-v-hair-strong: rgba(255, 255, 255, 0.10);
     -fx-v-gloss: rgba(255, 255, 255, 0.04);
     -fx-v-scrim: rgba(0, 0, 0, 0.55);
+    -fx-v-dash: rgba(255, 255, 255, 0.12);
+    -fx-v-thumb: rgba(255, 255, 255, 0.14);
+    -fx-v-thumb-hover: rgba(255, 255, 255, 0.26);
 
     /* surface ladder, from the window frame up to a hovered control */
     -fx-v-frame: -fx-vantabg;
@@ -305,4 +308,44 @@
 .experimental-status {
     -fx-font-family: "Geist SemiBold";
     -fx-font-size: 15px;
+}
+
+/* ---------- light mode ------------------------------------------------------
+   Selected through the "Light" theme. ThemeManager adds .light-ui to every themed
+   root, so only the neutral overlay ladders and a few status colours change here;
+   the palette itself arrives as the usual -fx-vanta* values. */
+
+.root.light-ui,
+.vanta-ui-root.light-ui {
+    -fx-v-hair: rgba(16, 24, 40, 0.08);
+    -fx-v-hair-strong: rgba(16, 24, 40, 0.15);
+    -fx-v-gloss: rgba(255, 255, 255, 0.70);
+    -fx-v-scrim: rgba(236, 239, 245, 0.62);
+    -fx-v-dash: rgba(16, 24, 40, 0.26);
+    -fx-v-thumb: rgba(16, 24, 40, 0.22);
+    -fx-v-thumb-hover: rgba(16, 24, 40, 0.38);
+
+    -fx-v-warning: #9A5F00;
+    -fx-v-warning-soft: #FFF0D2;
+    -fx-v-info: #1F5FD6;
+    -fx-v-info-soft: #E2ECFF;
+
+    -fx-v-loader-fabric: #8A6A2C;
+    -fx-v-loader-forge: #3D62A2;
+    -fx-v-loader-neoforge: #C0561A;
+    -fx-v-loader-quilt: #7A49C0;
+    -fx-v-loader-vanilla: #3A8638;
+}
+
+.light-ui .version-backdrop-scrim {
+    -fx-background-color: linear-gradient(to bottom, rgba(238, 241, 247, 0.60), rgba(238, 241, 247, 0.90));
+}
+
+.light-ui .game-log .log-list .list-cell.log-error { -fx-text-fill: #B42318; }
+.light-ui .game-log .log-list .list-cell.log-warn { -fx-text-fill: #9A5F00; }
+
+/* Lighter, cooler shadows: the dark-mode ones look like smudges on a pale surface. */
+.light-ui .context-menu,
+.light-ui .popup-surface {
+    -fx-effect: dropshadow(gaussian, rgba(16, 24, 40, 0.18), 24, 0.1, 0, 8);
 }

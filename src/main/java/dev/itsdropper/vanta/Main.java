@@ -110,9 +110,15 @@ public class Main extends Application {
             outputDirectory = Path.of(arguments.get(captureArgument + 1));
         }
 
-        // CI screenshots are a deterministic visual review of the default Vanta theme,
-        // independent of any local appearance state.
-        ThemeManager.saveThemeName(ThemeManager.DEFAULT_THEME);
+        // CI screenshots are a deterministic visual review of one built-in theme (Vanta unless
+        // "--capture-theme <name>" asks for another), independent of any local appearance state.
+        String captureTheme = ThemeManager.DEFAULT_THEME;
+        int themeArgument = arguments.indexOf("--capture-theme");
+        if (themeArgument >= 0 && themeArgument + 1 < arguments.size()
+                && ThemeManager.getThemes().containsKey(arguments.get(themeArgument + 1))) {
+            captureTheme = arguments.get(themeArgument + 1);
+        }
+        ThemeManager.saveThemeName(captureTheme);
         // Entrance animations would leave pages half-faded in a screenshot.
         dev.itsdropper.vanta.ui.LauncherSettings.setAnimationsEnabled(false);
         ThemeManager.saveAccent(ThemeManager.DEFAULT_ACCENT);
@@ -120,7 +126,7 @@ public class Main extends Application {
         try {
             java.nio.file.Files.createDirectories(outputDirectory);
             java.nio.file.Files.writeString(outputDirectory.resolve("capture-theme.txt"),
-                    ThemeManager.DEFAULT_THEME + "\nAccent: " + ThemeManager.DEFAULT_ACCENT + "\n");
+                    captureTheme + "\nAccent: " + ThemeManager.DEFAULT_ACCENT + "\n");
         } catch (java.io.IOException failure) {
             throw new IllegalStateException("Could not prepare deterministic screenshot theme.", failure);
         }
@@ -128,7 +134,7 @@ public class Main extends Application {
 
         LauncherView launcher = new LauncherView(stage, () -> {}, true);
         Scene scene = new Scene(launcher.getRoot(), WINDOW_WIDTH, WINDOW_HEIGHT);
-        scene.setFill(Color.web("#0B0D12"));
+        scene.setFill(Color.web(ThemeManager.getTheme(captureTheme).background()));
         applyLauncherStylesheets(scene);
 
         stage.setTitle("Vanta — UI screenshot capture");

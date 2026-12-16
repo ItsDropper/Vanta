@@ -57,6 +57,8 @@ public final class ThemeManager {
         VantaFonts.ensureLoaded();
         register(new Theme("Vanta", "#0F6BFF", "#0C0D0F", "#131416", "#1A1B1E", "#232428", "#2B2C31",
                 "#ECEAE4", "#A3A19A", "#85837C", "#EF6B6B", "#4FCB8E"));
+        register(new Theme("Light", "#0F6BFF", "#E8EBF1", "#F2F4F8", "#FFFFFF", "#EAEEF5", "#D3D9E3",
+                "#12161F", "#4A5465", "#5E6879", "#C62F45", "#17784A"));
         register(new Theme("Winter Alya", "#0F6BFF", "#07111F", "#0C1A2B", "#11243A", "#19334F", "#29445F",
                 "#F1F7FF", "#B6CBE0", "#829DB9", "#FF8196", "#78DDBA"));
         register(new Theme("Midnight", "#7C9CFF", "#090B12", "#121622", "#181E2C", "#222A3A", "#2B3447",
@@ -437,6 +439,7 @@ public final class ThemeManager {
         Theme base = getTheme(settings.getProperty("themePreset", DEFAULT_THEME));
         String effectiveAccent = isValidAccent(accent) ? accent.toUpperCase() : base.accent();
         String background = loadCustomColor(settings, "customBackground", base.background());
+        toggleStyleClass(node, "light-ui", isLightPalette(background));
         String surface = loadCustomColor(settings, "customSurface", base.surface());
         String raised = loadCustomColor(settings, "customRaisedSurface", base.surfaceRaised());
         String hoverSurface = loadCustomColor(settings, "customHoverSurface", base.surfaceHover());
@@ -509,6 +512,18 @@ public final class ThemeManager {
             return "transparent";
         }
         return glassEnabled ? glassWindow : background;
+    }
+
+    /** A palette is light when its window colour is closer to white than to black by relative luminance. */
+    static boolean isLightPalette(String background) {
+        Color color = Color.web(background);
+        double luminance = 0.2126 * linear(color.getRed()) + 0.7152 * linear(color.getGreen())
+                + 0.0722 * linear(color.getBlue());
+        return luminance > 0.35;
+    }
+
+    private static double linear(double channel) {
+        return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
     }
 
     private static void toggleStyleClass(Node node, String styleClass, boolean enabled) {
