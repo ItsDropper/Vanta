@@ -37,6 +37,7 @@ public final class ReleaseKeyArt {
             return switch (minor) {
                 case 1 -> "Tiny Takeover Key Art.png";
                 case 2 -> "Chaos Cubed Key Art.png";
+                case 3 -> "Wilderness Bound Key Art.png";
                 case 4 -> "Deep Freeze Key Art.png";
                 default -> null;
             };
@@ -74,7 +75,7 @@ public final class ReleaseKeyArt {
     /** Every distinct picture URL this class can return, for diagnostics. */
     public static List<String> allUrls() {
         Set<String> urls = new LinkedHashSet<>();
-        for (String version : new String[]{"26.1", "26.2", "26.4", "1.21.11", "1.21.9", "1.21.6", "1.21.5",
+        for (String version : new String[]{"26.1", "26.2", "26.3", "26.4", "1.21.11", "1.21.9", "1.21.6", "1.21.5",
                 "1.21.4", "1.21.2", "1.21", "1.20.5", "1.20", "1.19", "1.18", "1.16"}) {
             String url = urlFor(version);
             if (url != null) {
