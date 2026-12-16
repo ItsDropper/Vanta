@@ -135,7 +135,7 @@ jobs:
               print("news feed failed:", ex)
           PY
 
-      - name: Probe Minecraft Wiki update page images
+      - name: Probe Minecraft Wiki key art files
         if: always()
         run: |
           set +e
@@ -147,33 +147,44 @@ jobs:
           def api(**params):
               params["format"] = "json"
               return json.loads(urllib.request.urlopen(urllib.request.Request(API + "?" + urllib.parse.urlencode(params), headers=UA), timeout=60).read())
-          versions = ["1.8.9","1.9","1.10","1.11","1.12","1.13","1.14","1.15","1.16","1.17","1.18","1.19","1.20","1.21","1.21.4","1.21.5","1.21.6","1.21.9","1.21.11","26.1","26.2","26.3","26.4"]
-          rows = []
-          for v in versions:
-              title = "Java Edition " + v
-              try:
-                  d = api(action="query", prop="pageimages|images", piprop="original|name", pilimit="1", imlimit="20", titles=title, redirects="1")
-                  pg = list(d["query"]["pages"].values())[0]
-                  orig = (pg.get("original") or {}).get("source")
-                  imgs = [i["title"] for i in pg.get("images", [])][:12]
-                  print(v, "|", pg.get("pageimage"), "|", orig, "|", imgs)
-                  rows.append((v, orig))
-              except Exception as ex:
-                  print(v, "ERR", ex)
-          cell, cols = 300, 5
-          rws = (len(rows) + cols - 1) // cols
-          sheet = Image.new("RGB", (cols * cell, rws * (cell + 24)), (20, 22, 28))
+          titles = set()
+          for q in ("Key Art", "Key_Art", "key art"):
+              off = 0
+              while True:
+                  d = api(action="query", list="search", srsearch=q, srnamespace="6", srlimit="50", sroffset=str(off))
+                  hits = d["query"]["search"]
+                  titles |= {h["title"] for h in hits}
+                  if "continue" not in d: break
+                  off = d["continue"]["sroffset"]
+          try:
+              d = api(action="query", list="categorymembers", cmtitle="Category:Key_art", cmlimit="500", cmtype="file")
+              titles |= {m["title"] for m in d["query"]["categorymembers"]}
+          except Exception as ex:
+              print("category failed", ex)
+          titles = sorted(titles)
+          print(len(titles), "candidate files")
+          info = {}
+          for i in range(0, len(titles), 40):
+              d = api(action="query", prop="imageinfo", iiprop="url|size", iiurlwidth="500", titles="|".join(titles[i:i+40]))
+              for pg in d["query"]["pages"].values():
+                  if "imageinfo" in pg: info[pg["title"]] = pg["imageinfo"][0]
+          for t in sorted(info):
+              ii = info[t]
+              print(t, ii["width"], "x", ii["height"], ii["url"])
+          keep = sorted(info)[:120]
+          cell, cols = 260, 6
+          rows = (len(keep) + cols - 1) // cols
+          sheet = Image.new("RGB", (cols * cell, max(1, rows) * (cell + 30)), (20, 22, 28))
           dr = ImageDraw.Draw(sheet)
-          for i, (v, url) in enumerate(rows):
-              x, y = (i % cols) * cell, (i // cols) * (cell + 24)
-              dr.text((x + 4, y + 5), v, fill=(255, 255, 255))
-              if not url: continue
+          for i, t in enumerate(keep):
+              x, y = (i % cols) * cell, (i // cols) * (cell + 30)
+              dr.text((x + 4, y + 4), t[5:][:40], fill=(255, 255, 255))
               try:
-                  im = Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read())).convert("RGB")
-                  im.thumbnail((cell, cell)); sheet.paste(im, (x, y + 24))
+                  im = Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(info[t].get("thumburl") or info[t]["url"], headers=UA), timeout=30).read())).convert("RGB")
+                  im.thumbnail((cell, cell)); sheet.paste(im, (x, y + 30))
               except Exception as ex:
-                  dr.text((x + 4, y + 30), "ERR " + str(ex)[:30], fill=(255, 90, 90))
-          sheet.save("build/ui-screenshots/wiki-update-sheet.png")
+                  dr.text((x + 4, y + 36), "ERR " + str(ex)[:30], fill=(255, 90, 90))
+          sheet.save("build/ui-screenshots/wiki-keyart-sheet.png")
           PY
           true
 
