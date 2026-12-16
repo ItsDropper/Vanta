@@ -46,10 +46,12 @@
 /* ---- empty state ---------------------------------------------------------- */
 
 .empty-state {
-    -fx-padding: 88 32 88 32;
-    -fx-background-color: -fx-v-hair, -fx-v-well;
-    -fx-background-insets: 0, 1;
-    -fx-background-radius: 20, 19;
+    -fx-padding: 72 32 72 32;
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(255, 255, 255, 0.12);
+    -fx-border-style: segments(7, 6);
+    -fx-border-width: 1;
+    -fx-border-radius: 16;
 }
 
 .empty-state-plate {

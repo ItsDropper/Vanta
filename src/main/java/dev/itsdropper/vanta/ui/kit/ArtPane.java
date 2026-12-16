@@ -97,7 +97,53 @@ public final class ArtPane extends StackPane {
                 picture.getOpacity(), picture.getFitWidth(), picture.getFitHeight());
     }
 
+    /** Three box-blur passes over a small picture; cheap, and smooth when scaled to the window. */
+    private static Image soften(Image source) {
+        int w = (int) source.getWidth();
+        int h = (int) source.getHeight();
+        if (w < 2 || h < 2 || source.getPixelReader() == null) {
+            return source;
+        }
+        int[] px = new int[w * h];
+        source.getPixelReader().getPixels(0, 0, w, h,
+                javafx.scene.image.PixelFormat.getIntArgbInstance(), px, 0, w);
+        int[] tmp = new int[px.length];
+        for (int pass = 0; pass < 3; pass++) {
+            boxBlur(px, tmp, w, h, 4, true);
+            boxBlur(tmp, px, w, h, 4, false);
+        }
+        javafx.scene.image.WritableImage out = new javafx.scene.image.WritableImage(w, h);
+        out.getPixelWriter().setPixels(0, 0, w, h, javafx.scene.image.PixelFormat.getIntArgbInstance(), px, 0, w);
+        return out;
+    }
+
+    private static void boxBlur(int[] in, int[] out, int w, int h, int r, boolean horizontal) {
+        int lines = horizontal ? h : w;
+        int length = horizontal ? w : h;
+        for (int line = 0; line < lines; line++) {
+            for (int i = 0; i < length; i++) {
+                long a = 0, rr = 0, g = 0, b = 0;
+                int n = 0;
+                for (int k = -r; k <= r; k++) {
+                    int j = Math.max(0, Math.min(length - 1, i + k));
+                    int c = horizontal ? in[line * w + j] : in[j * w + line];
+                    a += c >>> 24; rr += (c >> 16) & 255; g += (c >> 8) & 255; b += c & 255;
+                    n++;
+                }
+                int c = ((int) (a / n) << 24) | ((int) (rr / n) << 16) | ((int) (g / n) << 8) | (int) (b / n);
+                if (horizontal) {
+                    out[line * w + i] = c;
+                } else {
+                    out[i * w + line] = c;
+                }
+            }
+        }
+    }
+
     private void show(Image image) {
+        if (softSource) {
+            image = soften(image);
+        }
         picture.setImage(image);
         picture.setOpacity(0);
         javafx.animation.FadeTransition in = new javafx.animation.FadeTransition(javafx.util.Duration.millis(420), picture);

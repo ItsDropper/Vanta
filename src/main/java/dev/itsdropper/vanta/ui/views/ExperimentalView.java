@@ -64,6 +64,9 @@ public final class ExperimentalView extends VBox implements LauncherViewLifecycl
         Label title = new Label(Localization.text("experimental.title"));
         title.getStyleClass().add("page-title");
         Label intro = new Label(Localization.text("experimental.intro"));
+        intro.setWrapText(true);
+        intro.getStyleClass().add("page-subtitle");
+        VBox header = new VBox(4, eyebrow, title, intro);
 
         VBox authCard = new VBox(10);
         authCard.getStyleClass().add("settings-card");
@@ -119,9 +122,15 @@ public final class ExperimentalView extends VBox implements LauncherViewLifecycl
         vanillaStats.setWrapText(true);
         comparisonStats.setWrapText(true);
         processStartupStats.setWrapText(true);
+        VBox measurements = new VBox(8, cacheStats, measuredInstance, baselineStats, optimizedStats,
+                comparisonStats, processStartupStats, vanillaStats);
+        measurements.getStyleClass().add("vanta-surface-inset");
+        measurements.setPadding(new javafx.geometry.Insets(14, 16, 14, 16));
+        javafx.scene.layout.HBox perfActions = new javafx.scene.layout.HBox(8, clearCache, resetSamples);
+        benchmarkMethod.getStyleClass().add("muted");
+        explanation.getStyleClass().add("muted");
         performanceCard.getChildren().addAll(
-                performanceTitle, explanation, benchmarkMethod, cacheEnabled, cacheStats,
-                measuredInstance, baselineStats, optimizedStats, comparisonStats, processStartupStats, vanillaStats, clearCache, resetSamples
+                performanceTitle, explanation, benchmarkMethod, cacheEnabled, measurements, perfActions
         );
 
         VBox crashCasesCard = new VBox(10);
@@ -142,7 +151,7 @@ public final class ExperimentalView extends VBox implements LauncherViewLifecycl
         crashCasesCard.getChildren().addAll(
                 crashCasesTitle, crashCasesDescription, crashCasesPrivacy, reviewCrashCases);
 
-        VBox pageContent = new VBox(18, eyebrow, title, intro, authCard, socialCard, performanceCard, crashCasesCard);
+        VBox pageContent = new VBox(16, header, authCard, socialCard, performanceCard, crashCasesCard);
         pageContent.setFillWidth(true);
         dev.itsdropper.vanta.ui.ResponsiveLayout.bindPagePadding(pageContent);
 

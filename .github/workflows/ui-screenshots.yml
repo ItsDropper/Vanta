@@ -97,6 +97,82 @@ jobs:
                       raise SystemExit(f"{path.name}: expected 1440x900, got {width}x{height}")
           PY
 
+      - name: Build release art contact sheet
+        if: always()
+        run: |
+          pip install --quiet pillow
+          mkdir -p build/ui-screenshots
+          python3 - <<'PY'
+          import json, io, urllib.request
+          from PIL import Image, ImageDraw
+          BASE = "https://launchercontent.mojang.com"
+          def get(path):
+              req = urllib.request.Request(path if path.startswith("http") else BASE + path, headers={"User-Agent": "VantaLauncher"})
+              return urllib.request.urlopen(req, timeout=30).read()
+          feed = json.loads(get("/v2/javaPatchNotes.json"))
+          rel = [e for e in feed["entries"] if e.get("type") == "release"]
+          cell, label = 200, 22
+          cols = 8
+          rows = (len(rel) + cols - 1) // cols
+          sheet = Image.new("RGB", (cols * cell, rows * (cell + label)), (20, 22, 28))
+          d = ImageDraw.Draw(sheet)
+          for i, e in enumerate(rel):
+              x, y = (i % cols) * cell, (i // cols) * (cell + label)
+              try:
+                  im = Image.open(io.BytesIO(get(e["image"]["url"]))).convert("RGB").resize((cell, cell))
+                  sheet.paste(im, (x, y + label))
+              except Exception as ex:
+                  d.text((x + 4, y + label + 4), "ERR " + str(ex)[:30], fill=(255, 90, 90))
+              d.text((x + 4, y + 5), e["version"], fill=(255, 255, 255))
+          sheet.save("build/ui-screenshots/release-art-sheet.png")
+          try:
+              news = json.loads(get("/v2/news.json"))
+              with open("build/ui-screenshots/news-feed.txt", "w") as f:
+                  for e in (news.get("entries") or news.get("article_grid") or [])[:80]:
+                      f.write(json.dumps({k: e.get(k) for k in ("title", "category", "date", "tag")}, ensure_ascii=False) + " | " + json.dumps(e.get("newsPageImage") or e.get("playPageImage") or e.get("image"), ensure_ascii=False) + "\n")
+              print(open("build/ui-screenshots/news-feed.txt").read()[:3000])
+          except Exception as ex:
+              print("news feed failed:", ex)
+          PY
+
+      - name: Probe OneClient version art manifest
+        if: always()
+        run: |
+          set +e
+          echo '{}' > /tmp/arts.json
+          curl -sS -m 30 -o /tmp/arts.json -w "arts.json HTTP %{http_code} %{content_type}\n" https://meta.polyfrost.org/oneclient/versions/arts.json
+          head -c 3500 /tmp/arts.json; echo
+          python3 - <<'PY'
+          import json, io, urllib.request
+          try:
+              from PIL import Image, ImageDraw
+          except Exception:
+              raise SystemExit("no PIL")
+          try:
+              arts = json.load(open('/tmp/arts.json'))
+          except Exception:
+              raise SystemExit('arts.json not JSON (endpoint unavailable)')
+          print(len(arts), "keys")
+          items = list(arts.items())
+          cell, cols = 220, 6
+          rows = (len(items) + cols - 1) // cols
+          sheet = Image.new("RGB", (cols * cell, rows * (cell + 22)), (20, 22, 28))
+          d = ImageDraw.Draw(sheet)
+          for i, (k, path) in enumerate(items):
+              x, y = (i % cols) * cell, (i // cols) * (cell + 22)
+              d.text((x + 4, y + 5), k + "  " + path[-28:], fill=(255, 255, 255))
+              try:
+                  data = urllib.request.urlopen(urllib.request.Request("https://meta.polyfrost.org" + path, headers={"User-Agent": "VantaLauncher"}), timeout=30).read()
+                  im = Image.open(io.BytesIO(data)).convert("RGB")
+                  print(k, path, im.size)
+                  im.thumbnail((cell, cell))
+                  sheet.paste(im, (x, y + 22))
+              except Exception as ex:
+                  d.text((x + 4, y + 30), "ERR " + str(ex)[:28], fill=(255, 90, 90))
+          sheet.save("build/ui-screenshots/oneclient-art-sheet.png")
+          PY
+          true
+
       - name: Print Mojang art diagnostic
         if: always()
         run: |

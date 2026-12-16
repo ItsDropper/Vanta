@@ -93,6 +93,7 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         this.accentColor = ThemeManager.loadAccent();
 
         getStyleClass().add("settings-shell");
+        dev.itsdropper.vanta.ui.ResponsiveLayout.bindPagePadding(this);
 
         buildNavigation();
         navigation.setPadding(new Insets(VantaUI.spacing(3)));
@@ -521,15 +522,17 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         glassStrength.setMaxWidth(320);
         glassStrength.setBlockIncrement(5);
         glassStrength.setMajorTickUnit(25);
-        glassStrength.setShowTickMarks(true);
+        glassStrength.setShowTickMarks(false);
         glassStrength.setAccessibleText("Glass transparency strength");
         glassStrength.setDisable(!glassEnabled.isSelected());
 
         Label glassStrengthValue = new Label(LauncherSettings.getGlassStrength() + "%");
         glassStrengthValue.getStyleClass().add("settings-value-label");
 
+        Label transparencyLabel = new Label("Transparency");
+        transparencyLabel.setMinWidth(110);
         HBox glassStrengthRow = new HBox(12,
-                new Label("Transparency"), glassStrength, glassStrengthValue);
+                transparencyLabel, glassStrength, glassStrengthValue);
         glassStrengthRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(glassStrength, Priority.ALWAYS);
 
