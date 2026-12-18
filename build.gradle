@@ -158,7 +158,7 @@ tasks.register('verifyUpdaterJar') {
                 throw new GradleException("Updater JAR is missing required runtime classes: ${missing.join(', ')}")
             }
             def entries = jar.entries().toList()
-            if (entries.any { it.name.startsWith('javafx/') }) {
+            if (java.util.Collections.list(jar.entries()).any { it.name.startsWith('javafx/') }) {
                 throw new GradleException('Standalone updater JAR must not depend on JavaFX classes.')
             }
         }
