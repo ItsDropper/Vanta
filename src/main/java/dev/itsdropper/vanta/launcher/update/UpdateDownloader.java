@@ -71,38 +71,27 @@ public class UpdateDownloader {
 
             String expectedHash = updateInfo.getSha256() == null
                     ? readExpectedHash(checksumFile) : updateInfo.getSha256();
-            // A completed transfer is not trusted until its size and SHA-256 match the release metadata.
-            boolean verified = false;
-            for (int verificationAttempt = 1; verificationAttempt <= 3; verificationAttempt++) {
-                downloadFile(archiveUri, temporaryZip, MAX_ARCHIVE_BYTES, progress, progressValue);
+            // The archive transfer owns the single four-attempt retry budget.
+            // A digest/size mismatch is a release-integrity failure, not a reason to
+            // multiply retries against the same signed release metadata.
+            downloadFile(archiveUri, temporaryZip, MAX_ARCHIVE_BYTES, progress, progressValue);
 
-                report(progress, "Verifying update...");
-                if (progressValue != null) progressValue.accept(-1.0);
+            report(progress, "Verifying update...");
+            if (progressValue != null) progressValue.accept(-1.0);
 
-                // Older manifests may omit the size, but the digest is still required.
-                boolean sizeMatches = updateInfo.getSizeBytes() <= 0
-                        || Files.size(temporaryZip) == updateInfo.getSizeBytes();
-                String actualHash = calculateSha256(temporaryZip);
-                boolean hashMatches = MessageDigest.isEqual(
-                        expectedHash.toLowerCase(Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.US_ASCII),
-                        actualHash.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-                if (sizeMatches && hashMatches) {
-                    verified = true;
-                    break;
-                }
-
-                deleteQuietly(temporaryZip);
-                if (verificationAttempt == 3) {
-                    throw new IOException(!sizeMatches
-                            ? "The downloaded update size does not match the release manifest after 3 attempts."
-                            : "The downloaded update failed SHA-256 verification after 3 attempts.");
-                }
-                report(progress, "Downloaded data did not verify. Retrying ("
-                        + (verificationAttempt + 1) + "/3)...");
-                java.util.concurrent.TimeUnit.MILLISECONDS.sleep(
-                        UpdateHttpRetry.retryDelayMillis(verificationAttempt));
+            boolean sizeMatches = updateInfo.getSizeBytes() <= 0
+                    || Files.size(temporaryZip) == updateInfo.getSizeBytes();
+            if (!sizeMatches) {
+                throw new IOException("The downloaded update size does not match the release manifest.");
             }
-            if (!verified) throw new IOException("The update could not be verified.");
+
+            String actualHash = calculateSha256(temporaryZip);
+            boolean hashMatches = MessageDigest.isEqual(
+                    expectedHash.toLowerCase(Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+                    actualHash.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            if (!hashMatches) {
+                throw new IOException("The downloaded update failed SHA-256 verification.");
+            }
 
             report(progress, "Update verified successfully.");
             // Publish only the verified archive; until this move the previous downloaded release remains untouched.
@@ -209,10 +198,23 @@ public class UpdateDownloader {
                 .GET()
                 .build();
 
-        HttpResponse<InputStream> response = UpdateHttpRetry.send(httpClient, request);
+        final HttpResponse<InputStream> response;
+        try {
+            // One transfer attempt per outer retry. Avoid multiplying retries across
+            // the HTTP, stream, and checksum layers (which previously allowed 48 requests).
+            response = UpdateHttpRetry.sendOnce(httpClient, request);
+        } catch (IOException networkFailure) {
+            throw new RetryableTransferException(
+                    "The update request could not be completed.", networkFailure);
+        }
 
         try (InputStream input = response.body()) {
             if (response.statusCode() != 200) {
+                if (UpdateHttpRetry.isRetryableStatus(response.statusCode())) {
+                    throw new RetryableTransferException(
+                            "The update server temporarily returned HTTP " + response.statusCode() + ".",
+                            null);
+                }
                 throw new IOException("The update server returned HTTP " + response.statusCode() + ".");
             }
             validateResponseUri(response.uri());
