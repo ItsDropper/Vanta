@@ -127,6 +127,45 @@ tasks.register('updaterJar', Jar) {
 }
 
 
+/**
+ * Validate the exact standalone helper artifact shipped inside every platform image.
+ * Unit tests alone cannot catch an accidentally incomplete updater JAR.
+ */
+tasks.register('verifyUpdaterJar') {
+    dependsOn tasks.named('updaterJar')
+    doLast {
+        File archive = tasks.named('updaterJar').get().archiveFile.get().asFile
+        if (!archive.isFile() || archive.length() == 0L) {
+            throw new GradleException("Updater JAR was not produced: ${archive}")
+        }
+        def requiredEntries = [
+                'dev/itsdropper/vanta/launcher/update/UpdaterMain.class',
+                'dev/itsdropper/vanta/launcher/update/UpdateTransaction.class',
+                'dev/itsdropper/vanta/launcher/update/UpdateTransaction$InstallationLock.class',
+                'dev/itsdropper/vanta/launcher/update/ApplicationLocator.class',
+                'dev/itsdropper/vanta/launcher/update/Platform.class',
+                'dev/itsdropper/vanta/launcher/update/UpdaterWorkspaceCleanup.class'
+        ]
+        new java.util.jar.JarFile(archive).withCloseable { jar ->
+            def manifest = jar.manifest
+            if (manifest == null
+                    || manifest.mainAttributes.getValue('Main-Class')
+                    != 'dev.itsdropper.vanta.launcher.update.UpdaterMain') {
+                throw new GradleException('Updater JAR has an invalid or missing Main-Class manifest entry.')
+            }
+            def missing = requiredEntries.findAll { jar.getJarEntry(it) == null }
+            if (!missing.isEmpty()) {
+                throw new GradleException("Updater JAR is missing required runtime classes: ${missing.join(', ')}")
+            }
+            def entries = jar.entries().toList()
+            if (entries.any { it.name.startsWith('javafx/') }) {
+                throw new GradleException('Standalone updater JAR must not depend on JavaFX classes.')
+            }
+        }
+        println "Verified standalone updater artifact: ${archive.name} (${archive.length()} bytes)"
+    }
+}
+
 tasks.register('updaterJarChecksum') {
     dependsOn tasks.named('updaterJar')
     doLast {
