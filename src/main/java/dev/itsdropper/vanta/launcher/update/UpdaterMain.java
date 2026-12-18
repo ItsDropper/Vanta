@@ -580,6 +580,28 @@ public final class UpdaterMain {
         log("Payload: " + payload);
     }
 
+    static boolean isRetryablePayloadMoveFailure(IOException failure) {
+        if (failure == null) return false;
+        String operatingSystem = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        // Windows commonly reports a transient sharing violation as AccessDeniedException.
+        // On other platforms that exception is more likely to represent a real permission error.
+        if (failure instanceof java.nio.file.AccessDeniedException) {
+            return operatingSystem.contains("windows");
+        }
+        if (failure instanceof java.nio.file.FileSystemException fileSystemFailure) {
+            String reason = fileSystemFailure.getReason();
+            if (reason == null) return false;
+            String normalized = reason.toLowerCase(java.util.Locale.ROOT);
+            return normalized.contains("used by another process")
+                    || normalized.contains("being used")
+                    || normalized.contains("sharing violation")
+                    || normalized.contains("resource busy")
+                    || normalized.contains("device or resource busy")
+                    || normalized.contains("text file busy");
+        }
+        return false;
+    }
+
     private static void moveApplication(
             Path activePayload,
             Path stagedPayload,
@@ -587,8 +609,12 @@ public final class UpdaterMain {
     ) throws IOException {
         long startedAt = System.currentTimeMillis();
         IOException lastError = null;
+        int attempts = 0;
+        final int maximumAttempts = 24;
 
-        while (System.currentTimeMillis() - startedAt < FILE_RELEASE_TIMEOUT_MS) {
+        while (attempts < maximumAttempts
+                && System.currentTimeMillis() - startedAt < FILE_RELEASE_TIMEOUT_MS) {
+            attempts++;
             try {
                 log("Moving current application payload to rollback slot: " + activePayload);
                 moveDirectory(activePayload, backupPayload);
@@ -608,6 +634,11 @@ public final class UpdaterMain {
                 }
             } catch (IOException error) {
                 lastError = error;
+                if (!isRetryablePayloadMoveFailure(error)) {
+                    log("Payload replacement failed with a non-transient filesystem error; stopping immediately: "
+                            + error);
+                    throw error;
+                }
                 if (Files.exists(backupPayload) && !Files.exists(activePayload)) {
                     try {
                         moveDirectory(backupPayload, activePayload);
@@ -615,11 +646,14 @@ public final class UpdaterMain {
                         error.addSuppressed(rollbackFailure);
                     }
                 }
-                log("Payload replacement attempt failed; retrying: " + error);
+                if (attempts >= maximumAttempts
+                        || System.currentTimeMillis() - startedAt >= FILE_RELEASE_TIMEOUT_MS) {
+                    break;
+                }
+                long delay = Math.min(5_000L, 250L << Math.min(attempts - 1, 4));
+                log("Transient payload lock; retrying replacement (attempt "
+                        + attempts + "/" + maximumAttempts + ", delay " + delay + " ms): " + error);
                 try {
-                    long elapsed = System.currentTimeMillis() - startedAt;
-                    long retryNumber = Math.max(1, elapsed / 5_000);
-                    long delay = Math.min(5_000, RETRY_DELAY_MS * (1L << Math.min(retryNumber, 4)));
                     TimeUnit.MILLISECONDS.sleep(delay);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
