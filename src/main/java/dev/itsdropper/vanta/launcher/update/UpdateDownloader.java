@@ -92,9 +92,9 @@ public class UpdateDownloader {
                 }
 
                 deleteQuietly(temporaryZip);
-                if (verificationAttempt == 3) {
+                if (verificationAttempt == 1) {
                     throw new IOException(!sizeMatches
-                            ? "The downloaded update size does not match the release manifest after the download retry budget was exhausted."
+                            ? "The downloaded update size does not match the release manifest."
                             : "The downloaded update failed SHA-256 verification after 3 attempts.");
                 }
                 report(progress, "Downloaded data did not verify. Retrying ("
