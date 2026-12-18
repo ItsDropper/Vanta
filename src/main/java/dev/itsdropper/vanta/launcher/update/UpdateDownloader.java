@@ -28,13 +28,23 @@ public class UpdateDownloader {
             "objects.githubusercontent.com"
     );
 
-    private final HttpClient httpClient;
+    private final HttpTransport transport;
+
+    @FunctionalInterface
+    interface HttpTransport {
+        HttpResponse<InputStream> send(HttpRequest request) throws IOException, InterruptedException;
+    }
 
     public UpdateDownloader() {
-        httpClient = HttpClient.newBuilder()
+        HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(CONNECT_TIMEOUT)
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
+        this.transport = request -> UpdateHttpRetry.sendOnce(client, request);
+    }
+
+    UpdateDownloader(HttpTransport transport) {
+        this.transport = java.util.Objects.requireNonNull(transport, "transport");
     }
 
     public Path downloadAndVerify(
@@ -202,7 +212,7 @@ public class UpdateDownloader {
         try {
             // One transfer attempt per outer retry. Avoid multiplying retries across
             // the HTTP, stream, and checksum layers (which previously allowed 48 requests).
-            response = UpdateHttpRetry.sendOnce(httpClient, request);
+            response = transport.send(request);
         } catch (IOException networkFailure) {
             throw new RetryableTransferException(
                     "The update request could not be completed.", networkFailure);

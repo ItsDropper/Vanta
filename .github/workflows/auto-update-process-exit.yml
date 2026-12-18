@@ -1,4 +1,4 @@
-name: Auto-update process exit regression
+name: Updater reliability regression
 
 on:
   pull_request:
@@ -39,7 +39,7 @@ concurrency:
 
 jobs:
   updater-process-exit:
-    name: Updater process exit (${{ matrix.os }})
+    name: Updater reliability (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -55,10 +55,10 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Run updater process-exit regression test
+      - name: Run JUnit suite and verify standalone updater JAR (Unix)
         if: runner.os != 'Windows'
-        run: bash gradlew --no-daemon test
+        run: bash gradlew --no-daemon test verifyUpdaterJar
 
-      - name: Run updater process-exit regression test
+      - name: Run JUnit suite and verify standalone updater JAR (Windows)
         if: runner.os == 'Windows'
-        run: .\gradlew.bat --no-daemon test
+        run: .\gradlew.bat --no-daemon test verifyUpdaterJar
