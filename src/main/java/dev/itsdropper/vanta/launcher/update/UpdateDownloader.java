@@ -73,7 +73,7 @@ public class UpdateDownloader {
                     ? readExpectedHash(checksumFile) : updateInfo.getSha256();
             // A completed transfer is not trusted until its size and SHA-256 match the release metadata.
             boolean verified = false;
-            for (int verificationAttempt = 1; verificationAttempt <= 3; verificationAttempt++) {
+            for (int verificationAttempt = 1; verificationAttempt <= 1; verificationAttempt++) {
                 downloadFile(archiveUri, temporaryZip, MAX_ARCHIVE_BYTES, progress, progressValue);
 
                 report(progress, "Verifying update...");
@@ -94,7 +94,7 @@ public class UpdateDownloader {
                 deleteQuietly(temporaryZip);
                 if (verificationAttempt == 3) {
                     throw new IOException(!sizeMatches
-                            ? "The downloaded update size does not match the release manifest after 3 attempts."
+                            ? "The downloaded update size does not match the release manifest after the download retry budget was exhausted."
                             : "The downloaded update failed SHA-256 verification after 3 attempts.");
                 }
                 report(progress, "Downloaded data did not verify. Retrying ("
@@ -209,10 +209,23 @@ public class UpdateDownloader {
                 .GET()
                 .build();
 
-        HttpResponse<InputStream> response = UpdateHttpRetry.send(httpClient, request);
+        final HttpResponse<InputStream> response;
+        try {
+            // One transfer attempt per outer retry. Avoid multiplying retries across
+            // the HTTP, stream, and checksum layers (which previously allowed 48 requests).
+            response = UpdateHttpRetry.sendOnce(httpClient, request);
+        } catch (IOException networkFailure) {
+            throw new RetryableTransferException(
+                    "The update request could not be completed.", networkFailure);
+        }
 
         try (InputStream input = response.body()) {
             if (response.statusCode() != 200) {
+                if (UpdateHttpRetry.isRetryableStatus(response.statusCode())) {
+                    throw new RetryableTransferException(
+                            "The update server temporarily returned HTTP " + response.statusCode() + ".",
+                            null);
+                }
                 throw new IOException("The update server returned HTTP " + response.statusCode() + ".");
             }
             validateResponseUri(response.uri());
