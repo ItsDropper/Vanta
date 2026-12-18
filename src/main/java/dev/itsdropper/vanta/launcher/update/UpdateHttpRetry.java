@@ -16,6 +16,14 @@ final class UpdateHttpRetry {
     private UpdateHttpRetry() {
     }
 
+    /** Sends exactly one request. Download retries are owned by UpdateDownloader. */
+    static HttpResponse<InputStream> sendOnce(
+            HttpClient client,
+            HttpRequest request
+    ) throws IOException, InterruptedException {
+        return client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+    }
+
     static HttpResponse<InputStream> send(
             HttpClient client,
             HttpRequest request
