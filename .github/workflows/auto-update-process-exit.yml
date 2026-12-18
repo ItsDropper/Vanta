@@ -55,7 +55,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Run complete updater regression suite and verify packaged helper
+      - name: Run JUnit suite and verify standalone updater JAR (Unix)
         if: runner.os != 'Windows'
         run: bash gradlew --no-daemon test verifyUpdaterJar
 
