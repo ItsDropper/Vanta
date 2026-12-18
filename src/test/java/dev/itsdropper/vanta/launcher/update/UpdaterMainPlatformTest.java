@@ -138,6 +138,27 @@ class UpdaterMainPlatformTest {
         }
     }
 
+    @Test
+    void retriesOnlyRecognizedTransientPayloadLocks() {
+        String previous = System.getProperty("os.name");
+        try {
+            System.setProperty("os.name", "Windows 11");
+            assertTrue(UpdaterMain.isRetryablePayloadMoveFailure(
+                    new java.nio.file.AccessDeniedException("Vanta/app")));
+            assertFalse(UpdaterMain.isRetryablePayloadMoveFailure(
+                    new java.io.IOException("No such file or directory")));
+
+            System.setProperty("os.name", "Linux");
+            assertFalse(UpdaterMain.isRetryablePayloadMoveFailure(
+                    new java.nio.file.AccessDeniedException("Vanta/app")));
+            assertTrue(UpdaterMain.isRetryablePayloadMoveFailure(
+                    new java.nio.file.FileSystemException(
+                            "Vanta/app", null, "Device or resource busy")));
+        } finally {
+            restoreOs(previous);
+        }
+    }
+
     private Path createFile(Path file) throws Exception {
         Files.createDirectories(file.getParent());
         Files.writeString(file, "test");
