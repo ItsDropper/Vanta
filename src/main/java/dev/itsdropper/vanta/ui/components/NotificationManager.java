@@ -438,13 +438,17 @@ public class NotificationManager {
     /** Releases the download subscription and JavaFX timers when the launcher closes. */
     public void close() {
         DownloadCenterService.getInstance().removeListener(downloadListener);
-        runOnFxThread(() -> {
-            cancelDismissTimer();
-            cancelDownloadCompletion();
-            cancelDownloadIdleReset();
-            removeCurrent();
-            if (activeManager == this) activeManager = null;
-        });
+        if (activeManager == this) activeManager = null;
+        try {
+            runOnFxThread(() -> {
+                cancelDismissTimer();
+                cancelDownloadCompletion();
+                cancelDownloadIdleReset();
+                removeCurrent();
+            });
+        } catch (IllegalStateException toolkitAlreadyStopped) {
+            // Shutdown must not fail just because JavaFX no longer accepts runLater.
+        }
     }
 
     private void runOnFxThread(Runnable runnable) {
