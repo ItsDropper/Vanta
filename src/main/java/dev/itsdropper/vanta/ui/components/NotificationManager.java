@@ -214,6 +214,7 @@ public class NotificationManager {
             progressDismissed = false;
             downloadProgressOwned = false;
             cancelDownloadCompletion();
+            cancelDownloadIdleReset();
             downloadBatchTaskIds.clear();
             currentProgress = false;
             currentConfirmation = false;
@@ -239,6 +240,7 @@ public class NotificationManager {
             progressDismissed = false;
             downloadProgressOwned = false;
             cancelDownloadCompletion();
+            cancelDownloadIdleReset();
             downloadBatchTaskIds.clear();
             currentProgress = false;
             currentConfirmation = true;
