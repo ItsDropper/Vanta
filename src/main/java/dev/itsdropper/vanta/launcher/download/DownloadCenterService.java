@@ -90,6 +90,7 @@ public final class DownloadCenterService {
     public synchronized void complete(long id, long size) {
         update(id, old -> new Task(old.id(), old.name(), old.source(), old.target(), old.expectedSha1(),
                 Status.COMPLETED, size, size, old.startedAt(), Instant.now(), null));
+        lastProgressPublicationNanos.remove(id);
     }
 
     public synchronized void fail(long id, Throwable failure) {
@@ -100,6 +101,7 @@ public final class DownloadCenterService {
         final String reason = message;
         update(id, old -> new Task(old.id(), old.name(), old.source(), old.target(), old.expectedSha1(),
                 Status.FAILED, old.receivedBytes(), old.totalBytes(), old.startedAt(), Instant.now(), reason));
+        lastProgressPublicationNanos.remove(id);
     }
 
     public synchronized void clearFinished() {
