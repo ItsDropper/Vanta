@@ -428,6 +428,8 @@ public class LauncherView {
 
         if (!screenshotMode) {
             environmentGuardianService.start();
+            installFileDrop();
+            warnIfDataFolderInOneDrive();
             TelemetryService.track("launcher_started");
             showPage(switch (LauncherSettings.getStartPage()) {
                 case "Instances" -> Sidebar.Page.INSTANCES;
@@ -1179,6 +1181,147 @@ public class LauncherView {
                         notifications.error("Vanta profile installation failed", message));
             }
         });
+    }
+
+    // =============================================================
+    // DRAG AND DROP
+    // =============================================================
+
+    private static boolean isModFile(java.io.File file) {
+        return file.isFile() && file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".jar");
+    }
+
+    private static boolean isModpackFile(java.io.File file) {
+        return file.isFile() && file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".mrpack");
+    }
+
+    private boolean onboardingVisible() {
+        return root.getChildren().stream().anyMatch(node -> node.getStyleClass().contains("onboarding-overlay"));
+    }
+
+    /** Lets people drop mod .jar files or a .mrpack modpack anywhere on the window instead of hunting for Import. */
+    private void installFileDrop() {
+        root.setOnDragOver(event -> {
+            if (!onboardingVisible() && event.getDragboard().hasFiles()
+                    && event.getDragboard().getFiles().stream().anyMatch(f -> isModFile(f) || isModpackFile(f))) {
+                event.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
+            }
+            event.consume();
+        });
+        root.setOnDragDropped(event -> {
+            boolean handled = false;
+            if (!onboardingVisible() && event.getDragboard().hasFiles()) {
+                handled = handleDroppedFiles(event.getDragboard().getFiles(), event.getScreenX(), event.getScreenY());
+            }
+            event.setDropCompleted(handled);
+            event.consume();
+        });
+    }
+
+    private boolean handleDroppedFiles(java.util.List<java.io.File> files, double screenX, double screenY) {
+        java.io.File modpack = files.stream().filter(LauncherView::isModpackFile).findFirst().orElse(null);
+        if (modpack != null) {
+            ImportInstanceView importView = new ImportInstanceView(
+                    this::showCreateInstanceView,
+                    this::instanceCreated,
+                    this::refreshAfterPrismMigration
+            );
+            viewHost.show(importView);
+            importView.importDroppedModpack(modpack);
+            return true;
+        }
+        java.util.List<java.io.File> mods = files.stream().filter(LauncherView::isModFile).toList();
+        if (mods.isEmpty()) {
+            notifications.error("Can't add that file", "Drop mod .jar files or a .mrpack modpack onto Vanta.");
+            return false;
+        }
+        UiExecutor.shared().execute(() -> {
+            java.util.List<Instance> instances = InstanceManager.discoverInstances();
+            UiExecutor.shared().dispatchToUi(() -> {
+                if (instances.isEmpty()) {
+                    notifications.error("No instance to add to", "Create an instance first, then drop the mods again.");
+                } else if (instances.size() == 1) {
+                    addDroppedMods(instances.get(0), mods);
+                } else {
+                    javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+                    javafx.scene.control.MenuItem header = new javafx.scene.control.MenuItem(
+                            "Add " + mods.size() + (mods.size() == 1 ? " mod" : " mods") + " to…");
+                    header.setDisable(true);
+                    menu.getItems().add(header);
+                    instances.stream().limit(15).forEach(instance -> {
+                        javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(instance.getName());
+                        item.setOnAction(action -> addDroppedMods(instance, mods));
+                        menu.getItems().add(item);
+                    });
+                    menu.show(root, screenX, screenY);
+                }
+            });
+        });
+        return true;
+    }
+
+    private void addDroppedMods(Instance instance, java.util.List<java.io.File> mods) {
+        UiExecutor.shared().execute(() -> {
+            int added = 0;
+            int skipped = 0;
+            String failure = null;
+            try {
+                java.nio.file.Path directory = instance.getDirectory().resolve("mods");
+                java.nio.file.Files.createDirectories(directory);
+                for (java.io.File mod : mods) {
+                    java.nio.file.Path target = directory.resolve(mod.getName());
+                    if (java.nio.file.Files.exists(target) || !looksLikeJar(mod.toPath())) {
+                        skipped++;
+                        continue;
+                    }
+                    java.nio.file.Files.copy(mod.toPath(), target);
+                    added++;
+                }
+            } catch (java.io.IOException e) {
+                failure = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+            int addedCount = added;
+            int skippedCount = skipped;
+            String error = failure;
+            UiExecutor.shared().dispatchToUi(() -> {
+                if (error != null) {
+                    notifications.error("Couldn't add the mod", error);
+                } else if (addedCount == 0) {
+                    notifications.error("Nothing added",
+                            "Those files are already in " + instance.getName() + " or aren't valid mod .jar files.");
+                } else {
+                    notifications.success("Added " + addedCount + (addedCount == 1 ? " mod" : " mods"),
+                            "Copied to " + instance.getName() + (skippedCount > 0
+                                    ? ". " + skippedCount + " skipped (already there or not a .jar)." : "."));
+                }
+            });
+        });
+    }
+
+    /** A jar is a zip archive, which always starts with "PK". */
+    private static boolean looksLikeJar(java.nio.file.Path file) {
+        try (java.io.InputStream in = java.nio.file.Files.newInputStream(file)) {
+            return in.read() == 'P' && in.read() == 'K';
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
+    /** OneDrive syncing game files makes Minecraft slow and can corrupt worlds; say so once. */
+    private void warnIfDataFolderInOneDrive() {
+        if (LauncherSettings.isOneDriveWarningShown()) {
+            return;
+        }
+        String path = dev.itsdropper.vanta.launcher.MinecraftLocator.getVantaDirectory().toString();
+        if (!path.toLowerCase(java.util.Locale.ROOT).contains("onedrive")) {
+            return;
+        }
+        LauncherSettings.setOneDriveWarningShown(true);
+        notifications.error(
+                "Vanta's folder is inside OneDrive",
+                "OneDrive syncs every game file, which can slow Minecraft and conflict with your worlds. "
+                        + "Consider excluding the Vanta folder from OneDrive sync."
+        );
     }
 
     private void showImportInstanceView() {
