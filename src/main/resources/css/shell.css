@@ -567,6 +567,12 @@
     -fx-text-fill: derive(-fx-vantadanger, 25%);
 }
 
+.notification-progress-value {
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -fx-vantasubtle;
+}
+
 .notification-close {
     -fx-background-color: transparent;
     -fx-background-radius: 7;
