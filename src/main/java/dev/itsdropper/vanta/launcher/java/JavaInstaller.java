@@ -78,6 +78,13 @@ public class JavaInstaller {
             throw new IOException("Eclipse Temurin did not provide a trusted download URL and SHA-256 checksum.");
         }
 
+        dev.itsdropper.vanta.ui.components.NotificationManager notifications =
+                dev.itsdropper.vanta.ui.components.NotificationManager.getGlobal();
+        if (notifications != null) {
+            notifications.showProgress("Installing Java " + version,
+                    "Preparing the verified Temurin runtime...");
+        }
+
         System.out.println(
                 "Downloading Temurin Java "
                         + version
@@ -87,7 +94,13 @@ public class JavaInstaller {
         boolean windows = Platform.operatingSystem() == Platform.OperatingSystem.WINDOWS;
         Path archive = javaDirectory.resolve(windows ? "java.zip" : "java.tar.gz");
 
+        if (notifications != null) {
+            notifications.updateProgress("Downloading the Temurin Java " + version + " archive...");
+        }
         dev.itsdropper.vanta.launcher.instance.DownloadUtil.downloadFile(downloadUrl, archive, null);
+        if (notifications != null) {
+            notifications.updateProgress("Verifying the downloaded archive checksum...");
+        }
         if (!sha256(archive).equals(expectedSha256)) {
             Files.deleteIfExists(archive);
             throw new IOException("Temurin Java archive failed SHA-256 verification.");
@@ -99,6 +112,9 @@ public class JavaInstaller {
                         + "..."
         );
 
+        if (notifications != null) {
+            notifications.updateProgress("Extracting Java " + version + "...");
+        }
         if (windows) {
             extractZip(archive, javaDirectory);
         } else {
@@ -127,6 +143,10 @@ public class JavaInstaller {
          * Verify that the downloaded runtime actually works and is
          * the expected Java version.
          */
+        if (notifications != null) {
+            notifications.updateProgress("Verifying Java " + version
+                    + (runtimeDirectory.endsWith("-zgc") ? " and ZGC support..." : "..."));
+        }
         JavaVerifier.verify(java, version);
         if (runtimeDirectory.endsWith("-zgc") && !JavaVerifier.supportsZgc(java)) {
             throw new IllegalStateException("The installed Temurin runtime does not support ZGC.");
@@ -137,6 +157,9 @@ public class JavaInstaller {
                         + version
                         + " installed successfully."
         );
+        if (notifications != null) {
+            notifications.success("Java installed", "Temurin Java " + version + " is ready.");
+        }
 
         return java;
     }
