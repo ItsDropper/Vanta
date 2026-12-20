@@ -320,6 +320,11 @@ public class NotificationManager {
                         downloadSummary(active)
                 );
             } else if (currentProgress) {
+                if (downloadProgressOwned) {
+                    currentNotification.setTitle(active.size() == 1
+                            ? "Downloading " + active.get(0).name()
+                            : "Downloading " + active.size() + " files");
+                }
                 currentNotification.setMessage(downloadSummary(active));
             } else if (!currentConfirmation) {
                 // A new install takes priority over an old success/error toast.
