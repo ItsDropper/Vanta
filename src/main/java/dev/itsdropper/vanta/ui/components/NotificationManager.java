@@ -183,8 +183,18 @@ public class NotificationManager {
         }
 
         runOnFxThread(() -> {
-            cancelDismissTimer();
+            boolean wasProgressDismissed = progressDismissed && currentNotification == null;
             progressDismissed = false;
+            if (wasProgressDismissed) {
+                currentProgress = false;
+                downloadProgressOwned = false;
+                cancelDownloadCompletion();
+                cancelDownloadIdleReset();
+                downloadBatchTaskIds.clear();
+                removeCurrent();
+                return;
+            }
+            cancelDismissTimer();
             downloadProgressOwned = false;
             cancelDownloadCompletion();
             cancelDownloadIdleReset();
