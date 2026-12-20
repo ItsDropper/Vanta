@@ -223,6 +223,8 @@ public class NotificationView extends VBox {
             case CONFIRM -> {
                 progressIndicator.setVisible(false);
                 progressIndicator.setManaged(false);
+                progressValueLabel.setVisible(false);
+                progressValueLabel.setManaged(false);
                 progressBar.setVisible(false);
                 progressBar.setManaged(false);
                 closeButton.setVisible(true);
@@ -233,6 +235,8 @@ public class NotificationView extends VBox {
             case ERROR -> {
                 progressIndicator.setVisible(false);
                 progressIndicator.setManaged(false);
+                progressValueLabel.setVisible(false);
+                progressValueLabel.setManaged(false);
                 progressBar.setVisible(false);
                 progressBar.setManaged(false);
                 closeButton.setVisible(true);
