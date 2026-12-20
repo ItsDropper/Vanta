@@ -456,6 +456,11 @@ public class NotificationManager {
     }
 
     private void runOnFxThread(Runnable runnable) {
-        UiExecutor.shared().runOnUiThread(runnable);
+        try {
+            UiExecutor.shared().runOnUiThread(runnable);
+        } catch (IllegalStateException toolkitUnavailable) {
+            // Notification delivery is best-effort; it must never fail an install
+            // or download merely because the launcher window is closing.
+        }
     }
 }
