@@ -43,6 +43,14 @@ public final class Localization {
 
     /** Loads the saved language before any launcher views are constructed. */
     public static void initializeFromSettings() {
+        // First run: start in the computer's language when Vanta has a translation for it, so a German or
+        // Finnish player is not greeted in English. Existing installs keep whatever they had.
+        if (!LauncherSettings.hasLanguagePreference() && OnboardingManager.shouldShow()) {
+            String detected = supportedCodeFor(Locale.getDefault());
+            if (detected != null) {
+                LauncherSettings.setPreferredLanguageCode(detected);
+            }
+        }
         String code = LauncherSettings.getPreferredLanguageCode();
         Locale requested = Locale.forLanguageTag(code);
         if (!isSupported(code)) {
@@ -51,6 +59,18 @@ public final class Localization {
 
         activeLocale = requested;
         activeBundle = ResourceBundle.getBundle(BUNDLE_BASE_NAME, requested);
+    }
+
+    /** The supported language code matching the locale's language, or null. Visible for tests. */
+    static String supportedCodeFor(Locale locale) {
+        if (locale == null) return null;
+        String language = locale.getLanguage();
+        for (Language candidate : SUPPORTED_LANGUAGES) {
+            if (Locale.forLanguageTag(candidate.code()).getLanguage().equals(language)) {
+                return candidate.code();
+            }
+        }
+        return null;
     }
 
     public static String text(String key) {

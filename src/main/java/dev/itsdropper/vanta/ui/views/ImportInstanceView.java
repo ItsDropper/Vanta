@@ -452,6 +452,11 @@ public class ImportInstanceView extends VBox {
 // IMPORT
 // =============================================================
 
+    /** Starts the import for a modpack file dropped onto the launcher window. */
+    public void importDroppedModpack(File file) {
+        importModpack(file);
+    }
+
     private void importModpack(
             File file
     ) {

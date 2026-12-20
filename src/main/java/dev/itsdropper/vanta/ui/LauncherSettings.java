@@ -35,6 +35,20 @@ public final class LauncherSettings {
         return Localization.isSupported(code) ? code : "en";
     }
 
+    /** True once a language has been saved, either by the user or by first-run detection. */
+    public static boolean hasLanguagePreference() {
+        return load().containsKey("languageCode");
+    }
+
+    /** One-time notice that Vanta's data folder sits inside OneDrive. */
+    public static boolean isOneDriveWarningShown() {
+        return getBoolean("oneDriveWarningShown", false);
+    }
+
+    public static void setOneDriveWarningShown(boolean value) {
+        setBoolean("oneDriveWarningShown", value);
+    }
+
     public static void setPreferredLanguageCode(String languageCode) {
         if (languageCode == null) return;
         String normalized = languageCode.trim();

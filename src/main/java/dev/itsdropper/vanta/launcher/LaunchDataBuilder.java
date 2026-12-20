@@ -300,8 +300,7 @@ public class LaunchDataBuilder {
      */
     static int clampRamToSystem(int requestedMb, long physicalMb) {
         if (physicalMb <= 0) return requestedMb;
-        long reserve = Math.max(2048L, physicalMb / 4L);
-        int cap = (int) Math.max(1024L, physicalMb - reserve);
+        int cap = SystemMemory.recommendedMaxMb(physicalMb);
         if (requestedMb > cap) {
             System.out.println("[Vanta Launch] Lowering memory from " + requestedMb + " MB to " + cap
                     + " MB so this computer keeps enough free for the system.");
@@ -311,15 +310,7 @@ public class LaunchDataBuilder {
     }
 
     private static long physicalMemoryMb() {
-        try {
-            var os = java.lang.management.ManagementFactory.getOperatingSystemMXBean();
-            if (os instanceof com.sun.management.OperatingSystemMXBean sun) {
-                return sun.getTotalMemorySize() / (1024L * 1024L);
-            }
-        } catch (Throwable ignored) {
-            // Unknown total memory: use the configured value unchanged.
-        }
-        return 0L;
+        return SystemMemory.totalMb();
     }
 
     private static List<String> stringArguments(JsonNode arguments) {

@@ -1582,6 +1582,11 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
 
         HBox ramPresets = new HBox(6);
         for (int gigabytes : new int[]{2, 4, 6, 8, 10, 12, 14, 16}) {
+            // Offering more than this computer can spare just invites a slow or failed launch.
+            if (gigabytes * 1024 > dev.itsdropper.vanta.launcher.SystemMemory.recommendedMaxMb()
+                    && gigabytes > 2) {
+                continue;
+            }
             Button preset = new Button(gigabytes + " GB");
             preset.getStyleClass().add("accent-preset");
             preset.setOnAction(event -> ram.setValue(gigabytes * 1024));
