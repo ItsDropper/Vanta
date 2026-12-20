@@ -124,6 +124,33 @@ public class NotificationManager {
         });
     }
 
+    /** Completes a long-running operation without resurrecting a card the user dismissed. */
+    public void finishProgress(String title, String message) {
+        runOnFxThread(() -> {
+            boolean wasDismissed = progressDismissed;
+            currentProgress = false;
+            downloadProgressOwned = false;
+            cancelDownloadCompletion();
+            cancelDownloadIdleReset();
+            downloadBatchTaskIds.clear();
+            lastActiveDownloadCount = 0;
+            progressDismissed = false;
+            if (wasDismissed || !LauncherSettings.isNotificationsEnabled()) {
+                removeCurrent();
+                return;
+            }
+            success(title, message);
+        });
+    }
+
+    /** Failures remain visible even if the user dismissed the in-flight progress card. */
+    public void failProgress(String title, String message) {
+        runOnFxThread(() -> {
+            progressDismissed = false;
+            error(title, message);
+        });
+    }
+
     public void success(String title, String message) {
         if (!LauncherSettings.isNotificationsEnabled()) {
             dismiss();
