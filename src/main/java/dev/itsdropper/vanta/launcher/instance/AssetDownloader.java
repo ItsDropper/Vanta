@@ -68,29 +68,35 @@ public class AssetDownloader {
                 continue;
             }
 
-            String hash =
-                    hashNode.asText();
-
-            if (hash.length() < 2) {
-                continue;
+            String hash = hashNode.asText("").toLowerCase(java.util.Locale.ROOT);
+            if (!hash.matches("[0-9a-f]{40}")) {
+                throw new IllegalStateException("Minecraft asset index contains an invalid SHA-1 for " + assetPath);
             }
 
-            String prefix =
-                    hash.substring(0, 2);
-
-            Path target =
-                    objectsDirectory
-                            .resolve(prefix)
-                            .resolve(hash);
+            String prefix = hash.substring(0, 2);
+            Path target = objectsDirectory.resolve(prefix).resolve(hash);
 
             /*
-             * If the file already exists and has the correct
-             * SHA-1, there is nothing to download.
+             * Mojang's asset store is content-addressed: the SHA-1 is the
+             * object filename, and DownloadUtil verifies that SHA-1 before
+             * publishing every newly downloaded object. Re-hashing every
+             * existing object here makes every fresh instance installation
+             * read the entire shared asset store again (often thousands of
+             * files), even though those objects are already installed.
+             *
+             * Use Mojang's indexed size for the hot path. Fall back to a
+             * digest check only for older/incomplete indexes without size
+             * metadata. A missing or wrong-sized object is downloaded again
+             * and receives the normal SHA-1 verification in DownloadUtil.
              */
-            if (Files.exists(target)
-                    && verifySha1(target, hash)) {
-
-                continue;
+            long expectedSize = object.path("size").asLong(-1L);
+            if (Files.isRegularFile(target, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                if (expectedSize >= 0L && Files.size(target) == expectedSize) {
+                    continue;
+                }
+                if (expectedSize < 0L && verifySha1(target, hash)) {
+                    continue;
+                }
             }
 
             tasks.add(
