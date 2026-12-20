@@ -67,6 +67,42 @@ public class JavaVerifier {
         );
     }
 
+
+    /**
+     * Checks whether this exact runtime accepts the Z Garbage Collector.
+     * A major-version check alone is insufficient: custom Java installations
+     * may use a VM or build that does not provide ZGC.
+     */
+    public static boolean supportsZgc(Path java) {
+        if (java == null || !java.isAbsolute() || !java.toFile().isFile()) {
+            return false;
+        }
+        Process process = null;
+        try {
+            process = new ProcessBuilder(
+                    java.toString(),
+                    "-XX:+UseZGC",
+                    "-version"
+            ).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            dev.itsdropper.vanta.LauncherProcessLifecycle.registerChildProcess(process);
+            if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+                return false;
+            }
+            return process.exitValue() == 0;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            if (process != null) process.destroyForcibly();
+            return false;
+        } catch (Exception unavailable) {
+            if (process != null) process.destroyForcibly();
+            return false;
+        }
+    }
+
     // =============================================================
     // PARSE VERSION
     // =============================================================
