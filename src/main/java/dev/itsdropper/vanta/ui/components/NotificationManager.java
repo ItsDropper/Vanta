@@ -84,6 +84,7 @@ public class NotificationManager {
             progressDismissed = false;
             downloadProgressOwned = false;
             cancelDownloadCompletion();
+            cancelDownloadIdleReset();
             downloadBatchTaskIds.clear();
             showProgressInternal(title, message);
         });
@@ -186,6 +187,7 @@ public class NotificationManager {
             progressDismissed = false;
             downloadProgressOwned = false;
             cancelDownloadCompletion();
+            cancelDownloadIdleReset();
             downloadBatchTaskIds.clear();
             currentProgress = false;
             currentConfirmation = false;
