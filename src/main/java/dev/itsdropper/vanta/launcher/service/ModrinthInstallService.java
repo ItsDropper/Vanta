@@ -389,6 +389,11 @@ private Path installResolvedVersion(
     }
 
     private static void reportProgress(Consumer<String> progress, String message) {
+        dev.itsdropper.vanta.ui.components.NotificationManager notifications =
+                dev.itsdropper.vanta.ui.components.NotificationManager.getGlobal();
+        if (notifications != null) {
+            notifications.reportOperationProgress("Installing Modrinth content", message);
+        }
         try {
             progress.accept(message);
         } catch (RuntimeException listenerFailure) {
