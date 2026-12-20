@@ -98,24 +98,7 @@ public class InstanceInstaller {
             // VANILLA FILES
             // -----------------------------------------------------
 
-            MinecraftFileInstaller.installClient(
-                    instance,
-                    metadata
-            );
-
-            MinecraftFileInstaller.installLibraries(
-                    metadata
-            );
-
-            NativeInstaller.extract(
-                    instance,
-                    metadata
-            );
-
-            AssetInstaller.install(
-                    instance,
-                    metadata
-            );
+            installBaseGameFiles(instance, metadata);
 
             // -----------------------------------------------------
             // METADATA
@@ -176,10 +159,7 @@ public class InstanceInstaller {
                 name, minecraftVersion, "VantaLoader", loaderVersion);
 
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
             MinecraftVersionResolver.saveMetadata(instance, vanillaMetadata);
             MinecraftMappingsInstaller.install(instance, vanillaMetadata);
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing VantaLoader components.");
@@ -248,10 +228,7 @@ public class InstanceInstaller {
             // Forge is layered on top of a complete vanilla installation.
             // This also ensures the shared client, libraries, natives and
             // assets required by the Forge version are already present.
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
 
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing Forge components.");
             ForgeInstaller.installForge(instance, loaderVersion);
@@ -301,10 +278,7 @@ public class InstanceInstaller {
                 name, minecraftVersion, "NeoForge", loaderVersion);
 
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing NeoForge components.");
             NeoForgeInstaller.installNeoForge(instance, loaderVersion);
             InstanceManager.markInstallationComplete(instance);
@@ -531,10 +505,7 @@ public class InstanceInstaller {
                 name, minecraftVersion, "Quilt", loaderVersion);
 
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
 
             JsonNode quiltProfile = QuiltInstaller.downloadProfile(minecraftVersion, loaderVersion);
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing Quilt components.");
@@ -582,10 +553,7 @@ public class InstanceInstaller {
                 name, minecraftVersion, "Ornithe", loaderVersion);
 
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
 
             JsonNode ornitheProfile = OrnitheInstaller.downloadProfile(minecraftVersion, loaderVersion);
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing Ornithe components.");
@@ -633,10 +601,7 @@ public class InstanceInstaller {
                 name, minecraftVersion, "Legacy Fabric", loaderVersion);
 
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
 
             JsonNode profile = LegacyFabricInstaller.downloadProfile(minecraftVersion, loaderVersion);
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing LegacyFabric components.");
@@ -665,10 +630,7 @@ public class InstanceInstaller {
                 name, minecraftVersion, "Babric", loaderVersion);
 
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
 
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Preparing and installing Babric components.");
             JsonNode fabricProfile =
@@ -709,10 +671,7 @@ public class InstanceInstaller {
         Instance instance = InstanceManager.createInstance(
                 name, minecraftVersion, "LiteLoader", loaderVersion);
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
             MinecraftVersionResolver.saveMetadata(instance, vanillaMetadata);
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing LiteLoader components.");
             LiteLoaderInstaller.install(instance, minecraftVersion);
@@ -740,10 +699,7 @@ public class InstanceInstaller {
         Instance instance = InstanceManager.createInstance(
                 name, minecraftVersion, "Rift", loaderVersion);
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
             MinecraftVersionResolver.saveMetadata(instance, vanillaMetadata);
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing Rift components.");
             RiftInstaller.install(instance);
@@ -776,10 +732,7 @@ public class InstanceInstaller {
                 name, minecraftVersion, "Stein", loaderVersion);
 
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing Stein components.");
             SteinInstaller.install(instance, vanillaMetadata);
             InstanceManager.markInstallationComplete(instance);
@@ -807,10 +760,7 @@ public class InstanceInstaller {
         Instance instance = InstanceManager.createInstance(
                 name, minecraftVersion, "ModLoader", loaderVersion);
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
             MinecraftVersionResolver.saveMetadata(instance, vanillaMetadata);
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing ModLoader components.");
             ModLoaderInstaller.install(instance);
@@ -855,10 +805,7 @@ public class InstanceInstaller {
                 name, minecraftVersion, "NilLoader", loaderVersion);
 
         try {
-            MinecraftFileInstaller.installClient(instance, vanillaMetadata);
-            MinecraftFileInstaller.installLibraries(vanillaMetadata);
-            NativeInstaller.extract(instance, vanillaMetadata);
-            AssetInstaller.install(instance, vanillaMetadata);
+            installBaseGameFiles(instance, vanillaMetadata);
 
             InstanceInstallationProgress.report(InstanceInstallationProgress.Stage.INSTALLING_LOADER, "Installing NilLoader components.");
             NilLoaderInstaller.install(instance, loaderVersion);
@@ -956,24 +903,7 @@ public class InstanceInstaller {
          * when the existing file does not match the target metadata.
          */
 
-        MinecraftFileInstaller.installClient(
-                instance,
-                vanillaMetadata
-        );
-
-        MinecraftFileInstaller.installLibraries(
-                vanillaMetadata
-        );
-
-        NativeInstaller.extract(
-                instance,
-                vanillaMetadata
-        );
-
-        AssetInstaller.install(
-                instance,
-                vanillaMetadata
-        );
+        installBaseGameFiles(instance, vanillaMetadata);
 
         /*
          * ---------------------------------------------------------
