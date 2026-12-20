@@ -17,6 +17,7 @@ import javafx.util.Duration;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public class NotificationManager {
 
@@ -27,6 +28,7 @@ public class NotificationManager {
     private static final double TOP_WINDOW_GUTTER = 72;
 
     private final StackPane container;
+    private final Consumer<List<DownloadCenterService.Task>> downloadListener = this::onDownloadTasks;
     private NotificationView currentNotification;
     private PauseTransition dismissTransition;
     private PauseTransition downloadCompletionTransition;
@@ -65,7 +67,7 @@ public class NotificationManager {
         // DownloadUtil publishes every real file transfer here. This catches
         // downloads initiated by loaders, mod installs, modpacks, Java setup,
         // repairs and other services without requiring each caller to build UI.
-        DownloadCenterService.getInstance().addListener(this::onDownloadTasks);
+        DownloadCenterService.getInstance().addListener(downloadListener);
     }
 
     public static NotificationManager getGlobal() {
@@ -111,7 +113,9 @@ public class NotificationManager {
                 cancelDownloadCompletion();
                 downloadProgressOwned = false;
                 currentNotification.setMessage(message);
-            } else if (currentNotification == null && !progressDismissed) {
+            } else if (!currentConfirmation && !progressDismissed) {
+                // A new operation supersedes an old success/error toast.
+                downloadProgressOwned = false;
                 showProgressInternal(title, message);
             }
         });
@@ -429,6 +433,18 @@ public class NotificationManager {
             dismissTransition.stop();
             dismissTransition = null;
         }
+    }
+
+    /** Releases the download subscription and JavaFX timers when the launcher closes. */
+    public void close() {
+        DownloadCenterService.getInstance().removeListener(downloadListener);
+        runOnFxThread(() -> {
+            cancelDismissTimer();
+            cancelDownloadCompletion();
+            cancelDownloadIdleReset();
+            removeCurrent();
+            if (activeManager == this) activeManager = null;
+        });
     }
 
     private void runOnFxThread(Runnable runnable) {
