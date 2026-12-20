@@ -143,6 +143,8 @@ public class NotificationManager {
             cancelDismissTimer();
             progressDismissed = false;
             downloadProgressOwned = false;
+            cancelDownloadCompletion();
+            downloadBatchTaskIds.clear();
             currentProgress = false;
             removeCurrent();
             currentNotification = new NotificationView(
@@ -165,6 +167,8 @@ public class NotificationManager {
             cancelDismissTimer();
             progressDismissed = false;
             downloadProgressOwned = false;
+            cancelDownloadCompletion();
+            downloadBatchTaskIds.clear();
             currentProgress = false;
             removeCurrent();
             currentNotification = new NotificationView(
