@@ -560,7 +560,7 @@ public class LauncherView {
                         () -> root.getChildren().removeIf(
                                 node -> node.getStyleClass().contains("onboarding-overlay")
                         ),
-                        this::instanceCreated
+                        this::onboardingSetupFinished
                 );
 
         // Covers the whole window apart from the title bar, so it can still be moved, minimised and closed.
@@ -1605,6 +1605,17 @@ public class LauncherView {
         );
     }
 
+    /** After first-run setup the person wants to play: land on Home, where Play is, not on the instance list. */
+    private void onboardingSetupFinished() {
+        instancesView.refresh();
+        homeView.refreshRecentInstances();
+        showPage(Sidebar.Page.HOME);
+        notifications.success(
+                "You're ready to play",
+                "Press Play on the Home page to start Minecraft."
+        );
+    }
+
     private void launchFromHome(Instance instance) {
         if (instance == null) {
             return;
@@ -1756,14 +1767,9 @@ public class LauncherView {
 
                 })
                 .exceptionally(error -> {
-
-                    error.printStackTrace();
-
-                    notifications.error(
-                            "Update check failed",
-                            "Vanta could not check for updates."
-                    );
-
+                    // Most often the computer is offline. That is not worth a red notification on every
+                    // start; the next launch checks again.
+                    System.err.println("[Vanta Update] Update check failed: " + error);
                     return null;
                 });
     }
@@ -1780,6 +1786,16 @@ public class LauncherView {
             notifications.error(
                     "Update already running",
                     "Vanta is already downloading or installing an update."
+            );
+            return;
+        }
+
+        if (launchService.getRunningInstance() != null) {
+            // Updating restarts Vanta, which would also close the running game and lose unsaved progress.
+            updateInProgress.set(false);
+            notifications.error(
+                    "Close Minecraft first",
+                    "Updating restarts Vanta and would close your game. Quit Minecraft, then press Update again."
             );
             return;
         }
