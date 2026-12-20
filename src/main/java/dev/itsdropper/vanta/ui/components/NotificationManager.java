@@ -26,6 +26,7 @@ public class NotificationManager {
     private NotificationView currentNotification;
     private PauseTransition dismissTransition;
     private PauseTransition downloadCompletionTransition;
+    private PauseTransition downloadIdleTransition;
 
     // All state below is mutated on the JavaFX thread.
     private boolean currentProgress;
@@ -93,7 +94,20 @@ public class NotificationManager {
                 NotificationView.Type.PROGRESS,
                 this::dismiss
         );
+        currentNotification.setProgress(-1);
         container.getChildren().setAll(currentNotification);
+    }
+
+    /** Updates the current operation card, creating it only when no card is visible. */
+    public void reportOperationProgress(String title, String message) {
+        runOnFxThread(() -> {
+            if (currentProgress && currentNotification != null) {
+                currentNotification.setTitle(title);
+                currentNotification.setMessage(message);
+            } else if (currentNotification == null && !progressDismissed) {
+                showProgressInternal(title, message);
+            }
+        });
     }
 
     public void updateProgress(String message) {
@@ -201,6 +215,7 @@ public class NotificationManager {
             currentProgress = false;
             downloadProgressOwned = false;
             cancelDownloadCompletion();
+            cancelDownloadIdleReset();
             cancelDismissTimer();
             removeCurrent();
         });
@@ -215,16 +230,17 @@ public class NotificationManager {
             if (active.isEmpty()) {
                 if (downloadProgressOwned && currentProgress && !progressDismissed) {
                     scheduleDownloadCompletion(tasks);
+                } else if (progressDismissed) {
+                    // Keep a dismissed batch suppressed across short gaps between
+                    // sequential files. A new transfer cancels this idle reset.
+                    scheduleDownloadIdleReset();
                 } else {
-                    downloadProgressOwned = false;
-                    downloadBatchTaskIds.clear();
-                    lastActiveDownloadCount = 0;
-                    // A dismissed notification suppresses only the current batch.
-                    progressDismissed = false;
+                    finishDownloadBatchState();
                 }
                 return;
             }
 
+            cancelDownloadIdleReset();
             cancelDownloadCompletion();
             for (DownloadCenterService.Task task : active) {
                 downloadBatchTaskIds.add(task.id());
@@ -268,8 +284,25 @@ public class NotificationManager {
         });
     }
 
+    private void scheduleDownloadIdleReset() {
+        cancelDownloadIdleReset();
+        downloadIdleTransition = new PauseTransition(javafx.util.Duration.millis(1500));
+        downloadIdleTransition.setOnFinished(event -> {
+            if (progressDismissed) finishDownloadBatchState();
+        });
+        downloadIdleTransition.play();
+    }
+
+    private void cancelDownloadIdleReset() {
+        if (downloadIdleTransition != null) {
+            downloadIdleTransition.stop();
+            downloadIdleTransition = null;
+        }
+    }
+
     private void scheduleDownloadCompletion(List<DownloadCenterService.Task> snapshot) {
         cancelDownloadCompletion();
+        cancelDownloadIdleReset();
         downloadCompletionTransition = new PauseTransition(javafx.util.Duration.millis(1200));
         downloadCompletionTransition.setOnFinished(event -> {
             if (!downloadProgressOwned || !currentProgress || progressDismissed) {
@@ -302,6 +335,7 @@ public class NotificationManager {
 
     private void finishDownloadBatchState() {
         downloadProgressOwned = false;
+        cancelDownloadIdleReset();
         lastActiveDownloadCount = 0;
         downloadBatchTaskIds.clear();
         progressDismissed = false;
