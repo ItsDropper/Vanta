@@ -4,6 +4,7 @@ package dev.itsdropper.vanta.launcher.java;
 import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.concurrent.TimeUnit;
 
 public class JavaVerifier {
 
@@ -87,7 +88,7 @@ public class JavaVerifier {
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .start();
             dev.itsdropper.vanta.LauncherProcessLifecycle.registerChildProcess(process);
-            if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
                 process.destroyForcibly();
                 process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
                 return false;
