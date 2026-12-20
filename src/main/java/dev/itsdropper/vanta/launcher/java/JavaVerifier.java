@@ -74,13 +74,13 @@ public class JavaVerifier {
      * may use a VM or build that does not provide ZGC.
      */
     public static boolean supportsZgc(Path java) {
-        if (java == null || !java.isAbsolute() || !java.toFile().isFile()) {
+        if (java == null || !java.toAbsolutePath().normalize().toFile().isFile()) {
             return false;
         }
         Process process = null;
         try {
             process = new ProcessBuilder(
-                    java.toString(),
+                    java.toAbsolutePath().normalize().toString(),
                     "-XX:+UseZGC",
                     "-version"
             ).redirectErrorStream(true)
