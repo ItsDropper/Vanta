@@ -1,32 +1,40 @@
 package dev.itsdropper.vanta.ui.components;
 
+import dev.itsdropper.vanta.launcher.download.DownloadCenterService;
+import dev.itsdropper.vanta.ui.LauncherSettings;
 import dev.itsdropper.vanta.ui.async.UiExecutor;
 import javafx.animation.PauseTransition;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Region;
-import dev.itsdropper.vanta.ui.LauncherSettings;
+import javafx.scene.layout.StackPane;
+
+import java.util.List;
 
 public class NotificationManager {
 
     private static volatile NotificationManager activeManager;
 
-    private static final double NOTIFICATION_WIDTH = 360;
+    private static final double NOTIFICATION_WIDTH = 440;
     private static final double HORIZONTAL_WINDOW_GUTTER = 24;
+    private static final double TOP_WINDOW_GUTTER = 72;
 
     private final StackPane container;
-
     private NotificationView currentNotification;
-
     private PauseTransition dismissTransition;
+
+    // All state below is mutated on the JavaFX thread.
+    private boolean currentProgress;
+    private boolean progressDismissed;
+    private boolean downloadProgressOwned;
+    private int lastActiveDownloadCount;
 
     public NotificationManager(StackPane root) {
         container = new StackPane();
         container.setPrefWidth(NOTIFICATION_WIDTH);
         container.setMinWidth(0);
-        container.setMaxHeight(180);
+        container.setMaxHeight(200);
         container.setMinHeight(0);
         container.setPrefHeight(Region.USE_COMPUTED_SIZE);
         container.maxWidthProperty().bind(Bindings.createDoubleBinding(
@@ -38,53 +46,58 @@ public class NotificationManager {
         ));
         container.setPickOnBounds(false);
 
-        StackPane.setAlignment(container, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(
-                container,
-                new Insets(0, 12, 12, 12)
-        );
+        StackPane.setAlignment(container, Pos.TOP_CENTER);
+        StackPane.setMargin(container, new Insets(TOP_WINDOW_GUTTER, 12, 0, 12));
 
         root.getChildren().add(container);
         activeManager = this;
+
+        // DownloadUtil publishes every real file transfer here. This catches
+        // downloads initiated by loaders, mod installs, modpacks, Java setup,
+        // repairs and other services without requiring each caller to build UI.
+        DownloadCenterService.getInstance().addListener(this::onDownloadTasks);
     }
 
     public static NotificationManager getGlobal() {
         return activeManager;
     }
 
+    /**
+     * Progress is operational feedback, not an optional toast. Keep it visible
+     * even when the user has disabled ordinary success/info notifications.
+     */
     public void showProgress(String title, String message) {
-        if (!LauncherSettings.isNotificationsEnabled()) {
-            dismiss();
-            return;
-        }
-
         runOnFxThread(() -> {
             cancelDismissTimer();
-            removeCurrent();
-            currentNotification = new NotificationView(
-                    title,
-                    message,
-                    NotificationView.Type.PROGRESS,
-                    this::dismiss
-            );
-            container.getChildren().setAll(currentNotification);
+            progressDismissed = false;
+            downloadProgressOwned = false;
+            showProgressInternal(title, message);
         });
+    }
+
+    private void showProgressInternal(String title, String message) {
+        cancelDismissTimer();
+        removeCurrent();
+        currentProgress = true;
+        currentNotification = new NotificationView(
+                title,
+                message,
+                NotificationView.Type.PROGRESS,
+                this::dismiss
+        );
+        container.getChildren().setAll(currentNotification);
     }
 
     public void updateProgress(String message) {
         runOnFxThread(() -> {
-            if (currentNotification == null) {
-                return;
-            }
+            if (currentNotification == null || !currentProgress) return;
             currentNotification.setMessage(message);
         });
     }
 
     public void setProgress(double progress) {
         runOnFxThread(() -> {
-            if (currentNotification == null) {
-                return;
-            }
+            if (currentNotification == null || !currentProgress) return;
             currentNotification.setProgress(progress);
         });
     }
@@ -97,6 +110,9 @@ public class NotificationManager {
 
         runOnFxThread(() -> {
             cancelDismissTimer();
+            progressDismissed = false;
+            downloadProgressOwned = false;
+            currentProgress = false;
             removeCurrent();
             currentNotification = new NotificationView(
                     title,
@@ -117,6 +133,9 @@ public class NotificationManager {
 
         runOnFxThread(() -> {
             cancelDismissTimer();
+            progressDismissed = false;
+            downloadProgressOwned = false;
+            currentProgress = false;
             removeCurrent();
             currentNotification = new NotificationView(
                     title,
@@ -130,13 +149,15 @@ public class NotificationManager {
 
     /**
      * Shows a persistent approval request. Unlike informational toasts, this
-     * prompt remains visible until the user explicitly approves or declines,
-     * and is shown even when ordinary launcher notifications are disabled.
+     * prompt remains visible until the user explicitly approves or declines.
      */
     public void confirm(String title, String message, String approveLabel, Runnable onApprove) {
         if (onApprove == null) return;
         runOnFxThread(() -> {
             cancelDismissTimer();
+            progressDismissed = false;
+            downloadProgressOwned = false;
+            currentProgress = false;
             removeCurrent();
             currentNotification = new NotificationView(
                     title,
@@ -153,11 +174,92 @@ public class NotificationManager {
         });
     }
 
+    /**
+     * A close click hides only the presentation. It deliberately does not
+     * cancel, interrupt, or otherwise alter the installation/download task.
+     */
     public void dismiss() {
         runOnFxThread(() -> {
+            if (currentProgress) progressDismissed = true;
+            currentProgress = false;
+            downloadProgressOwned = false;
             cancelDismissTimer();
             removeCurrent();
         });
+    }
+
+    private void onDownloadTasks(List<DownloadCenterService.Task> tasks) {
+        runOnFxThread(() -> {
+            List<DownloadCenterService.Task> active = tasks.stream()
+                    .filter(DownloadCenterService.Task::active)
+                    .toList();
+
+            if (active.isEmpty()) {
+                if (downloadProgressOwned && currentProgress && !progressDismissed) {
+                    success("Downloads complete",
+                            "Finished downloading " + lastActiveDownloadCount
+                                    + (lastActiveDownloadCount == 1 ? " file." : " files."));
+                }
+                downloadProgressOwned = false;
+                lastActiveDownloadCount = 0;
+                // A dismissed notification suppresses only the current batch.
+                progressDismissed = false;
+                return;
+            }
+
+            lastActiveDownloadCount = active.size();
+            if (currentNotification == null) {
+                if (progressDismissed) return;
+                downloadProgressOwned = true;
+                showProgressInternal(
+                        active.size() == 1 ? "Downloading " + active.get(0).name()
+                                : "Downloading " + active.size() + " files",
+                        downloadSummary(active)
+                );
+            } else if (currentProgress) {
+                currentNotification.setMessage(downloadSummary(active));
+            } else {
+                // Do not replace an error, confirmation, or success toast.
+                return;
+            }
+
+            if (currentProgress && currentNotification != null) {
+                long received = 0;
+                long total = 0;
+                boolean unknownTotal = false;
+                for (DownloadCenterService.Task task : active) {
+                    received += Math.max(0, task.receivedBytes());
+                    if (task.totalBytes() > 0) total += task.totalBytes();
+                    else unknownTotal = true;
+                }
+                currentNotification.setProgress(!unknownTotal && total > 0
+                        ? (double) received / total : -1);
+            }
+        });
+    }
+
+    private static String downloadSummary(List<DownloadCenterService.Task> active) {
+        long received = 0;
+        long total = 0;
+        boolean unknownTotal = false;
+        for (DownloadCenterService.Task task : active) {
+            received += Math.max(0, task.receivedBytes());
+            if (task.totalBytes() > 0) total += task.totalBytes();
+            else unknownTotal = true;
+        }
+        String transfer = formatBytes(received)
+                + (unknownTotal || total <= 0 ? " downloaded" : " / " + formatBytes(total));
+        return active.size() + (active.size() == 1 ? " file" : " files")
+                + " • " + transfer + " • Installation continues in the background";
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024L * 1024) return String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1024.0);
+        if (bytes < 1024L * 1024 * 1024) {
+            return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024));
+        }
+        return String.format(java.util.Locale.ROOT, "%.2f GB", bytes / (1024.0 * 1024 * 1024));
     }
 
     private void removeCurrent() {
@@ -167,9 +269,7 @@ public class NotificationManager {
 
     private void scheduleDismiss(long milliseconds) {
         cancelDismissTimer();
-        dismissTransition = new PauseTransition(
-                javafx.util.Duration.millis(milliseconds)
-        );
+        dismissTransition = new PauseTransition(javafx.util.Duration.millis(milliseconds));
         dismissTransition.setOnFinished(event -> dismiss());
         dismissTransition.play();
     }
