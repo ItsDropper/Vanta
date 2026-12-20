@@ -90,7 +90,7 @@ public class JavaVerifier {
             dev.itsdropper.vanta.LauncherProcessLifecycle.registerChildProcess(process);
             if (!process.waitFor(10, TimeUnit.SECONDS)) {
                 process.destroyForcibly();
-                process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+                process.waitFor(2, TimeUnit.SECONDS);
                 return false;
             }
             return process.exitValue() == 0;
