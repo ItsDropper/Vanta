@@ -185,6 +185,10 @@ public class LauncherView {
                         root
                 );
 
+        dev.itsdropper.vanta.LauncherProcessLifecycle.registerCleanup(
+                notifications::close
+        );
+
         window.prefWidthProperty().bind(
                 root.widthProperty()
         );
