@@ -62,8 +62,16 @@ public class JavaInstaller {
             Files.createDirectories(javaDirectory);
         }
 
-        String os = Platform.adoptiumOs();
-        String architecture = Platform.adoptiumArchitecture();
+        dev.itsdropper.vanta.ui.components.NotificationManager notifications =
+                dev.itsdropper.vanta.ui.components.NotificationManager.getGlobal();
+        if (notifications != null) {
+            notifications.showProgress("Installing Java " + version,
+                    "Preparing the verified Temurin runtime...");
+        }
+
+        try {
+            String os = Platform.adoptiumOs();
+            String architecture = Platform.adoptiumArchitecture();
         String metadataUrl = "https://api.adoptium.net/v3/assets/latest/" + version
                 + "/hotspot?architecture=" + architecture + "&image_type=jdk&os=" + os + "&vendor=eclipse";
         dev.itsdropper.vanta.json.JsonNode assets =
@@ -78,14 +86,6 @@ public class JavaInstaller {
             throw new IOException("Eclipse Temurin did not provide a trusted download URL and SHA-256 checksum.");
         }
 
-        dev.itsdropper.vanta.ui.components.NotificationManager notifications =
-                dev.itsdropper.vanta.ui.components.NotificationManager.getGlobal();
-        if (notifications != null) {
-            notifications.showProgress("Installing Java " + version,
-                    "Preparing the verified Temurin runtime...");
-        }
-
-        try {
             System.out.println(
                 "Downloading Temurin Java "
                         + version
