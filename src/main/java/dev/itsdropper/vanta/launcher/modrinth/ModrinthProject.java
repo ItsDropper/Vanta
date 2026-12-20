@@ -51,6 +51,10 @@ public class ModrinthProject {
     @JsonProperty("versions")
     private List<String> versions;
 
+    /** Minecraft versions the project supports; project lookups return these here, not in {@code versions}. */
+    @JsonProperty("game_versions")
+    private List<String> gameVersions;
+
     @JsonProperty("loaders")
     private List<String> loaders;
 
@@ -175,6 +179,14 @@ public class ModrinthProject {
 
     public List<String> getVersions() {
         return versions == null ? List.of() : versions;
+    }
+
+    /**
+     * Supported Minecraft versions. A project lookup lists them under {@code game_versions} (its
+     * {@code versions} field holds version IDs); search hits only have {@code versions}, which are game versions.
+     */
+    public List<String> getGameVersions() {
+        return gameVersions != null && !gameVersions.isEmpty() ? gameVersions : getVersions();
     }
 
     public List<String> getLoaders() {
