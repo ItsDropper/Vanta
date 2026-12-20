@@ -193,7 +193,7 @@ public class NotificationManager {
                     NotificationView.Type.SUCCESS,
                     this::dismiss
             );
-            container.getChildren().setAll(currentNotification);
+            displayCurrentNotification();
             scheduleDismiss(LauncherSettings.getNotificationDurationSeconds() * 1000L);
         });
     }
@@ -219,7 +219,7 @@ public class NotificationManager {
                     NotificationView.Type.ERROR,
                     this::dismiss
             );
-            container.getChildren().setAll(currentNotification);
+            displayCurrentNotification();
         });
     }
 
@@ -249,7 +249,7 @@ public class NotificationManager {
                         onApprove.run();
                     }
             );
-            container.getChildren().setAll(currentNotification);
+            displayCurrentNotification();
         });
     }
 
