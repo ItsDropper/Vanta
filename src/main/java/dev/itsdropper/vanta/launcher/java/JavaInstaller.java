@@ -17,17 +17,27 @@ public class JavaInstaller {
     // INSTALL JAVA
     // =============================================================
 
-    public static Path install(
-            int version
-    ) throws Exception {
+    public static Path install(int version) throws Exception {
+        return install(version, String.valueOf(version));
+    }
 
-        Path javaDirectory =
-                MinecraftLocator
-                        .getVantaDirectory()
-                        .resolve("java")
-                        .resolve(
-                                String.valueOf(version)
-                        );
+    /**
+     * Installs a dedicated Eclipse Temurin HotSpot runtime for workloads that
+     * require ZGC. It is kept separate from the ordinary managed runtime so
+     * custom/legacy Java selections are never overwritten.
+     */
+    public static Path installZgcCompatible(int version) throws Exception {
+        return install(version, version + "-zgc");
+    }
+
+    private static Path install(int version, String runtimeDirectory) throws Exception {
+        if (version <= 0 || !runtimeDirectory.matches(version + "(?:-zgc)?")) {
+            throw new IllegalArgumentException("Invalid managed Java runtime target.");
+        }
+
+        Path javaDirectory = MinecraftLocator.getVantaDirectory()
+                .resolve("java")
+                .resolve(runtimeDirectory);
 
         Files.createDirectories(
                 javaDirectory
@@ -39,13 +49,17 @@ public class JavaInstaller {
                 );
 
         if (existing != null) {
-
-            JavaVerifier.verify(
-                    existing,
-                    version
-            );
-
-            return existing;
+            try {
+                JavaVerifier.verify(existing, version);
+                if (!runtimeDirectory.endsWith("-zgc") || JavaVerifier.supportsZgc(existing)) {
+                    return existing;
+                }
+            } catch (Exception invalidRuntime) {
+                System.err.println("Discarding invalid managed Java runtime: " + invalidRuntime.getMessage());
+            }
+            // Never reuse a partially extracted, wrong-version, or non-ZGC runtime.
+            deleteDirectoryTree(javaDirectory);
+            Files.createDirectories(javaDirectory);
         }
 
         String os = Platform.adoptiumOs();
@@ -113,10 +127,10 @@ public class JavaInstaller {
          * Verify that the downloaded runtime actually works and is
          * the expected Java version.
          */
-        JavaVerifier.verify(
-                java,
-                version
-        );
+        JavaVerifier.verify(java, version);
+        if (runtimeDirectory.endsWith("-zgc") && !JavaVerifier.supportsZgc(java)) {
+            throw new IllegalStateException("The installed Temurin runtime does not support ZGC.");
+        }
 
         System.out.println(
                 "Java "
@@ -125,6 +139,15 @@ public class JavaInstaller {
         );
 
         return java;
+    }
+
+    private static void deleteDirectoryTree(Path directory) throws IOException {
+        if (!Files.exists(directory)) return;
+        try (var paths = Files.walk(directory)) {
+            for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(path);
+            }
+        }
     }
 
     // =============================================================
