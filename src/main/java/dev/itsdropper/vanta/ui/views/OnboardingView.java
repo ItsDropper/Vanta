@@ -741,7 +741,9 @@ public class OnboardingView extends StackPane {
                     onInstanceCreated.run();
                 });
             } catch (Throwable failure) {
-                String reason = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
+                String reason = dev.itsdropper.vanta.launcher.auth.AuthManager.isTransientFailure(failure)
+                        ? "Vanta couldn't reach the internet. Check your connection, then press Try again."
+                        : failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
                 Platform.runLater(() -> {
                     installing = false;
                     nextButton.setDisable(false);
@@ -751,7 +753,7 @@ public class OnboardingView extends StackPane {
                     skipButton.setVisible(true);
                     skipButton.setManaged(true);
                     skipButton.setText("Skip for now");
-                    message.setText("Setup failed: " + reason);
+                    message.setText(reason.startsWith("Vanta couldn't") ? reason : "Setup failed: " + reason);
                     bar.setProgress(0);
                 });
             }

@@ -374,7 +374,8 @@ public class LaunchService {
                     ? securityBlockDescription((MinecraftSecurityException) e)
                     : "Vanta was unable to start this Minecraft instance.";
 
-            lastFailure = new LaunchFailure(
+            LaunchFailure external = securityBlocked ? null : LaunchFailure.classifyPreLaunch(e, buildDetails(e));
+            lastFailure = external != null ? external : new LaunchFailure(
                     failureTitle,
                     failureDescription,
                     buildDetails(e)
