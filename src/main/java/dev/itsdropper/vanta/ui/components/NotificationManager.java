@@ -11,6 +11,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 public class NotificationManager {
 
@@ -23,12 +25,14 @@ public class NotificationManager {
     private final StackPane container;
     private NotificationView currentNotification;
     private PauseTransition dismissTransition;
+    private PauseTransition downloadCompletionTransition;
 
     // All state below is mutated on the JavaFX thread.
     private boolean currentProgress;
     private boolean progressDismissed;
     private boolean downloadProgressOwned;
     private int lastActiveDownloadCount;
+    private final Set<Long> downloadBatchTaskIds = new HashSet<>();
 
     public NotificationManager(StackPane root) {
         container = new StackPane();
@@ -71,6 +75,8 @@ public class NotificationManager {
             cancelDismissTimer();
             progressDismissed = false;
             downloadProgressOwned = false;
+            cancelDownloadCompletion();
+            downloadBatchTaskIds.clear();
             showProgressInternal(title, message);
         });
     }
@@ -112,6 +118,8 @@ public class NotificationManager {
             cancelDismissTimer();
             progressDismissed = false;
             downloadProgressOwned = false;
+            cancelDownloadCompletion();
+            downloadBatchTaskIds.clear();
             currentProgress = false;
             removeCurrent();
             currentNotification = new NotificationView(
@@ -183,6 +191,7 @@ public class NotificationManager {
             if (currentProgress) progressDismissed = true;
             currentProgress = false;
             downloadProgressOwned = false;
+            cancelDownloadCompletion();
             cancelDismissTimer();
             removeCurrent();
         });
@@ -196,18 +205,22 @@ public class NotificationManager {
 
             if (active.isEmpty()) {
                 if (downloadProgressOwned && currentProgress && !progressDismissed) {
-                    success("Downloads complete",
-                            "Finished downloading " + lastActiveDownloadCount
-                                    + (lastActiveDownloadCount == 1 ? " file." : " files."));
+                    scheduleDownloadCompletion(tasks);
+                } else {
+                    downloadProgressOwned = false;
+                    downloadBatchTaskIds.clear();
+                    lastActiveDownloadCount = 0;
+                    // A dismissed notification suppresses only the current batch.
+                    progressDismissed = false;
                 }
-                downloadProgressOwned = false;
-                lastActiveDownloadCount = 0;
-                // A dismissed notification suppresses only the current batch.
-                progressDismissed = false;
                 return;
             }
 
-            lastActiveDownloadCount = active.size();
+            cancelDownloadCompletion();
+            for (DownloadCenterService.Task task : active) {
+                downloadBatchTaskIds.add(task.id());
+            }
+            lastActiveDownloadCount = Math.max(lastActiveDownloadCount, downloadBatchTaskIds.size());
             if (currentNotification == null) {
                 if (progressDismissed) return;
                 downloadProgressOwned = true;
@@ -236,6 +249,45 @@ public class NotificationManager {
                         ? (double) received / total : -1);
             }
         });
+    }
+
+    private void scheduleDownloadCompletion(List<DownloadCenterService.Task> snapshot) {
+        cancelDownloadCompletion();
+        downloadCompletionTransition = new PauseTransition(javafx.util.Duration.millis(1200));
+        downloadCompletionTransition.setOnFinished(event -> {
+            if (!downloadProgressOwned || !currentProgress || progressDismissed) {
+                finishDownloadBatchState();
+                return;
+            }
+            DownloadCenterService.Task failed = snapshot.stream()
+                    .filter(task -> downloadBatchTaskIds.contains(task.id()))
+                    .filter(task -> task.status() == DownloadCenterService.Status.FAILED)
+                    .findFirst()
+                    .orElse(null);
+            if (failed != null) {
+                error("Download failed", failed.error());
+            } else {
+                success("Downloads complete",
+                        "Finished downloading " + lastActiveDownloadCount
+                                + (lastActiveDownloadCount == 1 ? " file." : " files."));
+            }
+            finishDownloadBatchState();
+        });
+        downloadCompletionTransition.play();
+    }
+
+    private void cancelDownloadCompletion() {
+        if (downloadCompletionTransition != null) {
+            downloadCompletionTransition.stop();
+            downloadCompletionTransition = null;
+        }
+    }
+
+    private void finishDownloadBatchState() {
+        downloadProgressOwned = false;
+        lastActiveDownloadCount = 0;
+        downloadBatchTaskIds.clear();
+        progressDismissed = false;
     }
 
     private static String downloadSummary(List<DownloadCenterService.Task> active) {
