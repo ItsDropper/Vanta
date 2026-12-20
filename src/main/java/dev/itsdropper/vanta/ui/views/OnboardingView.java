@@ -616,7 +616,7 @@ public class OnboardingView extends StackPane {
                 title.setText(found.getTitle() == null || found.getTitle().isBlank() ? prettySlug(slug) : found.getTitle());
                 String text2 = found.getDescription() == null ? "" : found.getDescription();
                 description.setText(text2.length() > 110 ? text2.substring(0, 107) + "…" : text2);
-                boolean fits = found.getVersions() != null && found.getVersions().contains(minecraftVersion)
+                boolean fits = found.getGameVersions().contains(minecraftVersion)
                         && (found.getLoaders() == null || found.getLoaders().contains("fabric"));
                 if (!fits) {
                     markUnavailable(card, selected, "Not available for " + minecraftVersion + " yet");
