@@ -103,6 +103,15 @@ class MinecraftLauncherTest {
     }
 
     @Test
+    void enforcesJava25MinimumForMinecraft261AndLater() {
+        assertEquals(25, MinecraftLauncher.requiredJavaVersion("26.1", 8));
+        assertEquals(25, MinecraftLauncher.requiredJavaVersion("26.1", 21));
+        assertEquals(25, MinecraftLauncher.requiredJavaVersion("26.1", 25));
+        assertEquals(26, MinecraftLauncher.requiredJavaVersion("26.1", 26));
+        assertEquals(21, MinecraftLauncher.requiredJavaVersion("1.21.11", 21));
+    }
+
+    @Test
     void keepsZgcDisabledForOlderMinecraftVersions() {
         assertEquals(false, MinecraftLauncher.requiresZgc("26.0"));
         assertEquals(false, MinecraftLauncher.requiresZgc("1.21.11"));
