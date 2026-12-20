@@ -1,21 +1,52 @@
 <div align="center">
-  <img src="assets/vanta-logo.svg" alt="Vanta logo" width="170" />
+  <img src="assets/vanta-logo.svg" alt="Vanta logo" width="150" />
   <h1>Vanta</h1>
-  <p>A Minecraft launcher built around instances, loaders, mod management and the stuff that usually takes a pile of separate tools.</p>
+  <p><b>The Minecraft launcher that sets you up, keeps your worlds safe, and fixes things when they break.</b></p>
+  <p>
+    <a href="https://github.com/ItsDropper/Vanta/releases/latest/download/VantaSetup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%20installer-0F6BFF?style=for-the-badge"></a>
+    <a href="https://github.com/ItsDropper/Vanta/releases/latest"><img alt="macOS and Linux downloads" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-all%20downloads-2b2f36?style=for-the-badge"></a>
+  </p>
   <p>
     <a href="https://github.com/ItsDropper/Vanta/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/ItsDropper/Vanta?style=flat-square&label=release"></a>
     <a href="https://github.com/ItsDropper/Vanta/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ItsDropper/Vanta?style=flat-square"></a>
     <a href="https://github.com/ItsDropper/Vanta/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/ItsDropper/Vanta?style=flat-square"></a>
-    <img alt="Java 21" src="https://img.shields.io/badge/Java-21-blue?style=flat-square">
-    <img alt="JavaFX" src="https://img.shields.io/badge/UI-JavaFX-2f6f9f?style=flat-square">
-    <img alt="Build system" src="https://img.shields.io/badge/build-Gradle-02303A?style=flat-square">
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/ItsDropper/Vanta?style=flat-square"></a>
   </p>
 </div>
 
-Vanta is a Minecraft Java launcher I'm building in Java and JavaFX. It started as an instance manager, but it has grown into a much bigger project: loader installation, mod and modpack management, server tools, backups, diagnostics, importing from other launchers and application updates.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ItsDropper/Vanta/readme-screenshots/home.png" alt="Vanta home screen" width="860" />
+</p>
 
-The goal is to make the complicated parts work properly, while keeping each Minecraft installation separate and leaving the user's files under their control.
+## Why try it
+
+- **Playing in a few clicks.** First run walks you through sign-in and an optional performance setup (Vanta Client and a curated set of frame-rate mods), then drops you on a Play button. No Java to install.
+- **Every setup stays separate.** Each instance has its own mods, worlds and settings, so a modpack can't break your survival world.
+- **Mods without the tab juggling.** Browse Modrinth inside the launcher, with the right version and loader already filtered, and import from Prism Launcher or the Modrinth App.
+- **When something breaks, it tells you why.** Crashes are explained in plain language with a repair path, and offline or sign-in problems say so instead of showing a stack trace.
+- **Backups and a safety net.** Verified automatic instance backups (opt-in) and environment snapshots show exactly what changed.
+- **Yours to control.** Local-first, opt-in telemetry, nine interface languages, light and dark themes, and a `Ctrl+K` command palette.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ItsDropper/Vanta/readme-screenshots/mods.png" alt="Browsing mods in Vanta" width="425" />
+  <img src="https://raw.githubusercontent.com/ItsDropper/Vanta/readme-screenshots/onboarding.png" alt="First-run setup" width="425" />
+</p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ItsDropper/Vanta/readme-screenshots/settings.png" alt="Settings" width="425" />
+  <img src="https://raw.githubusercontent.com/ItsDropper/Vanta/readme-screenshots/home-light.png" alt="Light theme" width="425" />
+</p>
+
+## Get started
+
+1. **Download** the [Windows installer](https://github.com/ItsDropper/Vanta/releases/latest/download/VantaSetup.exe), or the zip for your system from the [latest release](https://github.com/ItsDropper/Vanta/releases/latest). It installs for your user account and needs no administrator access.
+2. **Open Vanta** and follow the short setup: accept the terms, sign in with Microsoft (you can skip this and do it later), and choose whether to include Vanta Client.
+3. **Press Play.** Vanta checks for updates itself and tells you when one is ready.
+
+Vanta is an independent open-source project. It is not affiliated with Mojang Studios or Microsoft.
+
+## About
+
+Vanta started as an instance manager and has grown into loader installation, mod and modpack management, server tools, backups, diagnostics, importing from other launchers and application updates. The goal is to make the complicated parts work properly, while keeping each Minecraft installation separate and leaving your files under your control.
 
 ## What it can do
 
@@ -105,7 +136,7 @@ A few limitations worth knowing:
 - Windows on ARM uses x64 emulation; there is no native Windows ARM build.
 - Linux needs a working desktop/display environment. Secure account storage needs a Secret Service provider and `secret-tool`.
 - macOS packages are not signed or notarized yet.
-- Native MSI, DEB, RPM and DMG installers are not currently published.
+- Windows has a per-user installer (`VantaSetup.exe`); native MSI, DEB, RPM and DMG installers are not currently published, and Linux and macOS use the zip packages.
 
 ## Privacy and local data
 

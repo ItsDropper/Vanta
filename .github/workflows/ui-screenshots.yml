@@ -17,6 +17,8 @@ jobs:
   capture-ui:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -184,6 +186,24 @@ jobs:
           path: build/ui-screenshots-light/
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Publish README screenshots
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cp build/ui-screenshots/01-home.png "$work/home.png"
+          cp build/ui-screenshots/03-mods.png "$work/mods.png"
+          cp build/ui-screenshots/09-settings.png "$work/settings.png"
+          cp build/ui-screenshots/additional/26-onboarding-vanta-client.png "$work/onboarding.png"
+          cp build/ui-screenshots-light/01-home.png "$work/home-light.png"
+          cd "$work"
+          git init -q -b readme-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "README screenshots from ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" readme-screenshots
 
       - name: Print Mojang art diagnostic
         if: always()
