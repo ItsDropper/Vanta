@@ -9,6 +9,26 @@ import java.nio.file.Path;
 
 public class JavaLocator {
 
+    /**
+     * Returns Vanta's dedicated Temurin HotSpot runtime after verifying that
+     * the executable accepts the ZGC flag. This path is intentionally separate
+     * from the user's configured Java and the ordinary managed runtime.
+     */
+    public static String getZgcCompatibleJava(int requiredVersion) throws Exception {
+        if (requiredVersion < 15) {
+            throw new IllegalArgumentException("ZGC requires Java 15 or newer.");
+        }
+        Path java = JavaInstaller.installZgcCompatible(requiredVersion);
+        JavaVerifier.verify(java, requiredVersion);
+        if (!JavaVerifier.supportsZgc(java)) {
+            throw new IllegalStateException(
+                    "Vanta installed Java " + requiredVersion
+                            + ", but that runtime does not accept ZGC."
+            );
+        }
+        return java.toString();
+    }
+
     // =============================================================
     // GET JAVA
     // =============================================================
