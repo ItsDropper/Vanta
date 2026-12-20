@@ -4,11 +4,15 @@ import dev.itsdropper.vanta.launcher.download.DownloadCenterService;
 import dev.itsdropper.vanta.ui.LauncherSettings;
 import dev.itsdropper.vanta.ui.async.UiExecutor;
 import javafx.animation.PauseTransition;
+import javafx.animation.FadeTransition;
+import javafx.animation.TranslateTransition;
+import javafx.animation.ParallelTransition;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.util.Duration;
 
 import java.util.List;
 import java.util.HashSet;
@@ -95,19 +99,36 @@ public class NotificationManager {
                 this::dismiss
         );
         currentNotification.setProgress(-1);
-        container.getChildren().setAll(currentNotification);
+        displayCurrentNotification();
     }
 
     /** Updates the current operation card, creating it only when no card is visible. */
     public void reportOperationProgress(String title, String message) {
         runOnFxThread(() -> {
             if (currentProgress && currentNotification != null) {
+                // A higher-level install phase has taken ownership from the
+                // raw download tracker. Do not emit a premature "download done" toast.
+                cancelDownloadCompletion();
+                downloadProgressOwned = false;
                 currentNotification.setTitle(title);
                 currentNotification.setMessage(message);
             } else if (currentNotification == null && !progressDismissed) {
                 showProgressInternal(title, message);
             }
         });
+    }
+
+    private void displayCurrentNotification() {
+        container.getChildren().setAll(currentNotification);
+        currentNotification.setOpacity(0);
+        currentNotification.setTranslateY(-7);
+        FadeTransition fade = new FadeTransition(Duration.millis(170), currentNotification);
+        fade.setFromValue(0);
+        fade.setToValue(1);
+        TranslateTransition slide = new TranslateTransition(Duration.millis(170), currentNotification);
+        slide.setFromY(-7);
+        slide.setToY(0);
+        new ParallelTransition(fade, slide).play();
     }
 
     public void updateProgress(String message) {
