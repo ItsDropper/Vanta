@@ -6,6 +6,8 @@ import dev.itsdropper.vanta.launcher.instance.DownloadUtil;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Comparator;
 import java.util.List;
 import java.util.HashSet;
@@ -38,6 +40,8 @@ public final class DownloadCenterService {
     private final AtomicLong sequence = new AtomicLong();
     private final List<Task> tasks = new ArrayList<>();
     private final Set<Long> retryRequested = new HashSet<>();
+    private final Map<Long, Long> lastProgressPublicationNanos = new HashMap<>();
+    private static final long PROGRESS_PUBLICATION_INTERVAL_NANOS = 100_000_000L;
     private final CopyOnWriteArrayList<Consumer<List<Task>>> listeners = new CopyOnWriteArrayList<>();
     private final ExecutorService retryExecutor = Executors.newFixedThreadPool(2, runnable -> {
         Thread thread = new Thread(runnable, "vanta-download-retry");
@@ -69,9 +73,13 @@ public final class DownloadCenterService {
     }
 
     public synchronized void progress(long id, long received, long total) {
+        long now = System.nanoTime();
+        long lastPublished = lastProgressPublicationNanos.getOrDefault(id, 0L);
+        boolean publishNow = now - lastPublished >= PROGRESS_PUBLICATION_INTERVAL_NANOS;
         update(id, old -> new Task(old.id(), old.name(), old.source(), old.target(), old.expectedSha1(),
                 old.status(), Math.max(0, received), total > 0 ? total : -1,
-                old.startedAt(), old.finishedAt(), old.error()));
+                old.startedAt(), old.finishedAt(), old.error()), publishNow);
+        if (publishNow) lastProgressPublicationNanos.put(id, now);
     }
 
     public synchronized void verifying(long id, long received, long total) {
@@ -95,7 +103,12 @@ public final class DownloadCenterService {
     }
 
     public synchronized void clearFinished() {
-        tasks.removeIf(task -> !task.active());
+        tasks.removeIf(task -> {
+            if (task.active()) return false;
+            lastProgressPublicationNanos.remove(task.id());
+            retryRequested.remove(task.id());
+            return true;
+        });
         publish();
     }
 
@@ -117,10 +130,14 @@ public final class DownloadCenterService {
     }
 
     private void update(long id, java.util.function.UnaryOperator<Task> mapper) {
+        update(id, mapper, true);
+    }
+
+    private void update(long id, java.util.function.UnaryOperator<Task> mapper, boolean shouldPublish) {
         for (int i = 0; i < tasks.size(); i++) {
             if (tasks.get(i).id() == id) {
                 tasks.set(i, mapper.apply(tasks.get(i)));
-                publish();
+                if (shouldPublish) publish();
                 return;
             }
         }
@@ -133,7 +150,9 @@ public final class DownloadCenterService {
                 if (!tasks.get(i).active()) { removable = i; break; }
             }
             if (removable < 0) break;
-            tasks.remove(removable);
+            Task removed = tasks.remove(removable);
+            lastProgressPublicationNanos.remove(removed.id());
+            retryRequested.remove(removed.id());
         }
     }
 
