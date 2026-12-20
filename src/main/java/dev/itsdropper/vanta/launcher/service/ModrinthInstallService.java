@@ -392,7 +392,9 @@ private Path installResolvedVersion(
         dev.itsdropper.vanta.ui.components.NotificationManager notifications =
                 dev.itsdropper.vanta.ui.components.NotificationManager.getGlobal();
         if (notifications != null) {
-            notifications.reportOperationProgress("Installing Modrinth content", message);
+            // Update an owning install card when one exists. Otherwise the
+            // DownloadCenterService owns the standalone transfer lifecycle.
+            notifications.updateProgress(message);
         }
         try {
             progress.accept(message);
