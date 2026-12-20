@@ -179,7 +179,9 @@ public class NotificationView extends VBox {
     }
 
     public void setProgress(double progress) {
-        progressBar.setProgress(Math.max(0, Math.min(1, progress)));
+        progressBar.setProgress(!Double.isFinite(progress) || progress < 0
+                ? ProgressIndicator.INDETERMINATE_PROGRESS
+                : Math.max(0, Math.min(1, progress)));
     }
 
     public void setType(Type type) {
@@ -227,5 +229,9 @@ public class NotificationView extends VBox {
                 }
             }
         }
+        // Progress notifications are dismissible without cancelling their work.
+        // Keep the close affordance consistent for every notification type.
+        closeButton.setVisible(true);
+        closeButton.setManaged(true);
     }
 }
