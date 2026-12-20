@@ -1265,6 +1265,7 @@ public class LauncherView {
     }
 
     private void addDroppedMods(Instance instance, java.util.List<java.io.File> mods) {
+        notifications.showProgress("Adding mods", "Copying files into " + instance.getName() + "...");
         UiExecutor.shared().execute(() -> {
             int added = 0;
             int skipped = 0;
@@ -1280,6 +1281,10 @@ public class LauncherView {
                     }
                     java.nio.file.Files.copy(mod.toPath(), target);
                     added++;
+                    int completed = added + skipped;
+                    notifications.reportOperationProgress("Adding mods",
+                            "Copied " + completed + " of " + mods.size() + " files into " + instance.getName() + "...");
+
                 }
             } catch (java.io.IOException e) {
                 failure = e.getMessage() == null ? e.toString() : e.getMessage();
@@ -1289,14 +1294,15 @@ public class LauncherView {
             String error = failure;
             UiExecutor.shared().dispatchToUi(() -> {
                 if (error != null) {
-                    notifications.error("Couldn't add the mod", error);
+                    notifications.failProgress("Couldn't add the mods", error);
                 } else if (addedCount == 0) {
-                    notifications.error("Nothing added",
+                    notifications.failProgress("Nothing added",
                             "Those files are already in " + instance.getName() + " or aren't valid mod .jar files.");
                 } else {
-                    notifications.success("Added " + addedCount + (addedCount == 1 ? " mod" : " mods"),
-                            "Copied to " + instance.getName() + (skippedCount > 0
-                                    ? ". " + skippedCount + " skipped (already there or not a .jar)." : "."));
+                    notifications.finishProgress("Mods added",
+                            "Copied " + addedCount + (addedCount == 1 ? " mod" : " mods")
+                                    + " to " + instance.getName() + (skippedCount > 0
+                                    ? ". " + skippedCount + " skipped." : "."));
                 }
             });
         });
