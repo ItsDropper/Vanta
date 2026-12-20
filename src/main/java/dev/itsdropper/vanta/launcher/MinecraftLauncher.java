@@ -3,6 +3,7 @@ package dev.itsdropper.vanta.launcher;
 import dev.itsdropper.vanta.launcher.account.Account;
 import dev.itsdropper.vanta.launcher.service.ElyByAuthService;
 import dev.itsdropper.vanta.launcher.java.JavaLocator;
+import dev.itsdropper.vanta.launcher.java.JavaVerifier;
 import dev.itsdropper.vanta.launcher.instance.RiftModMetadataCompatibility;
 import dev.itsdropper.vanta.security.RuntimeSecurityPolicy;
 
@@ -113,6 +114,27 @@ public class MinecraftLauncher {
         // COMMAND
         // =============================================================
 
+        // Minecraft 26.1+ requires Java 25 even if a damaged or incomplete
+        // version manifest omitted its runtime requirement.
+        data.javaVersion = requiredJavaVersion(data.version, data.javaVersion);
+
+        // Minecraft 26.1+ expects ZGC. Probe the actual selected VM instead
+        // of trusting its version string, then fall back to managed Temurin.
+        if (requiresZgc(data.version)) {
+            boolean compatible = false;
+            try {
+                Path selectedJava = Path.of(javaExecutable);
+                JavaVerifier.verify(selectedJava, data.javaVersion);
+                compatible = JavaVerifier.supportsZgc(selectedJava);
+            } catch (Exception incompatibleRuntime) {
+                System.out.println("[Vanta Launch] Selected Java runtime is incompatible with Minecraft "
+                        + data.version + "; installing a verified ZGC-compatible runtime.");
+            }
+            if (!compatible) {
+                javaExecutable = JavaLocator.getZgcCompatibleJava(data.javaVersion);
+            }
+        }
+
         List<String> command =
                 new ArrayList<>();
 
@@ -203,6 +225,9 @@ public class MinecraftLauncher {
                 && data.neoForgeJvmArguments != null) {
             command.addAll(data.neoForgeJvmArguments);
         }
+
+        // Keep the requested collector after profile and user JVM arguments.
+        command.addAll(zgcJvmArguments(data.version));
 
         if (data.javaVersion == 25 && "26.3".equals(data.version)) {
             command.add("-XX:-TieredCompilation");
@@ -663,6 +688,31 @@ public class MinecraftLauncher {
                 "-Dm2sfix.images=off",
                 "-javaagent:" + agent.toAbsolutePath().normalize()
         );
+    }
+
+    static int requiredJavaVersion(String minecraftVersion, int metadataJavaVersion) {
+        return requiresZgc(minecraftVersion)
+                ? Math.max(25, metadataJavaVersion)
+                : metadataJavaVersion;
+    }
+
+    static boolean requiresZgc(String minecraftVersion) {
+        if (minecraftVersion == null || minecraftVersion.isBlank()) return false;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("^(\\d+)\\.(\\d+)(?:[.-].*)?$")
+                .matcher(minecraftVersion.trim());
+        if (!matcher.matches()) return false;
+        try {
+            int major = Integer.parseInt(matcher.group(1));
+            int minor = Integer.parseInt(matcher.group(2));
+            return major > 26 || (major == 26 && minor >= 1);
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
+    static List<String> zgcJvmArguments(String minecraftVersion) {
+        return requiresZgc(minecraftVersion) ? List.of("-XX:+UseZGC") : List.of();
     }
 
     static List<String> java4ShellMitigationArguments(int javaVersion, String architecture) {

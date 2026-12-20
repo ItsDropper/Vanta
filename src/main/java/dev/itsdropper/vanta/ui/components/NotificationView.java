@@ -17,7 +17,7 @@ import dev.itsdropper.vanta.ui.VantaUI;
 public class NotificationView extends VBox {
 
     private static final int MAX_TITLE_LENGTH = 72;
-    private static final int MAX_MESSAGE_LENGTH = 96;
+    private static final int MAX_MESSAGE_LENGTH = 180;
 
     public enum Type {
         PROGRESS,
@@ -29,6 +29,7 @@ public class NotificationView extends VBox {
     private final Label titleLabel;
     private final Label messageLabel;
     private final ProgressIndicator progressIndicator;
+    private final Label progressValueLabel;
     private final ProgressBar progressBar;
     private final Button closeButton;
     private final Rectangle accent;
@@ -51,7 +52,7 @@ public class NotificationView extends VBox {
             String actionLabel,
             Runnable onAction
     ) {
-        setPrefWidth(360);
+        setPrefWidth(440);
         setMinWidth(0);
         setMaxWidth(Double.MAX_VALUE);
         setPadding(new Insets(VantaUI.spacing(2), VantaUI.spacing(3),
@@ -80,7 +81,7 @@ public class NotificationView extends VBox {
         messageLabel.setMinWidth(0);
         messageLabel.setMaxWidth(Double.MAX_VALUE);
         messageLabel.setMinHeight(0);
-        messageLabel.setMaxHeight(32);
+        messageLabel.setMaxHeight(42);
         messageLabel.getStyleClass().add("notification-message");
         messageLabel.widthProperty().addListener((observable, previousWidth, width) -> updateMessagePresentation());
         setMessage(message);
@@ -89,6 +90,10 @@ public class NotificationView extends VBox {
         progressIndicator.setPrefSize(16, 16);
         progressIndicator.setMinSize(16, 16);
         progressIndicator.setMaxSize(16, 16);
+
+        progressValueLabel = new Label("Working");
+        progressValueLabel.getStyleClass().add("notification-progress-value");
+        progressValueLabel.setMinWidth(Region.USE_PREF_SIZE);
 
         progressBar = new ProgressBar(0);
         progressBar.getStyleClass().add("notification-progress");
@@ -118,7 +123,7 @@ public class NotificationView extends VBox {
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setMinWidth(0);
-        header.getChildren().addAll(accent, text, progressIndicator, closeButton);
+        header.getChildren().addAll(accent, text, progressIndicator, progressValueLabel, closeButton);
 
         getChildren().addAll(header, progressBar);
         if (actionLabel != null && onAction != null) {
@@ -169,7 +174,7 @@ public class NotificationView extends VBox {
     private void updateMessagePresentation() {
         double availableWidth = messageLabel.getWidth();
         int widthBasedLimit = availableWidth > 0
-                ? Math.max(24, (int) Math.floor(availableWidth / 5.8) * 2)
+                ? Math.max(36, (int) Math.floor(availableWidth / 6.0) * 3)
                 : MAX_MESSAGE_LENGTH;
         setDisplayText(
                 messageLabel,
@@ -179,7 +184,14 @@ public class NotificationView extends VBox {
     }
 
     public void setProgress(double progress) {
-        progressBar.setProgress(Math.max(0, Math.min(1, progress)));
+        if (!Double.isFinite(progress) || progress < 0) {
+            progressBar.setProgress(ProgressIndicator.INDETERMINATE_PROGRESS);
+            progressValueLabel.setText("Working");
+            return;
+        }
+        double bounded = Math.max(0, Math.min(1, progress));
+        progressBar.setProgress(bounded);
+        progressValueLabel.setText(Math.round(bounded * 100) + "%");
     }
 
     public void setType(Type type) {
@@ -187,6 +199,8 @@ public class NotificationView extends VBox {
             case PROGRESS -> {
                 progressIndicator.setVisible(true);
                 progressIndicator.setManaged(true);
+                progressValueLabel.setVisible(true);
+                progressValueLabel.setManaged(true);
                 progressBar.setVisible(true);
                 progressBar.setManaged(true);
                 closeButton.setVisible(false);
@@ -197,6 +211,8 @@ public class NotificationView extends VBox {
             case SUCCESS -> {
                 progressIndicator.setVisible(false);
                 progressIndicator.setManaged(false);
+                progressValueLabel.setVisible(false);
+                progressValueLabel.setManaged(false);
                 progressBar.setVisible(false);
                 progressBar.setManaged(false);
                 closeButton.setVisible(false);
@@ -207,6 +223,8 @@ public class NotificationView extends VBox {
             case CONFIRM -> {
                 progressIndicator.setVisible(false);
                 progressIndicator.setManaged(false);
+                progressValueLabel.setVisible(false);
+                progressValueLabel.setManaged(false);
                 progressBar.setVisible(false);
                 progressBar.setManaged(false);
                 closeButton.setVisible(true);
@@ -217,6 +235,8 @@ public class NotificationView extends VBox {
             case ERROR -> {
                 progressIndicator.setVisible(false);
                 progressIndicator.setManaged(false);
+                progressValueLabel.setVisible(false);
+                progressValueLabel.setManaged(false);
                 progressBar.setVisible(false);
                 progressBar.setManaged(false);
                 closeButton.setVisible(true);
@@ -227,5 +247,9 @@ public class NotificationView extends VBox {
                 }
             }
         }
+        // Progress notifications are dismissible without cancelling their work.
+        // Keep the close affordance consistent for every notification type.
+        closeButton.setVisible(true);
+        closeButton.setManaged(true);
     }
 }

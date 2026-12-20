@@ -4,6 +4,7 @@ package dev.itsdropper.vanta.launcher.java;
 import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.concurrent.TimeUnit;
 
 public class JavaVerifier {
 
@@ -65,6 +66,42 @@ public class JavaVerifier {
                         + "\n"
                         + output.trim()
         );
+    }
+
+
+    /**
+     * Checks whether this exact runtime accepts the Z Garbage Collector.
+     * A major-version check alone is insufficient: custom Java installations
+     * may use a VM or build that does not provide ZGC.
+     */
+    public static boolean supportsZgc(Path java) {
+        if (java == null || !java.toAbsolutePath().normalize().toFile().isFile()) {
+            return false;
+        }
+        Process process = null;
+        try {
+            process = new ProcessBuilder(
+                    java.toAbsolutePath().normalize().toString(),
+                    "-XX:+UseZGC",
+                    "-version"
+            ).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            dev.itsdropper.vanta.LauncherProcessLifecycle.registerChildProcess(process);
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                process.waitFor(2, TimeUnit.SECONDS);
+                return false;
+            }
+            return process.exitValue() == 0;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            if (process != null) process.destroyForcibly();
+            return false;
+        } catch (Exception unavailable) {
+            if (process != null) process.destroyForcibly();
+            return false;
+        }
     }
 
     // =============================================================

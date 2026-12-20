@@ -389,6 +389,13 @@ private Path installResolvedVersion(
     }
 
     private static void reportProgress(Consumer<String> progress, String message) {
+        dev.itsdropper.vanta.ui.components.NotificationManager notifications =
+                dev.itsdropper.vanta.ui.components.NotificationManager.getGlobal();
+        if (notifications != null) {
+            // Update an owning install card when one exists. Otherwise the
+            // DownloadCenterService owns the standalone transfer lifecycle.
+            notifications.updateProgress(message);
+        }
         try {
             progress.accept(message);
         } catch (RuntimeException listenerFailure) {

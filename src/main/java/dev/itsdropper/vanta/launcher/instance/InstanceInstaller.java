@@ -16,6 +16,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for vanilla...");
+
 
         System.out.println(
                 "Installing Minecraft "
@@ -104,6 +108,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for vanta loader...");
+
         if (!VantaLoaderInstaller.supportsMinecraftVersion(minecraftVersion)) {
             throw new IllegalArgumentException(
                     "VantaLoader currently targets Minecraft 1.20.5 and newer Java 21 releases.");
@@ -143,6 +151,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for forge...");
+
         return installForge(name, minecraftVersion,
                 ForgeInstaller.findLatestLoaderVersion(minecraftVersion));
     }
@@ -153,6 +165,10 @@ public class InstanceInstaller {
             String minecraftVersion,
             String loaderVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for forge...");
+
         if (loaderVersion == null || loaderVersion.isBlank()) {
             throw new IllegalArgumentException("Forge version cannot be empty.");
         }
@@ -206,6 +222,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for neo forge...");
+
         return installNeoForge(name, minecraftVersion,
                 NeoForgeInstaller.findLatestLoaderVersion(minecraftVersion));
     }
@@ -215,6 +235,10 @@ public class InstanceInstaller {
             String minecraftVersion,
             String loaderVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for neo forge...");
+
         if (loaderVersion == null || loaderVersion.isBlank()) {
             throw new IllegalArgumentException("NeoForge version cannot be empty.");
         }
@@ -249,6 +273,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for fabric...");
+
         return installFabric(
                 name,
                 minecraftVersion,
@@ -265,6 +293,10 @@ public class InstanceInstaller {
             String minecraftVersion,
             String loaderVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for fabric...");
+
         if (loaderVersion == null || loaderVersion.isBlank()) {
             throw new IllegalArgumentException("Fabric Loader version cannot be empty.");
         }
@@ -420,6 +452,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for quilt...");
+
         return installQuilt(name, minecraftVersion,
                 QuiltInstaller.findLatestLoaderVersion(minecraftVersion));
     }
@@ -429,6 +465,10 @@ public class InstanceInstaller {
             String minecraftVersion,
             String loaderVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for quilt...");
+
         if (loaderVersion == null || loaderVersion.isBlank()) {
             throw new IllegalArgumentException("Quilt Loader version cannot be empty.");
         }
@@ -463,6 +503,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for ornithe...");
+
         return installOrnithe(name, minecraftVersion,
                 OrnitheInstaller.findLatestLoaderVersion(minecraftVersion));
     }
@@ -472,6 +516,10 @@ public class InstanceInstaller {
             String minecraftVersion,
             String loaderVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for ornithe...");
+
         if (loaderVersion == null || loaderVersion.isBlank()) {
             throw new IllegalArgumentException("Ornithe Loader version cannot be empty.");
         }
@@ -506,6 +554,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for legacy fabric...");
+
         return installLegacyFabric(name, minecraftVersion,
                 LegacyFabricInstaller.findLatestLoaderVersion(minecraftVersion));
     }
@@ -515,6 +567,10 @@ public class InstanceInstaller {
             String minecraftVersion,
             String loaderVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for legacy fabric...");
+
         if (loaderVersion == null || loaderVersion.isBlank()) {
             throw new IllegalArgumentException("Legacy Fabric Loader version cannot be empty.");
         }
@@ -546,6 +602,10 @@ public class InstanceInstaller {
     }
 
     public static Instance installBabric(String name, String minecraftVersion) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for babric...");
+
         String loaderVersion = BabricInstaller.findLatestLoaderVersion(minecraftVersion);
         JsonNode vanillaMetadata = MinecraftVersionResolver.downloadMetadata(minecraftVersion);
         Instance instance = InstanceManager.createInstance(
@@ -587,6 +647,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for lite loader...");
+
         String loaderVersion = LiteLoaderInstaller.findLatestLoaderVersion(minecraftVersion);
         JsonNode vanillaMetadata = MinecraftVersionResolver.downloadMetadata(minecraftVersion);
         Instance instance = InstanceManager.createInstance(
@@ -614,6 +678,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for rift...");
+
         String loaderVersion = RiftInstaller.findLatestLoaderVersion(minecraftVersion);
         JsonNode vanillaMetadata = MinecraftVersionResolver.downloadMetadata(minecraftVersion);
         Instance instance = InstanceManager.createInstance(
@@ -641,6 +709,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for stein loader...");
+
         if (!SteinInstaller.supportsMinecraftVersion(minecraftVersion)) {
             throw new IllegalArgumentException("Stein Loader supports Minecraft 1.8.9 only.");
         }
@@ -673,6 +745,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for mod loader...");
+
         String loaderVersion = ModLoaderInstaller.findLatestLoaderVersion(minecraftVersion);
         JsonNode vanillaMetadata = MinecraftVersionResolver.downloadMetadata(minecraftVersion);
         Instance instance = InstanceManager.createInstance(
@@ -700,6 +776,10 @@ public class InstanceInstaller {
             String name,
             String minecraftVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for nil loader...");
+
         return installNilLoader(name, minecraftVersion,
                 NilLoaderInstaller.findLatestLoaderVersion(minecraftVersion));
     }
@@ -709,6 +789,10 @@ public class InstanceInstaller {
             String minecraftVersion,
             String loaderVersion
     ) throws Exception {
+        InstanceInstallationProgress.report(
+                InstanceInstallationProgress.Stage.PREPARING_INSTANCE,
+                "Preparing Minecraft " + minecraftVersion + " for nil loader...");
+
         if (loaderVersion == null || loaderVersion.isBlank()) {
             throw new IllegalArgumentException("NilLoader version cannot be empty.");
         }

@@ -94,6 +94,33 @@ class MinecraftLauncherTest {
     }
 
     @Test
+    void enablesZgcForMinecraft261AndLater() {
+        assertEquals(true, MinecraftLauncher.requiresZgc("26.1"));
+        assertEquals(true, MinecraftLauncher.requiresZgc("26.1.1"));
+        assertEquals(true, MinecraftLauncher.requiresZgc("26.2"));
+        assertEquals(true, MinecraftLauncher.requiresZgc("27.0"));
+        assertEquals(List.of("-XX:+UseZGC"), MinecraftLauncher.zgcJvmArguments("26.1"));
+    }
+
+    @Test
+    void enforcesJava25MinimumForMinecraft261AndLater() {
+        assertEquals(25, MinecraftLauncher.requiredJavaVersion("26.1", 8));
+        assertEquals(25, MinecraftLauncher.requiredJavaVersion("26.1", 21));
+        assertEquals(25, MinecraftLauncher.requiredJavaVersion("26.1", 25));
+        assertEquals(26, MinecraftLauncher.requiredJavaVersion("26.1", 26));
+        assertEquals(21, MinecraftLauncher.requiredJavaVersion("1.21.11", 21));
+    }
+
+    @Test
+    void keepsZgcDisabledForOlderMinecraftVersions() {
+        assertEquals(false, MinecraftLauncher.requiresZgc("26.0"));
+        assertEquals(false, MinecraftLauncher.requiresZgc("1.21.11"));
+        assertEquals(false, MinecraftLauncher.requiresZgc("1.8.9"));
+        assertEquals(List.of(), MinecraftLauncher.zgcJvmArguments("1.21.11"));
+        assertEquals(List.of(), MinecraftLauncher.zgcJvmArguments(null));
+    }
+
+    @Test
     void rejectsMissingLaunchWrapperOptionValue() {
         List<String> command = new ArrayList<>(List.of(
                 "java", "net.minecraft.launchwrapper.Launch"

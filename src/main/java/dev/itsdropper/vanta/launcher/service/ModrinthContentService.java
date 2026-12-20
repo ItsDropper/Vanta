@@ -93,24 +93,56 @@ public class ModrinthContentService {
     }
 
     public Instance installModpack(ModrinthProject project) throws Exception {
-        List<ModrinthVersion> versions = client.getVersions(project.getProjectId());
-        if (versions == null || versions.isEmpty()) {
-            throw new IOException("No versions found for modpack: " + project.getTitle());
+        if (project == null || project.getProjectId() == null || project.getProjectId().isBlank()) {
+            throw new IllegalArgumentException("A valid Modrinth modpack is required.");
         }
 
-        ModrinthVersion selectedVersion = findModpackVersion(versions);
-        if (selectedVersion == null) {
-            throw new IOException("No .mrpack file found for modpack: " + project.getTitle());
+        dev.itsdropper.vanta.ui.components.NotificationManager notifications =
+                dev.itsdropper.vanta.ui.components.NotificationManager.getGlobal();
+        if (notifications != null) {
+            notifications.showProgress("Installing " + project.getTitle(),
+                    "Resolving the modpack version...");
         }
 
-        ModrinthFile file = findMrpackFile(selectedVersion);
-        Path tempFile = Files.createTempFile("vanta-modpack-", ".mrpack");
-
+        Path tempFile = null;
         try {
+            List<ModrinthVersion> versions = client.getVersions(project.getProjectId());
+            if (versions == null || versions.isEmpty()) {
+                throw new IOException("No versions found for modpack: " + project.getTitle());
+            }
+
+            ModrinthVersion selectedVersion = findModpackVersion(versions);
+            if (selectedVersion == null) {
+                throw new IOException("No .mrpack file found for modpack: " + project.getTitle());
+            }
+
+            ModrinthFile file = findMrpackFile(selectedVersion);
+            tempFile = Files.createTempFile("vanta-modpack-", ".mrpack");
+            if (notifications != null) {
+                notifications.reportOperationProgress("Installing " + project.getTitle(),
+                        "Downloading and verifying the modpack archive...");
+            }
             DownloadUtil.downloadFile(file.getUrl(), tempFile);
-            return MrpackInstaller.importMrpack(tempFile);
+            if (notifications != null) {
+                notifications.reportOperationProgress("Installing " + project.getTitle(),
+                        "Importing the modpack and resolving its files...");
+            }
+            Instance imported = MrpackInstaller.importMrpack(tempFile);
+            if (notifications != null) {
+                notifications.finishProgress("Modpack installed",
+                        project.getTitle() + " has been imported successfully.");
+            }
+            return imported;
+        } catch (Exception failure) {
+            if (notifications != null) {
+                notifications.failProgress("Modpack installation failed",
+                        failure.getMessage() == null
+                                ? "Vanta could not import " + project.getTitle() + "."
+                                : failure.getMessage());
+            }
+            throw failure;
         } finally {
-            Files.deleteIfExists(tempFile);
+            if (tempFile != null) Files.deleteIfExists(tempFile);
         }
     }
 

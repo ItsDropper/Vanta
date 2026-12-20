@@ -33,6 +33,7 @@ import dev.itsdropper.vanta.launcher.modrinth.ModrinthProject;
 import dev.itsdropper.vanta.launcher.modrinth.ModrinthTag;
 import dev.itsdropper.vanta.launcher.modrinth.ModrinthLoaderIds;
 import dev.itsdropper.vanta.ui.components.ModrinthTagIcon;
+import dev.itsdropper.vanta.ui.components.NotificationManager;
 import javafx.scene.paint.Color;
 import dev.itsdropper.vanta.launcher.service.ModrinthContentService;
 import dev.itsdropper.vanta.launcher.service.ModrinthService;
@@ -929,6 +930,11 @@ public class ModDetailsView extends VBox {
                 : Localization.text("common.installing"));
         button.setOnAction(cancellable ? event -> cancelInstall(button) : null);
         statusLabel.setText("Resolving dependencies for " + project.getTitle() + "…");
+        NotificationManager notifications = NotificationManager.getGlobal();
+        if (notifications != null) {
+            notifications.showProgress("Installing " + project.getTitle(),
+                    "Resolving compatible files and dependencies...");
+        }
 
         try {
             UiExecutor.shared().execute(() -> {
@@ -945,6 +951,10 @@ public class ModDetailsView extends VBox {
                                     if (installRunning.get()
                                             && !installCancellationRequested.get()) {
                                         statusLabel.setText(progress);
+                                        NotificationManager manager = NotificationManager.getGlobal();
+                                        if (manager != null) {
+                                            manager.reportOperationProgress("Installing " + project.getTitle(), progress);
+                                        }
                                     }
                                 }));
                     } else if (contentType == ModrinthContentType.RESOURCE_PACK) {
@@ -961,6 +971,11 @@ public class ModDetailsView extends VBox {
                         button.setText(Localization.text("common.installed"));
                         button.setOnAction(null);
                         statusLabel.setText(project.getTitle() + " installed successfully.");
+                        NotificationManager manager = NotificationManager.getGlobal();
+                        if (manager != null) {
+                            manager.finishProgress("Installation complete",
+                                    project.getTitle() + " is installed and ready.");
+                        }
                     });
                 } catch (Throwable failure) {
                     boolean cancelled = installCancellationRequested.get()
@@ -982,6 +997,18 @@ public class ModDetailsView extends VBox {
                                         : failure.getMessage() != null
                                                 ? failure.getMessage()
                                                 : "Failed to install " + project.getTitle() + ".");
+                        NotificationManager manager = NotificationManager.getGlobal();
+                        if (manager != null) {
+                            if (cancelled) {
+                                manager.finishProgress("Installation cancelled",
+                                        "Previous installed files were restored.");
+                            } else {
+                                manager.failProgress("Installation failed",
+                                        failure.getMessage() == null
+                                                ? "Failed to install " + project.getTitle() + "."
+                                                : failure.getMessage());
+                            }
+                        }
                     });
                 } finally {
                     installWorker.compareAndSet(worker, null);

@@ -529,6 +529,14 @@
 
 /* ---------- notifications ------------------------------------------------------------------------ */
 
+.notification {
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-border-color: -fx-v-hair;
+    -fx-border-width: 1;
+    -fx-padding: 12 14 12 14;
+}
+
 .notification-accent,
 .notification-accent-progress {
     -fx-background-color: -fx-vantaaccent;
@@ -545,26 +553,36 @@
 
 .notification-title {
     -fx-font-family: "Geist SemiBold";
-    -fx-font-size: 13px;
+    -fx-font-size: 13.5px;
     -fx-text-fill: -fx-vantatext;
 }
 
 .notification-message {
     -fx-font-size: 12.5px;
     -fx-text-fill: -fx-vantamuted;
+    -fx-line-spacing: 1px;
 }
 
 .notification-message-error {
     -fx-text-fill: derive(-fx-vantadanger, 25%);
 }
 
+.notification-progress-value {
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -fx-vantasubtle;
+}
+
 .notification-close {
     -fx-background-color: transparent;
-    -fx-background-radius: 6;
+    -fx-background-radius: 7;
     -fx-text-fill: -fx-vantasubtle;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
     -fx-min-width: 24px;
     -fx-min-height: 24px;
     -fx-padding: 0;
+    -fx-cursor: hand;
 }
 
 .notification-close:hover {
@@ -572,8 +590,27 @@
     -fx-text-fill: -fx-vantatext;
 }
 
+.notification-close:focused {
+    -fx-background-color: -fx-vantaaccent-a18;
+    -fx-text-fill: -fx-vantatext;
+}
+
+.notification-progress {
+    -fx-background-color: -fx-v-well;
+    -fx-background-radius: 999;
+    -fx-padding: 0;
+}
+
 .notification-progress > .bar {
     -fx-background-color: -fx-vantaaccent;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+}
+
+.notification-progress > .track {
+    -fx-background-color: -fx-v-well;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
 }
 
 /* ---------- logo ------------------------------------------------------------ */
