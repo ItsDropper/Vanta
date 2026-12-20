@@ -85,7 +85,8 @@ public class JavaInstaller {
                     "Preparing the verified Temurin runtime...");
         }
 
-        System.out.println(
+        try {
+            System.out.println(
                 "Downloading Temurin Java "
                         + version
                         + "..."
@@ -158,10 +159,19 @@ public class JavaInstaller {
                         + " installed successfully."
         );
         if (notifications != null) {
-            notifications.success("Java installed", "Temurin Java " + version + " is ready.");
+            notifications.finishProgress("Java installed", "Temurin Java " + version + " is ready.");
         }
 
         return java;
+        } catch (Exception failure) {
+            if (notifications != null) {
+                notifications.failProgress("Java installation failed",
+                        failure.getMessage() == null
+                                ? "Vanta could not install a compatible Java runtime."
+                                : failure.getMessage());
+            }
+            throw failure;
+        }
     }
 
     private static void deleteDirectoryTree(Path directory) throws IOException {
