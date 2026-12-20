@@ -114,6 +114,10 @@ public class MinecraftLauncher {
         // COMMAND
         // =============================================================
 
+        // Minecraft 26.1+ requires Java 25 even if a damaged or incomplete
+        // version manifest omitted its runtime requirement.
+        data.javaVersion = requiredJavaVersion(data.version, data.javaVersion);
+
         // Minecraft 26.1+ expects ZGC. Probe the actual selected VM instead
         // of trusting its version string, then fall back to managed Temurin.
         if (requiresZgc(data.version)) {
@@ -684,6 +688,12 @@ public class MinecraftLauncher {
                 "-Dm2sfix.images=off",
                 "-javaagent:" + agent.toAbsolutePath().normalize()
         );
+    }
+
+    static int requiredJavaVersion(String minecraftVersion, int metadataJavaVersion) {
+        return requiresZgc(minecraftVersion)
+                ? Math.max(25, metadataJavaVersion)
+                : metadataJavaVersion;
     }
 
     static boolean requiresZgc(String minecraftVersion) {
