@@ -17,7 +17,7 @@ import dev.itsdropper.vanta.ui.VantaUI;
 public class NotificationView extends VBox {
 
     private static final int MAX_TITLE_LENGTH = 72;
-    private static final int MAX_MESSAGE_LENGTH = 96;
+    private static final int MAX_MESSAGE_LENGTH = 180;
 
     public enum Type {
         PROGRESS,
@@ -51,7 +51,7 @@ public class NotificationView extends VBox {
             String actionLabel,
             Runnable onAction
     ) {
-        setPrefWidth(360);
+        setPrefWidth(440);
         setMinWidth(0);
         setMaxWidth(Double.MAX_VALUE);
         setPadding(new Insets(VantaUI.spacing(2), VantaUI.spacing(3),
@@ -80,7 +80,7 @@ public class NotificationView extends VBox {
         messageLabel.setMinWidth(0);
         messageLabel.setMaxWidth(Double.MAX_VALUE);
         messageLabel.setMinHeight(0);
-        messageLabel.setMaxHeight(32);
+        messageLabel.setMaxHeight(42);
         messageLabel.getStyleClass().add("notification-message");
         messageLabel.widthProperty().addListener((observable, previousWidth, width) -> updateMessagePresentation());
         setMessage(message);
@@ -169,7 +169,7 @@ public class NotificationView extends VBox {
     private void updateMessagePresentation() {
         double availableWidth = messageLabel.getWidth();
         int widthBasedLimit = availableWidth > 0
-                ? Math.max(24, (int) Math.floor(availableWidth / 5.8) * 2)
+                ? Math.max(36, (int) Math.floor(availableWidth / 6.0) * 3)
                 : MAX_MESSAGE_LENGTH;
         setDisplayText(
                 messageLabel,
