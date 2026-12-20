@@ -7,6 +7,7 @@ import javafx.scene.layout.Region;
 import dev.itsdropper.vanta.ui.Localization;
 import dev.itsdropper.vanta.ui.components.PageHeader;
 import dev.itsdropper.vanta.ui.async.UiExecutor;
+import dev.itsdropper.vanta.ui.components.NotificationManager;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -320,11 +321,18 @@ public class ImportInstanceView extends VBox {
 
         setImportBusy(true);
         statusLabel.setText(Localization.text("prismImport.scanning"));
+        NotificationManager notifications = NotificationManager.getGlobal();
+        if (notifications != null) {
+            notifications.showProgress("Importing Prism instances", "Scanning the selected launcher directory...");
+        }
         UiExecutor.shared().execute(() -> {
             try {
                 PrismLauncherImporter.ImportResult result = PrismLauncherImporter.importAll(
                         root,
-                        message -> UiExecutor.shared().dispatchToUi(() -> statusLabel.setText(message))
+                        message -> {
+                            if (notifications != null) notifications.reportOperationProgress("Importing Prism instances", message);
+                            UiExecutor.shared().dispatchToUi(() -> statusLabel.setText(message));
+                        }
                 );
                 UiExecutor.shared().dispatchToUi(() -> {
                     String summary = Localization.text("prismImport.complete")
@@ -338,6 +346,7 @@ public class ImportInstanceView extends VBox {
                     }
                     statusLabel.setText(summary);
                     setImportBusy(false);
+                    if (notifications != null) notifications.finishProgress("Prism import complete", summary);
                     if (onPrismImported != null) onPrismImported.accept(summary);
                     else if (result.importedInstances() > 0) onImported.run();
                 });
@@ -347,6 +356,8 @@ public class ImportInstanceView extends VBox {
                             + " " + (failure.getMessage() == null
                             ? failure.getClass().getSimpleName() : failure.getMessage()));
                     setImportBusy(false);
+                    if (notifications != null) notifications.failProgress("Prism import failed",
+                            failure.getMessage() == null ? "Could not import the selected Prism directory." : failure.getMessage());
                 });
             }
         });
@@ -372,11 +383,18 @@ public class ImportInstanceView extends VBox {
 
         setImportBusy(true);
         statusLabel.setText(Localization.text("modrinthAppImport.scanning"));
+        NotificationManager notifications = NotificationManager.getGlobal();
+        if (notifications != null) {
+            notifications.showProgress("Importing Modrinth App instances", "Scanning the selected launcher directory...");
+        }
         UiExecutor.shared().execute(() -> {
             try {
                 var result = dev.itsdropper.vanta.launcher.instance.ModrinthAppImporter.importAll(
                         root,
-                        message -> UiExecutor.shared().dispatchToUi(() -> statusLabel.setText(message))
+                        message -> {
+                            if (notifications != null) notifications.reportOperationProgress("Importing Modrinth App instances", message);
+                            UiExecutor.shared().dispatchToUi(() -> statusLabel.setText(message));
+                        }
                 );
                 UiExecutor.shared().dispatchToUi(() -> {
                     String summary = Localization.text("modrinthAppImport.complete")
@@ -390,6 +408,7 @@ public class ImportInstanceView extends VBox {
                     }
                     statusLabel.setText(summary);
                     setImportBusy(false);
+                    if (notifications != null) notifications.finishProgress("Modrinth App import complete", summary);
                     if (onPrismImported != null) onPrismImported.accept(summary);
                     else if (result.importedInstances() > 0) onImported.run();
                 });
@@ -399,6 +418,8 @@ public class ImportInstanceView extends VBox {
                             + " " + (failure.getMessage() == null
                             ? failure.getClass().getSimpleName() : failure.getMessage()));
                     setImportBusy(false);
+                    if (notifications != null) notifications.failProgress("Modrinth App import failed",
+                            failure.getMessage() == null ? "Could not import the selected directory." : failure.getMessage());
                 });
             }
         });
@@ -490,17 +511,28 @@ public class ImportInstanceView extends VBox {
                         + file.getName()
                         + "..."
         );
+        NotificationManager notifications = NotificationManager.getGlobal();
+        if (notifications != null) {
+            notifications.showProgress("Importing modpack", "Reading " + file.getName() + "...");
+        }
 
         UiExecutor.shared().execute(() -> {
 
                     try {
 
+                        if (notifications != null) {
+                            notifications.reportOperationProgress("Importing modpack", "Extracting and installing modpack files...");
+                        }
                         Instance instance =
                                 MrpackInstaller.importMrpack(
                                         file.toPath()
                                 );
 
                         UiExecutor.shared().dispatchToUi(() -> {
+                            if (notifications != null) {
+                                notifications.finishProgress("Modpack imported",
+                                        instance.getName() + " is ready to play.");
+                            }
 
                             statusLabel.setText(
                                     Localization.text("importInstance.importedPrefix")
@@ -540,6 +572,8 @@ public class ImportInstanceView extends VBox {
                                             ? ex.getMessage()
                                             : "Failed to import modpack."
                             );
+                            if (notifications != null) notifications.failProgress("Modpack import failed",
+                                    ex.getMessage() == null ? "Vanta could not import this modpack." : ex.getMessage());
                         });
                     }
         });
