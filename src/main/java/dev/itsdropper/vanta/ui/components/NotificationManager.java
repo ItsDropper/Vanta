@@ -29,6 +29,7 @@ public class NotificationManager {
 
     // All state below is mutated on the JavaFX thread.
     private boolean currentProgress;
+    private boolean currentConfirmation;
     private boolean progressDismissed;
     private boolean downloadProgressOwned;
     private int lastActiveDownloadCount;
@@ -85,6 +86,7 @@ public class NotificationManager {
         cancelDismissTimer();
         removeCurrent();
         currentProgress = true;
+        currentConfirmation = false;
         currentNotification = new NotificationView(
                 title,
                 message,
@@ -121,6 +123,7 @@ public class NotificationManager {
             cancelDownloadCompletion();
             downloadBatchTaskIds.clear();
             currentProgress = false;
+            currentConfirmation = false;
             removeCurrent();
             currentNotification = new NotificationView(
                     title,
@@ -146,6 +149,7 @@ public class NotificationManager {
             cancelDownloadCompletion();
             downloadBatchTaskIds.clear();
             currentProgress = false;
+            currentConfirmation = false;
             removeCurrent();
             currentNotification = new NotificationView(
                     title,
@@ -170,6 +174,7 @@ public class NotificationManager {
             cancelDownloadCompletion();
             downloadBatchTaskIds.clear();
             currentProgress = false;
+            currentConfirmation = true;
             removeCurrent();
             currentNotification = new NotificationView(
                     title,
@@ -235,8 +240,16 @@ public class NotificationManager {
                 );
             } else if (currentProgress) {
                 currentNotification.setMessage(downloadSummary(active));
+            } else if (!currentConfirmation) {
+                // A new install takes priority over an old success/error toast.
+                downloadProgressOwned = true;
+                showProgressInternal(
+                        active.size() == 1 ? "Downloading " + active.get(0).name()
+                                : "Downloading " + active.size() + " files",
+                        downloadSummary(active)
+                );
             } else {
-                // Do not replace an error, confirmation, or success toast.
+                // Never cover an approval prompt with background progress.
                 return;
             }
 
