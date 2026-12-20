@@ -110,7 +110,6 @@ public class NotificationManager {
                 // raw download tracker. Do not emit a premature "download done" toast.
                 cancelDownloadCompletion();
                 downloadProgressOwned = false;
-                currentNotification.setTitle(title);
                 currentNotification.setMessage(message);
             } else if (currentNotification == null && !progressDismissed) {
                 showProgressInternal(title, message);
