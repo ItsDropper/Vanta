@@ -29,6 +29,7 @@ public class NotificationView extends VBox {
     private final Label titleLabel;
     private final Label messageLabel;
     private final ProgressIndicator progressIndicator;
+    private final Label progressValueLabel;
     private final ProgressBar progressBar;
     private final Button closeButton;
     private final Rectangle accent;
@@ -90,6 +91,10 @@ public class NotificationView extends VBox {
         progressIndicator.setMinSize(16, 16);
         progressIndicator.setMaxSize(16, 16);
 
+        progressValueLabel = new Label("Working");
+        progressValueLabel.getStyleClass().add("notification-progress-value");
+        progressValueLabel.setMinWidth(Region.USE_PREF_SIZE);
+
         progressBar = new ProgressBar(0);
         progressBar.getStyleClass().add("notification-progress");
         progressBar.setMaxWidth(Double.MAX_VALUE);
@@ -118,7 +123,7 @@ public class NotificationView extends VBox {
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setMinWidth(0);
-        header.getChildren().addAll(accent, text, progressIndicator, closeButton);
+        header.getChildren().addAll(accent, text, progressIndicator, progressValueLabel, closeButton);
 
         getChildren().addAll(header, progressBar);
         if (actionLabel != null && onAction != null) {
@@ -179,9 +184,14 @@ public class NotificationView extends VBox {
     }
 
     public void setProgress(double progress) {
-        progressBar.setProgress(!Double.isFinite(progress) || progress < 0
-                ? ProgressIndicator.INDETERMINATE_PROGRESS
-                : Math.max(0, Math.min(1, progress)));
+        if (!Double.isFinite(progress) || progress < 0) {
+            progressBar.setProgress(ProgressIndicator.INDETERMINATE_PROGRESS);
+            progressValueLabel.setText("Working");
+            return;
+        }
+        double bounded = Math.max(0, Math.min(1, progress));
+        progressBar.setProgress(bounded);
+        progressValueLabel.setText(Math.round(bounded * 100) + "%");
     }
 
     public void setType(Type type) {
@@ -189,6 +199,8 @@ public class NotificationView extends VBox {
             case PROGRESS -> {
                 progressIndicator.setVisible(true);
                 progressIndicator.setManaged(true);
+                progressValueLabel.setVisible(true);
+                progressValueLabel.setManaged(true);
                 progressBar.setVisible(true);
                 progressBar.setManaged(true);
                 closeButton.setVisible(false);
@@ -199,6 +211,8 @@ public class NotificationView extends VBox {
             case SUCCESS -> {
                 progressIndicator.setVisible(false);
                 progressIndicator.setManaged(false);
+                progressValueLabel.setVisible(false);
+                progressValueLabel.setManaged(false);
                 progressBar.setVisible(false);
                 progressBar.setManaged(false);
                 closeButton.setVisible(false);
