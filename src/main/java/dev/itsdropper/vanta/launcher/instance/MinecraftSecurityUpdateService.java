@@ -67,23 +67,36 @@ public final class MinecraftSecurityUpdateService {
         byte[] previousBase = Files.isRegularFile(baseFile) ? Files.readAllBytes(baseFile) : null;
 
         ObjectNode merged = readObject(versionFile);
+        String previousMergedJson = merged.toString();
         replaceFreetypeLibraries(merged, official.path("libraries"));
+        boolean mergedChanged = !previousMergedJson.equals(merged.toString());
 
         ObjectNode base = previousBase == null ? null : readObject(baseFile);
+        boolean baseChanged = false;
         if (base != null) {
+            String previousBaseJson = base.toString();
             replaceFreetypeLibraries(base, official.path("libraries"));
+            baseChanged = !previousBaseJson.equals(base.toString());
         }
 
         try {
-            writeJsonAtomically(versionFile, merged);
-            if (base != null) {
+            // Mojang metadata is still checked on every launch, but the normal
+            // unchanged case must not rewrite JSON or invalidate the classpath.
+            // Those writes used to force every subsequent launch through a cold
+            // classpath build despite no dependency change at all.
+            if (mergedChanged) {
+                writeJsonAtomically(versionFile, merged);
+            }
+            if (baseChanged) {
                 writeJsonAtomically(baseFile, base);
             }
-            ClasspathBuilder.clearCache();
+            if (mergedChanged || baseChanged) {
+                ClasspathBuilder.clearCache();
+            }
 
-            // Downloads are verified against the SHA-1 values in Mojang's
-            // metadata. NativeExtractor publishes a clean staged directory,
-            // removing stale native binaries from the previous LWJGL version.
+            // Keep the integrity/repair check for official FreeType artifacts.
+            // NativeExtractor now reuses the already-published native set when
+            // its verified input archives have not changed.
             MinecraftFileInstaller.installLibraries(freetypeOnlyMetadata(merged));
             NativeInstaller.extract(instance, merged);
 
