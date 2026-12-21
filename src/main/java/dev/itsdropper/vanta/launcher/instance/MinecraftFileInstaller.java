@@ -73,7 +73,7 @@ public class MinecraftFileInstaller {
                 );
 
         if (!reuseVerifiedClientJar(instance, target, sha1)) {
-            downloadIfNeeded(url, target, sha1);
+            downloadIfNeeded(url, target, sha1, client.path("size").asLong(-1L));
         }
     }
 
@@ -189,7 +189,8 @@ public class MinecraftFileInstaller {
                 downloads.add(new LibraryDownload(
                         artifact.path("url").asText(),
                         resolveLibraryPath(artifactPath),
-                        getSha1(artifact)
+                        getSha1(artifact),
+                        artifact.path("size").asLong(-1L)
                 ));
             } else if (artifact != null) {
                 JsonNode classifiers = libraryDownloads.get("classifiers");
@@ -214,7 +215,8 @@ public class MinecraftFileInstaller {
                 downloads.add(new LibraryDownload(
                         nativeArtifact.url,
                         resolveLibraryPath(nativeArtifact.path),
-                        nativeArtifact.sha1
+                        nativeArtifact.sha1,
+                        nativeArtifact.size
                 ));
             }
         }
@@ -245,7 +247,8 @@ public class MinecraftFileInstaller {
                     downloadIfNeeded(
                             download.url(),
                             download.target(),
-                            download.sha1()
+                            download.sha1(),
+                            download.size()
                     );
                     return null;
                 }));
@@ -274,7 +277,8 @@ public class MinecraftFileInstaller {
     private record LibraryDownload(
             String url,
             Path target,
-            String sha1
+            String sha1,
+            long size
     ) {
     }
     // =============================================================
@@ -522,39 +526,41 @@ public class MinecraftFileInstaller {
             Path target,
             String expectedSha1
     ) throws Exception {
+        downloadIfNeeded(url, target, expectedSha1, -1L);
+    }
 
-        if (Files.exists(target)) {
+    private static void downloadIfNeeded(
+            String url,
+            Path target,
+            String expectedSha1,
+            long expectedSize
+    ) throws Exception {
 
-            if (expectedSha1 == null
-                    || expectedSha1.isBlank()) {
-
+        if (Files.isRegularFile(target, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            long actualSize = Files.size(target);
+            if (expectedSize > 0L && actualSize == expectedSize) {
+                // Mojang's library metadata pins the artifact size, while
+                // DownloadUtil SHA-1-verifies every newly published artifact.
+                // Avoid rereading every shared JAR on every instance install.
                 return;
             }
 
-            String actualSha1 =
-                    calculateSha1(target);
-
-            if (actualSha1.equalsIgnoreCase(
-                    expectedSha1
-            )) {
-
-                return;
+            if (expectedSize <= 0L) {
+                if (expectedSha1 == null || expectedSha1.isBlank()) {
+                    return;
+                }
+                if (calculateSha1(target).equalsIgnoreCase(expectedSha1)) {
+                    return;
+                }
             }
 
             System.out.println(
-                    "Checksum mismatch. Re-downloading: "
+                    "Minecraft library size or checksum mismatch. Re-downloading: "
                             + target
             );
-
-            // Keep the previous file until the replacement has been downloaded
-            // and verified. DownloadUtil publishes its temporary file atomically.
         }
 
-        DownloadUtil.downloadFile(
-                url,
-                target,
-                expectedSha1
-        );
+        DownloadUtil.downloadFile(url, target, expectedSha1);
     }
 
     // =============================================================
