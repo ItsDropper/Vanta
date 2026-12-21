@@ -200,8 +200,8 @@ public class NativeExtractor {
                     if (!Files.isRegularFile(normalized, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                         throw new java.io.IOException("Native archive is missing: " + normalized);
                     }
-                    String identity = normalized + "\\0" + Files.size(normalized)
-                            + "\\0" + Files.getLastModifiedTime(normalized).toMillis() + "\\n";
+                    String identity = normalized + "|" + Files.size(normalized)
+                            + "|" + Files.getLastModifiedTime(normalized).toMillis() + "\n";
                     digest.update(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 }
             }
@@ -255,10 +255,10 @@ public class NativeExtractor {
                     .sorted(Comparator.comparing(path -> path.getFileName().toString()))
                     .toList();
         }
-        StringBuilder content = new StringBuilder(fingerprint).append('\\n');
+        StringBuilder content = new StringBuilder(fingerprint).append('\n');
         for (Path file : files) {
             content.append(file.getFileName()).append('\\t')
-                    .append(Files.size(file)).append('\\n');
+                    .append(Files.size(file)).append('\n');
         }
         Files.writeString(directory.resolve(CACHE_MANIFEST), content,
                 java.nio.charset.StandardCharsets.UTF_8,
