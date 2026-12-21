@@ -12,10 +12,9 @@ public class JavaVerifier {
             new java.util.concurrent.ConcurrentHashMap<>();
 
     private static String probeKey(Path executablePath, int expectedVersion, String probe) throws java.io.IOException {
-        Path executable = executablePath.toAbsolutePath().normalize();
-        if (!java.nio.file.Files.isRegularFile(executable, java.nio.file.LinkOption.NOFOLLOW_LINKS)
-                || java.nio.file.Files.isSymbolicLink(executable)) {
-            throw new java.io.IOException("Java executable is missing or unsafe: " + executable);
+        Path executable = executablePath.toRealPath();
+        if (!java.nio.file.Files.isRegularFile(executable)) {
+            throw new java.io.IOException("Java executable is missing: " + executable);
         }
         return executable + "|" + java.nio.file.Files.size(executable) + "|"
                 + java.nio.file.Files.getLastModifiedTime(executable).toMillis()
