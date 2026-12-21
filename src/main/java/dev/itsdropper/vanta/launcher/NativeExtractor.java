@@ -257,7 +257,7 @@ public class NativeExtractor {
         }
         StringBuilder content = new StringBuilder(fingerprint).append('\n');
         for (Path file : files) {
-            content.append(file.getFileName()).append('\\t')
+            content.append(file.getFileName()).append('\t')
                     .append(Files.size(file)).append('\n');
         }
         Files.writeString(directory.resolve(CACHE_MANIFEST), content,
