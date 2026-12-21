@@ -11,8 +11,8 @@ public class JavaVerifier {
     private static final java.util.concurrent.ConcurrentMap<String, Boolean> PROBE_CACHE =
             new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static String probeKey(Path java, int expectedVersion, String probe) throws java.io.IOException {
-        Path executable = java.toAbsolutePath().normalize();
+    private static String probeKey(Path executablePath, int expectedVersion, String probe) throws java.io.IOException {
+        Path executable = executablePath.toAbsolutePath().normalize();
         if (!java.nio.file.Files.isRegularFile(executable, java.nio.file.LinkOption.NOFOLLOW_LINKS)
                 || java.nio.file.Files.isSymbolicLink(executable)) {
             throw new java.io.IOException("Java executable is missing or unsafe: " + executable);
