@@ -7,6 +7,20 @@ import java.util.regex.Pattern;
 import java.util.concurrent.TimeUnit;
 
 public class JavaVerifier {
+    // Successful probes remain valid while the executable's identity is unchanged.
+    private static final java.util.concurrent.ConcurrentMap<String, Boolean> PROBE_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String probeKey(Path java, int expectedVersion, String probe) throws java.io.IOException {
+        Path executable = java.toAbsolutePath().normalize();
+        if (!java.nio.file.Files.isRegularFile(executable, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                || java.nio.file.Files.isSymbolicLink(executable)) {
+            throw new java.io.IOException("Java executable is missing or unsafe: " + executable);
+        }
+        return executable + "|" + java.nio.file.Files.size(executable) + "|"
+                + java.nio.file.Files.getLastModifiedTime(executable).toMillis()
+                + "|" + expectedVersion + "|" + probe;
+    }
 
     // =============================================================
     // VERIFY
@@ -16,6 +30,11 @@ public class JavaVerifier {
             Path java,
             int expectedVersion
     ) throws Exception {
+
+        String cacheKey = probeKey(java, expectedVersion, "version");
+        if (Boolean.TRUE.equals(PROBE_CACHE.get(cacheKey))) {
+            return;
+        }
 
         Process process =
                 new ProcessBuilder(
@@ -60,6 +79,7 @@ public class JavaVerifier {
             );
         }
 
+        PROBE_CACHE.put(cacheKey, true);
         System.out.println(
                 "Java verification successful: Java "
                         + actualVersion
@@ -75,9 +95,15 @@ public class JavaVerifier {
      * may use a VM or build that does not provide ZGC.
      */
     public static boolean supportsZgc(Path java) {
-        if (java == null || !java.toAbsolutePath().normalize().toFile().isFile()) {
+        if (java == null) return false;
+        String cacheKey;
+        try {
+            cacheKey = probeKey(java, -1, "zgc");
+        } catch (Exception unavailable) {
             return false;
         }
+        Boolean cached = PROBE_CACHE.get(cacheKey);
+        if (cached != null) return cached;
         Process process = null;
         try {
             process = new ProcessBuilder(
@@ -93,7 +119,9 @@ public class JavaVerifier {
                 process.waitFor(2, TimeUnit.SECONDS);
                 return false;
             }
-            return process.exitValue() == 0;
+            boolean supported = process.exitValue() == 0;
+            PROBE_CACHE.put(cacheKey, supported);
+            return supported;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             if (process != null) process.destroyForcibly();
