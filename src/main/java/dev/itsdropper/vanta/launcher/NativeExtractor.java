@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -22,6 +24,7 @@ public class NativeExtractor {
     static final long MAX_ENTRY_BYTES = 128L * 1024 * 1024;
     static final long MAX_ARCHIVE_EXPANDED_BYTES = 512L * 1024 * 1024;
     private static final int COPY_BUFFER_BYTES = 32 * 1024;
+    private static final String CACHE_MANIFEST = ".vanta-native-cache";
 
     public static void extract(Path nativeJar, Path outputFolder) throws Exception {
         if (nativeJar == null) {
@@ -138,6 +141,15 @@ public class NativeExtractor {
         if (parent == null) throw new IllegalStateException("Native output directory has no parent.");
         Files.createDirectories(parent);
 
+        // Native archives are immutable, versioned artifacts installed through
+        // DownloadUtil's checksum-verifying publication path. Re-extracting all
+        // of them on every Play click needlessly decompresses the same binaries
+        // and replaces a directory that the game could otherwise reuse.
+        String fingerprint = archiveFingerprint(jars);
+        if (isReusable(target, fingerprint)) {
+            return;
+        }
+
         String suffix = java.util.UUID.randomUUID().toString();
         // Build the complete native directory beside the live one; publish it only after every archive succeeds.
         Path staging = parent.resolve(target.getFileName() + ".staging-" + suffix);
@@ -152,6 +164,7 @@ public class NativeExtractor {
                     if (jar != null) extract(jar, staging);
                 }
             }
+            writeCacheManifest(staging, fingerprint);
 
             // Keep the previous native set until the staged replacement is ready to move into place.
             if (Files.exists(target)) {
@@ -175,6 +188,81 @@ public class NativeExtractor {
             deleteTreeQuietly(staging);
             if (published && backedUp) deleteTreeQuietly(backup);
         }
+    }
+
+    private static String archiveFingerprint(List<Path> jars) throws java.io.IOException {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            if (jars != null) {
+                for (Path jar : jars) {
+                    if (jar == null) continue;
+                    Path normalized = jar.toAbsolutePath().normalize();
+                    if (!Files.isRegularFile(normalized, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                        throw new java.io.IOException("Native archive is missing: " + normalized);
+                    }
+                    String identity = normalized + "\\0" + Files.size(normalized)
+                            + "\\0" + Files.getLastModifiedTime(normalized).toMillis() + "\\n";
+                    digest.update(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable.", impossible);
+        }
+    }
+
+    private static boolean isReusable(Path directory, String fingerprint) {
+        Path manifest = directory.resolve(CACHE_MANIFEST);
+        if (!Files.isDirectory(directory, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                || Files.isSymbolicLink(directory)
+                || !Files.isRegularFile(manifest, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                || Files.isSymbolicLink(manifest)) {
+            return false;
+        }
+        try {
+            List<String> lines = Files.readAllLines(manifest, java.nio.charset.StandardCharsets.UTF_8);
+            if (lines.isEmpty() || !fingerprint.equals(lines.get(0))) return false;
+            java.util.Set<String> expected = new java.util.HashSet<>();
+            for (int i = 1; i < lines.size(); i++) {
+                String[] fields = lines.get(i).split("\\t", -1);
+                if (fields.length != 2 || fields[0].isBlank()) return false;
+                long size = Long.parseLong(fields[1]);
+                Path file = directory.resolve(fields[0]).normalize();
+                if (!directory.equals(file.getParent())
+                        || !expected.add(fields[0])
+                        || !Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                        || Files.isSymbolicLink(file)
+                        || Files.size(file) != size) {
+                    return false;
+                }
+            }
+            try (var files = Files.list(directory)) {
+                java.util.Set<String> actual = files
+                        .map(path -> path.getFileName().toString())
+                        .collect(java.util.stream.Collectors.toSet());
+                expected.add(CACHE_MANIFEST);
+                return actual.equals(expected);
+            }
+        } catch (Exception invalidCache) {
+            return false;
+        }
+    }
+
+    private static void writeCacheManifest(Path directory, String fingerprint) throws java.io.IOException {
+        List<Path> files;
+        try (var paths = Files.list(directory)) {
+            files = paths.filter(path -> Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    .sorted(Comparator.comparing(path -> path.getFileName().toString()))
+                    .toList();
+        }
+        StringBuilder content = new StringBuilder(fingerprint).append('\\n');
+        for (Path file : files) {
+            content.append(file.getFileName()).append('\\t')
+                    .append(Files.size(file)).append('\\n');
+        }
+        Files.writeString(directory.resolve(CACHE_MANIFEST), content,
+                java.nio.charset.StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
     }
 
     private static void moveDirectory(Path source, Path destination) throws java.io.IOException {
