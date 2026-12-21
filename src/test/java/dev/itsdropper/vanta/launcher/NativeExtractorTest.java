@@ -125,6 +125,33 @@ class NativeExtractorTest {
     }
 
     @Test
+    void reusesCompleteNativeDirectoryWhenInputArchivesAreUnchanged() throws Exception {
+        String previous = System.getProperty("os.name");
+        try {
+            System.setProperty("os.name", "Linux");
+            Path archive = createArchive("cached-natives.jar", "libcached.so");
+            Path output = temporaryDirectory.resolve("instance/natives");
+
+            NativeExtractor.extractAll(java.util.List.of(archive), output);
+            Path nativeFile = output.resolve("libcached.so");
+            Path cacheManifest = output.resolve(".vanta-native-cache");
+            assertTrue(Files.isRegularFile(cacheManifest));
+            java.nio.file.attribute.FileTime originalTime = Files.getLastModifiedTime(nativeFile);
+
+            NativeExtractor.extractAll(java.util.List.of(archive), output);
+
+            assertEquals(originalTime, Files.getLastModifiedTime(nativeFile),
+                    "A cache hit must not replace already-extracted native binaries.");
+            Files.delete(nativeFile);
+            NativeExtractor.extractAll(java.util.List.of(archive), output);
+            assertTrue(Files.isRegularFile(nativeFile),
+                    "A missing native must invalidate the cache and trigger extraction.");
+        } finally {
+            restoreProperty("os.name", previous);
+        }
+    }
+
+    @Test
     void failedNativeExtractionPreservesPreviousDirectory() throws Exception {
         String previous = System.getProperty("os.name");
         try {
