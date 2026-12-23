@@ -206,7 +206,16 @@ public final class WizardLayout extends HBox {
     }
 
     public void setHero(String seed, String loader, String title, String subtitle) {
-        CoverArt art = new CoverArt(seed, loader);
+        setHero(seed, loader, title, subtitle, null);
+    }
+
+    /**
+     * Shows the selected Minecraft release's official key art over the normal cover.
+     * CoverArt keeps its bundled screenshot/procedural image visible when that release
+     * has no published key art.
+     */
+    public void setHero(String seed, String loader, String title, String subtitle, String minecraftVersion) {
+        CoverArt art = new CoverArt(seed, loader).release(minecraftVersion);
         art.setMinSize(0, HERO_HEIGHT);
         art.setPrefSize(LEFT_WIDTH, HERO_HEIGHT);
         art.setMaxSize(Double.MAX_VALUE, HERO_HEIGHT);

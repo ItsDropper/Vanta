@@ -458,7 +458,7 @@ public class CreateInstanceView extends VBox {
         wizard.setSummaryValue(1, version == null ? "" : loader);
         wizard.setSummaryValue(2, typed.isEmpty() ? Localization.text("wizard.optional") : typed);
         wizard.setHero(title, loader, title,
-                version == null ? loader : "Minecraft " + version + " · " + loader);
+                version == null ? loader : "Minecraft " + version + " · " + loader, version);
     }
 
     // =============================================================
