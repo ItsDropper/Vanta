@@ -13,22 +13,28 @@ import java.util.Set;
 /**
  * Official Minecraft.net promotional key art for Minecraft Java releases.
  *
- * <p>Every supported release resolves to its own asset in Minecraft.net's
- * {@code games/minecraft/key-art} directory. Patch versions inherit the art
- * from the game drop they belong to. Release names can also be resolved back
- * to their Java version, e.g. {@code Wilderness Bound -> 26.3}.</p>
+ * <p>Every supported release resolves to its own asset. Patch versions inherit
+ * the art from the game drop they belong to. Release names can also be resolved
+ * back to their Java version.</p>
  */
 public final class ReleaseKeyArt {
     private static final String FILE_PATH =
             "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/key-art/";
     private static final int WIDTH = 1280;
 
-    private record Release(String version, String name, String asset) {}
+    private record Release(String version, String name, String asset, String directUrl) {
+        private Release(String version, String name, String asset) {
+            this(version, name, asset, null);
+        }
+    }
 
     private static final List<Release> RELEASES = List.of(
-            new Release("26.4", "Deep Freeze", "Minecraft_DeepFreeze_.Net_1080x1080.jpg"),
-            new Release("26.3", "Wilderness Bound", "Minecraft_WildernessBound_.Net_1080x1080.jpg"),
-            new Release("26.2", "Chaos Cubed", "Minecraft_ChaosCubed_.Net_1080x1080.jpg"),
+            new Release("26.4", "Deep Freeze", "Minecraft_DeepFreeze_NetWallpaper_414x414_01.png",
+                    "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/key-art/Minecraft_DeepFreeze_NetWallpaper_414x414_01.png?v=1796143855109"),
+            new Release("26.3", "Wilderness Bound", "MCV_SGD-26_DotNet_Wallpaper_414x414.png",
+                    "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/key-art/MCV_SGD-26_DotNet_Wallpaper_414x414.png?v=1788473993356"),
+            new Release("26.2", "Chaos Cubed", "MCV_SGD-26_DotNet_Wallpaper_414x414.jpg",
+                    "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/key-art/MCV_SGD-26_DotNet_Wallpaper_414x414.jpg?v=1780489227316"),
             new Release("26.1", "Tiny Takeover", "Minecraft_TinyTakeover_.Net_1080x1080.jpg"),
             new Release("1.21.11", "Mounts of Mayhem", "Minecraft_MountsOfMayhem_.Net_1080x1080.jpg"),
             new Release("1.21.9", "The Copper Age", "Minecraft_TheCopperAge_.Net_1080x1080.jpg"),
@@ -58,8 +64,11 @@ public final class ReleaseKeyArt {
 
     /** Official Minecraft.net image URL for a Java release version, or null. */
     public static String urlFor(String version) {
-        String file = fileFor(version);
-        return file == null ? null : url(file);
+        Release release = releaseForVersion(version);
+        if (release == null) {
+            return null;
+        }
+        return release.directUrl() != null ? release.directUrl() : url(release.asset());
     }
 
     /** Resolves a release name to its Java version. Matching ignores case, spaces and punctuation. */
@@ -86,7 +95,7 @@ public final class ReleaseKeyArt {
     public static List<String> allUrls() {
         Set<String> urls = new LinkedHashSet<>();
         for (Release release : RELEASES) {
-            urls.add(url(release.asset()));
+            urls.add(urlFor(release.version()));
         }
         return new ArrayList<>(urls);
     }
