@@ -52,14 +52,14 @@ public class NotificationManager {
         container.maxWidthProperty().bind(Bindings.createDoubleBinding(
                 () -> Math.max(0, Math.min(
                         NOTIFICATION_WIDTH,
-                        root.getWidth() - HORIZONTAL_WINDOW_GUTTER
+                        root.getWidth() - 2 * HORIZONTAL_WINDOW_GUTTER
                 )),
                 root.widthProperty()
         ));
         container.setPickOnBounds(false);
 
-        StackPane.setAlignment(container, Pos.TOP_CENTER);
-        StackPane.setMargin(container, new Insets(TOP_WINDOW_GUTTER, 12, 0, 12));
+        StackPane.setAlignment(container, Pos.TOP_RIGHT);
+        StackPane.setMargin(container, new Insets(TOP_WINDOW_GUTTER, HORIZONTAL_WINDOW_GUTTER, 0, HORIZONTAL_WINDOW_GUTTER));
 
         root.getChildren().add(container);
         activeManager = this;
