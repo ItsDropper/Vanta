@@ -576,14 +576,17 @@ public class CreateInstanceView extends VBox {
         );
         loaderBox.getSelectionModel().select("Vanilla");
         loaderBox.setDisable(true);
-        createButton.setDisable(true);
+        // Selecting a Minecraft version is enough to leave step zero. Loader
+        // compatibility is needed before leaving step one, not before that.
+        // Keep Next available on the version step while the background check runs.
+        createButton.setDisable(minecraftVersion == null || minecraftVersion.isBlank()
+                || wizard.current() > 0);
         retryLoadersButton.setVisible(false);
         retryLoadersButton.setManaged(false);
 
         if (minecraftVersion == null || minecraftVersion.isBlank()) {
             loaderChecksRunning = false;
             loaderBox.setDisable(false);
-            createButton.setDisable(false);
             statusLabel.setText(Localization.text("createInstance.validationVersion"));
             return;
         }
