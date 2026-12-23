@@ -3,29 +3,100 @@ package dev.itsdropper.vanta.launcher.mojang;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * Promotional key art for each Minecraft game drop, the picture Mojang uses to announce it.
+ * Official Minecraft.net promotional key art for Minecraft Java releases.
  *
- * <p>Mojang's launcher feed only carries one in-game screenshot per patch, so it cannot
- * supply this. The artwork is hosted on the Minecraft Wiki as files named after the drop
- * ("The Garden Awakens Key Art.png"); {@code Special:FilePath} serves any of them at a
- * requested width. A patch release uses the art of the drop it belongs to, so 1.21.7
- * shows Chase the Skies. Versions Mojang never announced with key art resolve to
- * {@code null} and keep the generated cover.</p>
+ * <p>Every supported release resolves to its own asset in Minecraft.net's
+ * {@code games/minecraft/key-art} directory. Patch versions inherit the art
+ * from the game drop they belong to. Release names can also be resolved back
+ * to their Java version, e.g. {@code Wilderness Bound -> 26.3}.</p>
  */
 public final class ReleaseKeyArt {
-    private static final String FILE_PATH = "https://minecraft.wiki/w/Special:FilePath/";
+    private static final String FILE_PATH =
+            "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/key-art/";
     private static final int WIDTH = 1280;
+
+    private record Release(String version, String name, String asset) {}
+
+    private static final List<Release> RELEASES = List.of(
+            new Release("26.4", "Deep Freeze", "Minecraft_DeepFreeze_.Net_1080x1080.jpg"),
+            new Release("26.3", "Wilderness Bound", "Minecraft_WildernessBound_.Net_1080x1080.jpg"),
+            new Release("26.2", "Chaos Cubed", "Minecraft_ChaosCubed_.Net_1080x1080.jpg"),
+            new Release("26.1", "Tiny Takeover", "Minecraft_TinyTakeover_.Net_1080x1080.jpg"),
+            new Release("1.21.11", "Mounts of Mayhem", "Minecraft_MountsOfMayhem_.Net_1080x1080.jpg"),
+            new Release("1.21.9", "The Copper Age", "Minecraft_TheCopperAge_.Net_1080x1080.jpg"),
+            new Release("1.21.6", "Chase the Skies", "Minecraft_ChaseTheSkies_.Net_1080x1080.jpg"),
+            new Release("1.21.5", "Spring to Life", "Minecraft_SpringToLife_.Net_1080x1080.jpg"),
+            new Release("1.21.4", "The Garden Awakens", "Minecraft_TheGardenAwakens_.Net_1080x1080.jpg"),
+            new Release("1.21.2", "Bundles of Bravery", "Minecraft_BundlesOfBravery_.Net_1080x1080.jpg"),
+            new Release("1.21", "Tricky Trials", "Minecraft_TrickyTrials_.Net_1080x1080.jpg"),
+            new Release("1.20.5", "Armored Paws", "Minecraft_ArmoredPaws_.Net_1080x1080.jpg"),
+            new Release("1.20", "Trails & Tales", "Minecraft_TrailsAndTales_.Net_1080x1080.jpg"),
+            new Release("1.19", "The Wild Update", "Minecraft_TheWildUpdate_.Net_1080x1080.jpg"),
+            new Release("1.18", "Caves & Cliffs Part II", "Minecraft_CavesAndCliffsPartII_.Net_1080x1080.jpg"),
+            new Release("1.16", "Nether Update", "Minecraft_NetherUpdate_.Net_1080x1080.jpg")
+    );
+
+    private static final Map<String, Release> RELEASES_BY_VERSION = buildVersionIndex();
+    private static final Map<String, Release> RELEASES_BY_NAME = buildNameIndex();
 
     private ReleaseKeyArt() {
     }
 
-    /** Wiki file name of the key art for a release such as "1.21.7", or null when there is none. */
+    /** Minecraft.net asset filename for a Java release version, or null when unmapped. */
     static String fileFor(String version) {
+        Release release = releaseForVersion(version);
+        return release == null ? null : release.asset();
+    }
+
+    /** Official Minecraft.net image URL for a Java release version, or null. */
+    public static String urlFor(String version) {
+        String file = fileFor(version);
+        return file == null ? null : url(file);
+    }
+
+    /** Resolves a release name to its Java version. Matching ignores case, spaces and punctuation. */
+    public static String versionForReleaseName(String releaseName) {
+        if (releaseName == null || releaseName.isBlank()) {
+            return null;
+        }
+        Release release = RELEASES_BY_NAME.get(normalize(releaseName));
+        return release == null ? null : release.version();
+    }
+
+    /** Resolves a Java version to its human-readable game-drop name, or null. */
+    public static String releaseNameForVersion(String version) {
+        Release release = releaseForVersion(version);
+        return release == null ? null : release.name();
+    }
+
+    /** The newest release that has key art, for places that need a default image. */
+    public static String newestUrl() {
+        return urlFor("26.4");
+    }
+
+    /** Every distinct official image URL this class can return, for diagnostics. */
+    public static List<String> allUrls() {
+        Set<String> urls = new LinkedHashSet<>();
+        for (Release release : RELEASES) {
+            urls.add(url(release.asset()));
+        }
+        return new ArrayList<>(urls);
+    }
+
+    static String url(String file) {
+        String name = URLEncoder.encode(file, StandardCharsets.UTF_8).replace("+", "%20");
+        return FILE_PATH + name + "?width=" + WIDTH;
+    }
+
+    private static Release releaseForVersion(String version) {
         int[] parts = parse(version);
         if (parts == null) {
             return null;
@@ -33,63 +104,52 @@ public final class ReleaseKeyArt {
         int major = parts[0];
         int minor = parts[1];
         int patch = parts[2];
+
         if (major == 26) {
-            return switch (minor) {
-                case 1 -> "Tiny Takeover Key Art.png";
-                case 2 -> "Chaos Cubed Key Art.png";
-                case 4 -> "Deep Freeze Key Art.png";
-                default -> null;
-            };
+            return RELEASES_BY_VERSION.get("26." + minor);
         }
         if (major != 1) {
             return null;
         }
-        return switch (minor) {
-            case 21 -> patch >= 11 ? "Mounts of Mayhem Key Art.png"
-                    : patch >= 9 ? "The Copper Age Key Art.png"
-                    : patch >= 6 ? "Chase the Skies Key Art.jpg"
-                    : patch == 5 ? "Spring to Life Key Art.jpg"
-                    : patch == 4 ? "The Garden Awakens Key Art.png"
-                    : patch >= 2 ? "Bundles of Bravery Key Art.png"
-                    : "Tricky Trials Key Art.png";
-            case 20 -> patch >= 5 ? "Armored Paws Key Art.jpg" : "Trails & Tales key art.jpg";
-            case 19 -> "Wild key art.png";
-            case 18 -> "Caves & Cliffs (Part II) Artwork.jpg";
-            case 16 -> "Nether update Key Art 2048x2048.png";
-            default -> null;
-        };
-    }
-
-    /** Picture URL for a release, or null. */
-    public static String urlFor(String version) {
-        String file = fileFor(version);
-        return file == null ? null : url(file);
-    }
-
-    /** The newest release that has key art, for places that need some picture. */
-    public static String newestUrl() {
-        return urlFor("26.4");
-    }
-
-    /** Every distinct picture URL this class can return, for diagnostics. */
-    public static List<String> allUrls() {
-        Set<String> urls = new LinkedHashSet<>();
-        for (String version : new String[]{"26.1", "26.2", "26.4", "1.21.11", "1.21.9", "1.21.6", "1.21.5",
-                "1.21.4", "1.21.2", "1.21", "1.20.5", "1.20", "1.19", "1.18", "1.16"}) {
-            String url = urlFor(version);
-            if (url != null) {
-                urls.add(url);
-            }
+        if (minor == 21) {
+            if (patch >= 11) return RELEASES_BY_VERSION.get("1.21.11");
+            if (patch >= 9) return RELEASES_BY_VERSION.get("1.21.9");
+            if (patch >= 6) return RELEASES_BY_VERSION.get("1.21.6");
+            if (patch == 5) return RELEASES_BY_VERSION.get("1.21.5");
+            if (patch == 4) return RELEASES_BY_VERSION.get("1.21.4");
+            if (patch >= 2) return RELEASES_BY_VERSION.get("1.21.2");
+            return RELEASES_BY_VERSION.get("1.21");
         }
-        return new ArrayList<>(urls);
+        if (minor == 20) {
+            return patch >= 5 ? RELEASES_BY_VERSION.get("1.20.5") : RELEASES_BY_VERSION.get("1.20");
+        }
+        return RELEASES_BY_VERSION.get("1." + minor);
     }
 
-    static String url(String file) {
-        String name = URLEncoder.encode(file.replace(' ', '_'), StandardCharsets.UTF_8).replace("+", "%20");
-        return FILE_PATH + name + "?width=" + WIDTH;
+    private static Map<String, Release> buildVersionIndex() {
+        Map<String, Release> result = new LinkedHashMap<>();
+        for (Release release : RELEASES) {
+            result.put(release.version(), release);
+        }
+        return Map.copyOf(result);
     }
 
-    /** Parses "major.minor[.patch]"; snapshots and other text return null. */
+    private static Map<String, Release> buildNameIndex() {
+        Map<String, Release> result = new LinkedHashMap<>();
+        for (Release release : RELEASES) {
+            result.put(normalize(release.name()), release);
+        }
+        result.put(normalize("WildernessBound"), RELEASES_BY_VERSION.get("26.3"));
+        result.put(normalize("The Wild"), RELEASES_BY_VERSION.get("1.19"));
+        result.put(normalize("Caves and Cliffs Part 2"), RELEASES_BY_VERSION.get("1.18"));
+        return Map.copyOf(result);
+    }
+
+    private static String normalize(String value) {
+        return value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    /** Parses major.minor[.patch]; snapshots and other text return null. */
     private static int[] parse(String version) {
         if (version == null) {
             return null;
