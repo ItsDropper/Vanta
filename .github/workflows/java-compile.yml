@@ -211,6 +211,26 @@ jobs:
             }
           }
 
+          # Run setup a second time against the existing installation. This
+          # exercises the in-place upgrade/backup rename path, not just a clean
+          # first install.
+          Write-Host 'Running the installer again to smoke-test an in-place upgrade...'
+          $upgrade = Start-Process -FilePath $installer -ArgumentList @('/S', '/LOG', "/D=$installDirectory") -PassThru
+          if (!$upgrade.WaitForExit(360000)) {
+            $upgrade.Kill()
+            throw 'Vanta upgrade installer did not finish within six minutes.'
+          }
+          if ($upgrade.ExitCode -ne 0) {
+            $installerLog = Join-Path $env:TEMP 'VantaInstaller.log'
+            $details = if (Test-Path $installerLog) { (Get-Content $installerLog -Tail 100) -join "`n" } else { 'NSIS did not produce its installer log.' }
+            throw "Vanta upgrade installer exited with code $($upgrade.ExitCode). $details"
+          }
+          foreach ($required in @('Vanta.exe', 'runtime/lib/modules', 'app/Vanta.cfg', 'updater/VantaUpdater.jar', 'Uninstall.exe')) {
+            if (!(Test-Path (Join-Path $installDirectory $required) -PathType Leaf)) {
+              throw "Upgraded Vanta package is missing $required."
+            }
+          }
+
           Write-Host 'Running the installed uninstaller...'
           $uninstaller = Join-Path $installDirectory 'Uninstall.exe'
           $uninstallerLog = Join-Path $env:RUNNER_TEMP 'vanta-uninstaller.log'
