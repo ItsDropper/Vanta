@@ -36,17 +36,17 @@ import java.util.concurrent.TimeUnit;
  * metadata and Stein-owned libraries are moved into Vanta after validation.
  */
 public final class SteinInstaller {
-    public static final String VERSION = "0.1.48";
-    public static final String BRIDGE_VERSION = "0.1.31";
-    public static final String LOADER_VERSION = "0.1.35";
+    public static final String VERSION = "0.1.58";
+    public static final String BRIDGE_VERSION = "0.1.38";
+    public static final String LOADER_VERSION = "0.2.4";
     public static final String MINECRAFT_VERSION = "1.8.9";
 
     private static final String VERSION_ID = "1.8.9-SteinLoader";
     private static final String MAIN_CLASS = "dev.xavier.stein.bridge.launch.Main";
     static final String INSTALLER_URL =
-            "https://github.com/stein-project/installer/releases/download/v0.1.48/SteinLoader-Installer.jar";
+            "https://github.com/stein-project/installer/releases/download/v0.1.58/SteinLoader-Installer.jar";
     static final String INSTALLER_SHA256 =
-            "1580a40d9e8e4dd86e022f9a79ad94913d08690dd54a031aa3fcdd23b908abe4";
+            "54ba73346f4490a6a7891ba1969759bbb5213e5afd78b46ce56f46626e7ca408";
     private static final String PAULSCODE_PATH =
             "com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar";
     private static final long MAX_INSTALLER_BYTES = 80L * 1024L * 1024L;
