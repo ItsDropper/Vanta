@@ -15,15 +15,15 @@ class SteinInstallerTest {
 
     @Test
     void pinsTheLatestPublishedSteinReleaseAndItsComponents() {
-        assertEquals("0.1.48", SteinInstaller.VERSION);
-        assertEquals("0.1.31", SteinInstaller.BRIDGE_VERSION);
-        assertEquals("0.1.35", SteinInstaller.LOADER_VERSION);
+        assertEquals("0.1.58", SteinInstaller.VERSION);
+        assertEquals("0.1.38", SteinInstaller.BRIDGE_VERSION);
+        assertEquals("0.2.4", SteinInstaller.LOADER_VERSION);
         assertEquals(SteinInstaller.LOADER_VERSION, SteinInstaller.findLatestLoaderVersion());
         assertEquals(
-                "https://github.com/stein-project/installer/releases/download/v0.1.48/SteinLoader-Installer.jar",
+                "https://github.com/stein-project/installer/releases/download/v0.1.58/SteinLoader-Installer.jar",
                 SteinInstaller.INSTALLER_URL);
         assertEquals(
-                "1580a40d9e8e4dd86e022f9a79ad94913d08690dd54a031aa3fcdd23b908abe4",
+                "54ba73346f4490a6a7891ba1969759bbb5213e5afd78b46ce56f46626e7ca408",
                 SteinInstaller.INSTALLER_SHA256);
     }
 
@@ -37,7 +37,7 @@ class SteinInstallerTest {
     }
 
     @Test
-    void acceptsVersionMetadataShapeProducedBySteinInstaller048() throws Exception {
+    void acceptsVersionMetadataShapeProducedBySteinInstaller058() throws Exception {
         JsonNode metadata = JSON.readTree("""
                 {
                   "id": "1.8.9-SteinLoader",
@@ -48,8 +48,8 @@ class SteinInstallerTest {
                     "jvm": ["-Djava.library.path=${natives_directory}"]
                   },
                   "libraries": [
-                    {"name": "dev.xavier.stein:steinbridge:0.1.31"},
-                    {"name": "dev.xavier.stein:steinloader:0.1.35"},
+                    {"name": "dev.xavier.stein:steinbridge:0.1.38"},
+                    {"name": "dev.xavier.stein:steinloader:0.2.4"},
                     {"name": "org.lwjgl:lwjgl:3.3.3"},
                     {
                       "name": "dev.xavier.stein.lwjgl:lwjgl-glfw-natives-windows:3.3.3",
@@ -70,7 +70,7 @@ class SteinInstallerTest {
                   "mainClass": "dev.xavier.stein.bridge.launch.Main",
                   "minecraftArguments": "--username ${auth_player_name}",
                   "libraries": [
-                    {"name": "dev.xavier.stein:steinbridge:0.1.31"}
+                    {"name": "dev.xavier.stein:steinbridge:0.1.38"}
                   ]
                 }
                 """);
