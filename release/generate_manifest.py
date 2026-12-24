@@ -18,7 +18,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 VERSION_PATTERN = re.compile(r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$")
 ARTIFACT_PATTERN = re.compile(
     r"^Vanta-(?P<version>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))-"
-    r"(?P<platform>windows-x64|linux-x64|linux-aarch64|macos-x64|macos-aarch64)\.zip$"
+    r"(?P<platform>windows-x64|linux-x64|linux-aarch64)\.zip$"
 )
 MAX_ARTIFACT_BYTES = 1024 * 1024 * 1024
 MAX_UPDATER_BYTES = 128 * 1024 * 1024
@@ -45,8 +45,6 @@ PLATFORM_REQUIRED_FILES = {
     "windows-x64": ("Vanta.exe", "runtime/bin/java.dll", "runtime/lib/modules", "app/Vanta.cfg"),
     "linux-x64": ("bin/Vanta", "lib/runtime/lib/modules", "lib/app/Vanta.cfg"),
     "linux-aarch64": ("bin/Vanta", "lib/runtime/lib/modules", "lib/app/Vanta.cfg"),
-    "macos-x64": ("Contents/MacOS/Vanta", "Contents/runtime/Contents/Home/lib/modules", "Contents/app/Vanta.cfg"),
-    "macos-aarch64": ("Contents/MacOS/Vanta", "Contents/runtime/Contents/Home/lib/modules", "Contents/app/Vanta.cfg"),
 }
 MAX_ARCHIVE_ENTRIES = 100_000
 MAX_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
@@ -206,7 +204,7 @@ def main() -> None:
         }
 
     expected_platforms = {
-        "windows-x64", "linux-x64", "linux-aarch64", "macos-x64", "macos-aarch64"
+        "windows-x64", "linux-x64", "linux-aarch64"
     }
     missing = sorted(expected_platforms - artifacts.keys())
     if missing:
