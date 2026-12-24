@@ -38,18 +38,6 @@ class ReleaseManifestTest {
                   "size_bytes": 234567,
                   "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                 },
-                "macos-x64": {
-                  "file_name": "Vanta-1.3.3-macos-x64.zip",
-                  "download_url": "https://github.com/ItsDropper/Vanta/releases/download/v1.3.3/Vanta-1.3.3-macos-x64.zip",
-                  "size_bytes": 234567,
-                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-                },
-                "macos-aarch64": {
-                  "file_name": "Vanta-1.3.3-macos-aarch64.zip",
-                  "download_url": "https://github.com/ItsDropper/Vanta/releases/download/v1.3.3/Vanta-1.3.3-macos-aarch64.zip",
-                  "size_bytes": 234567,
-                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-                }
               }
             }
             """;
