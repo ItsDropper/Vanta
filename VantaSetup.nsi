@@ -257,7 +257,7 @@ InvalidPackage:
 ExistingInstallMoveFailed:
   FileOpen $9 "$LOG_PATH" a
   FileSeek $9 0 END
-  FileWrite $9 "Failure: Windows could not move the existing Vanta installation. It may still be running or locked.$\\r$\\n"
+  FileWrite $9 "Failure: Windows could not move the existing Vanta installation. It may still be running or locked.$\r$\n"
   FileClose $9
   ClearErrors
   IfSilent InstallFailure
