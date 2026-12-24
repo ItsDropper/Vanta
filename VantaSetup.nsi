@@ -187,9 +187,8 @@ VerifyDownloadedPackage:
   FileWrite $9 "Existing Vanta.exe detected; moving the previous install.$\r$\n"
   FileClose $9
   ClearErrors
-  ClearErrors
   Rename "$INSTDIR" "$PREVIOUS_DIR"
-  IfErrors InstallFailure
+  IfErrors ExistingInstallMoveFailed
 NoPreviousInstall:
   CreateDirectory "$INSTDIR"
   nsExec::ExecToLog '"$SYSDIR\tar.exe" -xf "$ZIP_PATH" -C "$INSTDIR"'
@@ -255,6 +254,19 @@ InvalidPackage:
   DetailPrint "Installer failure: archive contents invalid."
   !insertmacro VantaInstallerError "The downloaded Vanta package is incomplete or has an unexpected layout."
   Goto InstallFailure
+ExistingInstallMoveFailed:
+  FileOpen $9 "$LOG_PATH" a
+  FileSeek $9 0 END
+  FileWrite $9 "Failure: Windows could not move the existing Vanta installation. It may still be running or locked.$\\r$\\n"
+  FileClose $9
+  ClearErrors
+  IfSilent InstallFailure
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Windows could not replace the existing Vanta installation. Close Vanta and any VantaUpdater process, then choose Retry. Choose Cancel to leave the existing installation untouched." IDRETRY RetryExistingInstallMove IDCANCEL InstallFailure
+RetryExistingInstallMove:
+  ClearErrors
+  Rename "$INSTDIR" "$PREVIOUS_DIR"
+  IfErrors ExistingInstallMoveFailed
+  Goto NoPreviousInstall
 RestorePrevious:
   FileOpen $9 "$LOG_PATH" a
   FileSeek $9 0 END
