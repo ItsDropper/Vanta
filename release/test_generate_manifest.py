@@ -12,16 +12,12 @@ REQUIRED_FILES = {
     "windows-x64": ("Vanta.exe", "runtime/bin/java.dll", "runtime/lib/modules", "app/Vanta.cfg"),
     "linux-x64": ("bin/Vanta", "lib/runtime/lib/modules", "lib/app/Vanta.cfg"),
     "linux-aarch64": ("bin/Vanta", "lib/runtime/lib/modules", "lib/app/Vanta.cfg"),
-    "macos-x64": ("Contents/MacOS/Vanta", "Contents/runtime/Contents/Home/lib/modules", "Contents/app/Vanta.cfg"),
-    "macos-aarch64": ("Contents/MacOS/Vanta", "Contents/runtime/Contents/Home/lib/modules", "Contents/app/Vanta.cfg"),
 }
 
 PLATFORMS = (
     "windows-x64",
     "linux-x64",
     "linux-aarch64",
-    "macos-x64",
-    "macos-aarch64",
 )
 
 
@@ -125,8 +121,8 @@ class GenerateManifestTest(unittest.TestCase):
         self.assertIn("updater checksum does not match", result.stderr.lower())
 
     def test_rejects_missing_platform_artifact(self):
-        (self.assets / "Vanta-1.3.3-macos-aarch64.zip").unlink()
-        (self.assets / "Vanta-1.3.3-macos-aarch64.zip.sha256").unlink()
+        (self.assets / "Vanta-1.3.3-linux-aarch64.zip").unlink()
+        (self.assets / "Vanta-1.3.3-linux-aarch64.zip.sha256").unlink()
         result = self.run_generator()
         self.assertNotEqual(0, result.returncode)
         self.assertIn("missing required platform artifacts", result.stderr.lower())
