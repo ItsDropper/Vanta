@@ -32,8 +32,9 @@ jobs:
     name: Build ${{ matrix.os }} application image
     strategy:
       fail-fast: false
+      # macOS release builds are temporarily disabled until their runners start reliably.
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-15-intel, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Validate release version
