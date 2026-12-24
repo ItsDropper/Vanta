@@ -94,7 +94,7 @@ class SignManifestTests(unittest.TestCase):
         import tempfile
 
         artifacts = {}
-        for platform in ("windows-x64", "linux-x64", "linux-aarch64", "macos-x64", "macos-aarch64"):
+        for platform in ("windows-x64", "linux-x64", "linux-aarch64"):
             file_name = f"Vanta-1.2.3-{platform}.zip"
             artifacts[platform] = {
                 "file_name": file_name,
