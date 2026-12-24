@@ -9,6 +9,7 @@ import javafx.stage.Stage;
 
 import dev.itsdropper.vanta.launcher.instance.InstanceInstaller;
 import dev.itsdropper.vanta.launcher.instance.InstanceManager;
+import dev.itsdropper.vanta.launcher.bundle.VantaProfileInstaller;
 import dev.itsdropper.vanta.launcher.bundle.VantaBundleManifest;
 import dev.itsdropper.vanta.launcher.bundle.VantaBundleResolver;
 import dev.itsdropper.vanta.launcher.bundle.VantaBundleState;
@@ -1083,106 +1084,25 @@ public class LauncherView {
             Set<String> selectedBundles,
             Set<String> selectedOptionalMods
     ) {
-        final VantaBundleResolver.Resolution resolution;
-        try {
-            resolution = new VantaBundleResolver().resolve(
-                    manifest, minecraftVersion, manifest.loader(),
-                    selectedBundles, selectedOptionalMods);
-        } catch (IOException invalidSelection) {
-            notifications.error("Profile selection is invalid", invalidSelection.getMessage());
-            return;
-        }
-
         notifications.showProgress("Installing " + manifest.profileId(),
                 "Preparing Minecraft " + minecraftVersion + "...");
         UiExecutor.shared().execute(() -> {
-            Instance instance = null;
             try {
-                notifications.updateProgress("Installing Minecraft " + minecraftVersion + "...");
-                instance = switch (manifest.loader()) {
-                    case "vanta-loader" -> InstanceInstaller.installVantaLoader(name, minecraftVersion);
-                    case "fabric" -> InstanceInstaller.installFabric(name, minecraftVersion);
-                    case "quilt" -> InstanceInstaller.installQuilt(name, minecraftVersion);
-                    case "forge" -> InstanceInstaller.installForge(name, minecraftVersion);
-                    case "neoforge" -> InstanceInstaller.installNeoForge(name, minecraftVersion);
-                    case "ornithe" -> InstanceInstaller.installOrnithe(name, minecraftVersion);
-                    case "legacy-fabric" -> InstanceInstaller.installLegacyFabric(name, minecraftVersion);
-                    case "babric" -> InstanceInstaller.installBabric(name, minecraftVersion);
-                    case "nilloader" -> InstanceInstaller.installNilLoader(name, minecraftVersion);
-                    case "liteloader" -> InstanceInstaller.installLiteLoader(name, minecraftVersion);
-                    case "modloader" -> InstanceInstaller.installModLoader(name, minecraftVersion);
-                    case "rift" -> InstanceInstaller.installRift(name, minecraftVersion);
-                    case "stein" -> InstanceInstaller.installSteinLoader(name, minecraftVersion);
-                    default -> throw new IOException("This Vanta profile uses an unsupported loader: "
-                            + manifest.loader());
-                };
-
-                ModrinthService modrinth = new ModrinthService();
-                List<VantaBundleResolver.ResolvedMod> releaseMods = resolution.mods().stream()
-                        .filter(mod -> mod.githubRelease() != null).toList();
-                List<VantaBundleResolver.ResolvedMod> modrinthMods = resolution.mods().stream()
-                        .filter(mod -> mod.githubRelease() == null).toList();
-                List<ModrinthProject> roots = new ArrayList<>();
-                for (VantaBundleResolver.ResolvedMod mod : modrinthMods) {
-                    notifications.updateProgress("Resolving " + mod.projectId() + "...");
-                    ModrinthProject project = modrinth.getProjectBySlug(mod.projectId());
-                    if (project == null) {
-                        throw new IOException("Modrinth project was not found: " + mod.projectId());
-                    }
-                    roots.add(project);
-                }
-
-                java.util.Map<String, String> pinnedVersions = new java.util.LinkedHashMap<>();
-                for (VantaBundleResolver.ResolvedMod mod : modrinthMods) {
-                    if (mod.versionId() != null) pinnedVersions.put(mod.projectId(), mod.versionId());
-                }
-                List<ModrinthService.ResolvedMod> graph = roots.isEmpty()
-                        ? List.of()
-                        : modrinth.resolveModGraph(instance, roots, pinnedVersions);
-
-                if (!graph.isEmpty()) {
-                    notifications.updateProgress("Installing profile mods and dependencies...");
-                    modrinth.installResolvedGraph(instance, graph);
-                }
-                List<String> managedProjectIds = new ArrayList<>(graph.stream()
-                        .map(ModrinthService.ResolvedMod::projectId).distinct().toList());
-                for (VantaBundleResolver.ResolvedMod mod : releaseMods) {
-                    notifications.updateProgress("Installing latest " + mod.projectId() + "...");
-                    GitHubReleaseModInstaller.InstalledArtifact installed =
-                            new GitHubReleaseModInstaller().installLatest(instance, mod.githubRelease(), minecraftVersion);
-                    managedProjectIds.add(mod.projectId());
-                    notifications.updateProgress("Installed " + installed.fileName());
-                }
-                List<String> managedProjects = managedProjectIds.stream().distinct().toList();
-                new VantaBundleManifestSnapshotStore().save(instance, manifest);
-                new VantaBundleStateStore().save(instance, new VantaBundleState(
-                        VantaBundleState.SUPPORTED_SCHEMA_VERSION,
-                        resolution.profileId(),
-                        resolution.profileVersion(),
-                        resolution.selectedBundleIds(),
-                        selectedOptionalMods.stream().sorted().toList(),
-                        managedProjects,
-                        null
-                ));
-
+                // Same installer as first-run setup: optional mods without a build for this
+                // Minecraft version are skipped instead of failing the whole profile.
+                VantaProfileInstaller.Result result = VantaProfileInstaller.install(
+                        manifest, name, minecraftVersion, selectedBundles, selectedOptionalMods,
+                        (message, fraction) -> notifications.updateProgress(message));
+                String skipped = result.skippedProjects().isEmpty() ? ""
+                        : " Not available yet: " + String.join(", ", result.skippedProjects()) + ".";
                 UiExecutor.shared().dispatchToUi(() -> {
                     notifications.success("Vanta profile installed",
-                            manifest.profileId() + " is ready with " + managedProjects.size()
-                                    + " managed mods and dependencies.");
+                            manifest.profileId() + " is ready." + skipped);
                     instanceCreated();
                 });
             } catch (Throwable failure) {
-                if (instance != null) {
-                    try {
-                        InstanceManager.deleteInstance(instance);
-                    } catch (IOException cleanupFailure) {
-                        failure.addSuppressed(cleanupFailure);
-                    }
-                }
-                String message = failure.getMessage() == null
-                        ? failure.getClass().getSimpleName() : failure.getMessage();
-                UiExecutor.shared().dispatchToUi(() ->
-                        notifications.error("Vanta profile installation failed", message));
+                UiExecutor.shared().dispatchToUi(() -> notifications.error(
+                        "Could not install the Vanta profile", failure.getMessage()));
             }
         });
     }

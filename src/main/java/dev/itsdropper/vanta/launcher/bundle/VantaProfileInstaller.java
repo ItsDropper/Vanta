@@ -146,6 +146,14 @@ public final class VantaProfileInstaller {
             case "quilt" -> InstanceInstaller.installQuilt(name, version);
             case "forge" -> InstanceInstaller.installForge(name, version);
             case "neoforge" -> InstanceInstaller.installNeoForge(name, version);
+            case "ornithe" -> InstanceInstaller.installOrnithe(name, version);
+            case "legacy-fabric" -> InstanceInstaller.installLegacyFabric(name, version);
+            case "babric" -> InstanceInstaller.installBabric(name, version);
+            case "nilloader" -> InstanceInstaller.installNilLoader(name, version);
+            case "liteloader" -> InstanceInstaller.installLiteLoader(name, version);
+            case "modloader" -> InstanceInstaller.installModLoader(name, version);
+            case "rift" -> InstanceInstaller.installRift(name, version);
+            case "stein" -> InstanceInstaller.installSteinLoader(name, version);
             default -> throw new IOException("This Vanta profile uses an unsupported loader: " + loader);
         };
     }
