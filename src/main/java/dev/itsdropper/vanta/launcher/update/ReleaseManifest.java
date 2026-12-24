@@ -21,7 +21,7 @@ final class ReleaseManifest {
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
     private static final long MAX_ARTIFACT_BYTES = 1024L * 1024 * 1024;
     private static final Set<String> PLATFORMS = Set.of(
-            "windows-x64", "linux-x64", "linux-aarch64", "macos-x64", "macos-aarch64");
+            "windows-x64", "linux-x64", "linux-aarch64");
 
     private ReleaseManifest() {}
 
@@ -116,7 +116,7 @@ final class ReleaseManifest {
 
         JsonNode artifacts = manifest.path("artifacts");
         if (!artifacts.isObject() || artifacts.size() != PLATFORMS.size()) {
-            throw new IOException("The release manifest must contain exactly the five supported platform artifacts.");
+            throw new IOException("The release manifest must contain exactly the supported platform artifacts.");
         }
         Set<String> actualPlatforms = new HashSet<>();
         artifacts.fieldNames().forEachRemaining(actualPlatforms::add);
