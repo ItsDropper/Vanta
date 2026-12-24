@@ -1,9 +1,13 @@
 {
   "schemaVersion": 1,
   "profileId": "vanta-client",
-  "profileVersion": "1.0.0",
+  "profileVersion": "1.1.0",
   "minecraftVersions": [
-    "1.21.11"
+    "1.21.11",
+    "26.4.1",
+    "26.3",
+    "26.2",
+    "26.1.2"
   ],
   "loader": "fabric",
   "bundles": [

@@ -28,6 +28,9 @@ import java.util.zip.ZipFile;
 public final class GitHubReleaseModInstaller {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern CHECKSUM = Pattern.compile("^([0-9a-fA-F]{64})\\s+\\*?(.+)$");
+    private static final Pattern VERSION = Pattern.compile("v?(\\d{1,6})\\.(\\d{1,6})\\.(\\d{1,6})");
+    private static final Pattern CLIENT_JAR = Pattern.compile(
+            "(dropperutils|vanta-client)-\\d+\\.\\d+\\.\\d+-.+\\.jar");
     private static final long MAX_ARTIFACT_BYTES = 128L * 1024L * 1024L;
     private final HttpClient http;
 
@@ -121,12 +124,74 @@ public final class GitHubReleaseModInstaller {
         } finally {
             Files.deleteIfExists(temporary);
         }
+        removeOtherClientJars(mods, destination);
         return new InstalledArtifact(tag, selectedName, destination);
     }
 
+    /**
+     * Updates a client that was installed from a release, when a newer one is out. Jars with
+     * other names (development builds, disabled mods) are left alone.
+     *
+     * @return the new artifact, or null when nothing was installed or it is already current
+     */
+    public InstalledArtifact updateInstalled(
+            Instance instance,
+            VantaBundleManifest.GitHubRelease source,
+            String minecraftVersion
+    ) throws Exception {
+        Path mods = instance.getDirectory().resolve("mods");
+        if (!Files.isDirectory(mods)) return null;
+        String suffix = "-" + minecraftVersion + "-" + platformId() + ".jar";
+        String installed = null;
+        try (var files = Files.list(mods)) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                String name = file.getFileName().toString();
+                if (name.startsWith(source.assetPrefix()) && name.endsWith(suffix)) {
+                    installed = name.substring(source.assetPrefix().length(), name.length() - suffix.length());
+                    break;
+                }
+            }
+        }
+        if (installed == null) return null;
+        String api = "https://api.github.com/repos/" + source.repository() + "/releases/latest";
+        String tag = JSON.readTree(get(api, "application/vnd.github+json", Duration.ofSeconds(5)))
+                .path("tag_name").asText("");
+        if (!isNewer(tag, installed)) return null;
+        return installLatest(instance, source, minecraftVersion);
+    }
+
+    /** Whether release tag {@code tag} (like "v4.1.0") is a later version than {@code current}. */
+    static boolean isNewer(String tag, String current) {
+        Matcher latest = VERSION.matcher(tag);
+        Matcher installed = VERSION.matcher(current);
+        if (!latest.matches() || !installed.matches()) return false;
+        for (int part = 1; part <= 3; part++) {
+            int difference = Integer.compare(Integer.parseInt(latest.group(part)),
+                    Integer.parseInt(installed.group(part)));
+            if (difference != 0) return difference > 0;
+        }
+        return false;
+    }
+
+    /** Fabric refuses to start with two copies of a mod, so an update has to replace the old jar. */
+    static void removeOtherClientJars(Path mods, Path keep) throws IOException {
+        try (var files = Files.list(mods)) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                String name = file.getFileName().toString();
+                if (CLIENT_JAR.matcher(name).matches() && !name.equals(keep.getFileName().toString())) {
+                    Files.delete(file);
+                }
+            }
+        }
+    }
+
     private String get(String url, String accept) throws IOException, InterruptedException {
+        return get(url, accept, Duration.ofSeconds(30));
+    }
+
+    private String get(String url, String accept, Duration timeout) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(30)).header("Accept", accept)
+                .timeout(timeout).header("Accept", accept)
                 .header("User-Agent", "VantaLauncher").GET().build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {

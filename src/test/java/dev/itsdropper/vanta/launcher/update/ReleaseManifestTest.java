@@ -37,7 +37,7 @@ class ReleaseManifestTest {
                   "download_url": "https://github.com/ItsDropper/Vanta/releases/download/v1.3.3/Vanta-1.3.3-linux-aarch64.zip",
                   "size_bytes": 234567,
                   "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-                },
+                }
               }
             }
             """;

@@ -146,6 +146,25 @@ public class LaunchService {
     // LAUNCH
     // =============================================================
 
+    /** Brings a release-installed Vanta Client up to date. Never stops the game from starting. */
+    private static void updateVantaClient(Instance instance) {
+        if (!"fabric".equalsIgnoreCase(instance.getLoader())) return;
+        try {
+            var updated = new GitHubReleaseModInstaller().updateInstalled(
+                    instance,
+                    new dev.itsdropper.vanta.launcher.bundle.VantaBundleManifest.GitHubRelease(
+                            "ItsDropper/Vanta-Client", "dropperutils-"),
+                    instance.getMinecraftVersion());
+            if (updated != null) {
+                System.out.println("[Vanta] Updated Vanta Client to " + updated.releaseTag() + ".");
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (Exception unavailable) {
+            System.err.println("[Vanta] Could not check for a Vanta Client update: " + unavailable.getMessage());
+        }
+    }
+
     public synchronized Process launch(
             Instance instance
     ) throws Exception {
@@ -294,6 +313,8 @@ public class LaunchService {
             setState(
                     LaunchState.STARTING
             );
+
+            updateVantaClient(instance);
 
             crashReportsBeforeLaunch = snapshotCrashReports(instance.getDirectory());
             launchStartedAtMillis = System.currentTimeMillis();
