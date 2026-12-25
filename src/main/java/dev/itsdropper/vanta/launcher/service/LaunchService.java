@@ -147,6 +147,20 @@ public class LaunchService {
     // =============================================================
 
     /** Brings a release-installed Vanta Client up to date. Never stops the game from starting. */
+    /** Turns mods back on once a build for this Minecraft version has been published. */
+    private static void restoreWaitingMods(Instance instance) {
+        try {
+            var restored = new ModrinthService().restoreWaitingMods(instance, ignored -> { });
+            if (restored.updated() > 0) {
+                System.out.println("[Vanta] Turned " + restored.updated() + " waiting mod(s) back on.");
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (Exception unavailable) {
+            System.err.println("[Vanta] Could not check waiting mods: " + unavailable.getMessage());
+        }
+    }
+
     private static void updateVantaClient(Instance instance) {
         if (!"fabric".equalsIgnoreCase(instance.getLoader())) return;
         try {
@@ -315,6 +329,7 @@ public class LaunchService {
             );
 
             updateVantaClient(instance);
+            restoreWaitingMods(instance);
 
             crashReportsBeforeLaunch = snapshotCrashReports(instance.getDirectory());
             launchStartedAtMillis = System.currentTimeMillis();

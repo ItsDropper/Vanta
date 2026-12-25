@@ -1289,24 +1289,8 @@ public class InstancesView extends VBox {
                         return;
                     }
 
-                    Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
-                            "Vanta will rebuild the Minecraft runtime and loader for "
-                                    + targetVersion + ". Vanta-managed Modrinth mods will be updated "
-                                    + "when a compatible release exists; otherwise they will be disabled. "
-                                    + "Mods not installed through Vanta's Modrinth browser will be left untouched. "
-                                    + "A recovery point will be created before the change.",
-                            ButtonType.OK, ButtonType.CANCEL);
-                    confirmation.setTitle("Change Minecraft version");
-                    confirmation.setHeaderText("Change " + instance.getName()
-                            + " from " + instance.getMinecraftVersion() + " to " + targetVersion + "?");
-                    if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
-                        versionUpdatesInProgress.remove(instance.getId());
-                        statusLabel.setText("");
-                        return;
-                    }
-
-                    statusLabel.setText("Checking loader compatibility for " + targetVersion + "…");
-                    UiExecutor.shared().execute(() -> performMinecraftVersionChange(instance, targetVersion));
+                    statusLabel.setText("Checking your mods for " + targetVersion + "…");
+                    UiExecutor.shared().execute(() -> previewMinecraftVersionChange(instance, targetVersion));
                 });
             } catch (Exception failure) {
                 UiExecutor.shared().dispatchToUi(() -> {
@@ -1318,6 +1302,52 @@ public class InstancesView extends VBox {
                 });
             }
         });
+    }
+
+    private void previewMinecraftVersionChange(Instance instance, String targetVersion) {
+        String mods;
+        try {
+            mods = describe(new ModrinthService().previewVersionChange(instance, targetVersion), targetVersion);
+        } catch (Exception unavailable) {
+            mods = "Your mods could not be checked: " + errorMessage(unavailable);
+        }
+        String summary = mods;
+        UiExecutor.shared().dispatchToUi(() -> {
+            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                    summary + "\n\nA recovery point is created first.",
+                    ButtonType.OK, ButtonType.CANCEL);
+            confirmation.setTitle("Change Minecraft version");
+            confirmation.setHeaderText("Change " + instance.getName()
+                    + " from " + instance.getMinecraftVersion() + " to " + targetVersion + "?");
+            confirmation.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+            if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+                versionUpdatesInProgress.remove(instance.getId());
+                statusLabel.setText("");
+                return;
+            }
+            statusLabel.setText("Checking loader compatibility for " + targetVersion + "…");
+            UiExecutor.shared().execute(() -> performMinecraftVersionChange(instance, targetVersion));
+        });
+    }
+
+    private static String describe(ModrinthService.VersionChangePreview preview, String targetVersion) {
+        List<String> lines = new java.util.ArrayList<>();
+        if (!preview.moving().isEmpty()) {
+            lines.add("Updated for " + targetVersion + ": " + names(preview.moving()));
+        }
+        if (!preview.waiting().isEmpty()) {
+            lines.add("No " + targetVersion + " build yet, off until there is one: " + names(preview.waiting()));
+        }
+        if (!preview.unknown().isEmpty()) {
+            lines.add("Not on Modrinth, left as is: " + names(preview.unknown()));
+        }
+        return lines.isEmpty() ? "No mods need to change." : String.join("\n\n", lines);
+    }
+
+    private static String names(List<String> mods) {
+        int shown = Math.min(8, mods.size());
+        String listed = String.join(", ", mods.subList(0, shown));
+        return mods.size() > shown ? listed + " and " + (mods.size() - shown) + " more" : listed;
     }
 
     private void performMinecraftVersionChange(Instance instance, String targetVersion) {
