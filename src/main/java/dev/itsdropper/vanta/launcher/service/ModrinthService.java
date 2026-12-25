@@ -458,7 +458,7 @@ public class ModrinthService {
                 try {
                     var scanned = installedModScanner.scanFile(entry.getValue());
                     if (scanned != null) modId = scanned.getModId();
-                } catch (IOException | RuntimeException unreadable) {
+                } catch (Exception unreadable) {
                     // The file hash already identifies it; the mod id is only a label.
                 }
                 InstalledModManager.add(instance, new InstalledModRecord(
