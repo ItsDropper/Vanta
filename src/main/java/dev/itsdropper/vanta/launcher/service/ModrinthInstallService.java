@@ -40,6 +40,41 @@ public final class ModrinthInstallService {
     }
 
     /**
+     * Resolves everything first, then installs dependencies before the mod that needs them.
+     * Installed versions that still fit are kept, and hand-added mods are left alone.
+     */
+    private Path installWithDependencies(Instance instance, String projectId, ModrinthVersion root,
+                                         Consumer<String> progress) throws IOException, InterruptedException {
+        Map<String, String> installed = new HashMap<>();
+        Set<String> trackedFiles = new HashSet<>();
+        for (InstalledModRecord record : InstalledModManager.load(instance)) {
+            trackedFiles.add(record.getFilename());
+            if (record.getFilename() != null
+                    && !record.getFilename().toLowerCase(Locale.ROOT).endsWith(".disabled")) {
+                installed.put(record.getProjectId(), record.getVersionId());
+            }
+        }
+        Map<String, String> untracked = new HashMap<>();
+        for (InstalledMod mod : installedModScanner.scan(instance)) {
+            if (mod.getModId() != null && mod.getVersion() != null && !trackedFiles.contains(mod.getFilename())) {
+                untracked.put(mod.getModId(), mod.getVersion());
+            }
+        }
+        List<ModrinthService.ResolvedMod> graph = new ArrayList<>(
+                dependencies.resolveInstall(instance, projectId, root, installed, untracked));
+        Collections.reverse(graph);
+        Path requested = null;
+        for (ModrinthService.ResolvedMod mod : graph) {
+            Path file = installResolvedVersion(instance, mod.projectId(), mod.version(), progress);
+            if (mod.projectId().equals(projectId)) requested = file;
+        }
+        if (requested == null) {
+            throw new IOException("A hand-added copy of this mod is already in the mods folder.");
+        }
+        return requested;
+    }
+
+    /**
      * Restores any interrupted Modrinth graph installation before an instance
      * is exposed to the launcher or used to start Minecraft.
      */
@@ -87,7 +122,7 @@ public Path installMod(
         Consumer<String> listener = progress == null ? ignored -> { } : progress;
         reportProgress(listener, "Resolving dependencies for " + project.getTitle() + "…");
         Path installed = ModrinthGraphInstallTransaction.execute(instance, () ->
-                installModProject(instance, project.getProjectId(), new HashSet<>(), listener));
+                installWithDependencies(instance, project.getProjectId(), null, listener));
         recordTimeline(instance, LaunchHistoryRepository.Outcome.MOD_INSTALLED,
                 "Installed Modrinth mod: " + project.getTitle());
         return installed;
@@ -113,7 +148,7 @@ public Path installModVersion(
         }
         Consumer<String> listener = progress == null ? ignored -> { } : progress;
         Path installed = ModrinthGraphInstallTransaction.execute(instance, () ->
-                installModVersion(instance, projectId, version, new HashSet<>(), listener));
+                installWithDependencies(instance, projectId, version, listener));
         recordTimeline(instance, LaunchHistoryRepository.Outcome.MOD_UPDATED,
                 "Installed selected Modrinth version for project " + projectId);
         return installed;
@@ -263,7 +298,8 @@ private Path installResolvedVersion(
 
         InstalledModRecord existing = InstalledModManager.findByProjectId(instance, projectId);
         if (existing != null && version.getId().equals(existing.getVersionId())
-                && existing.getFilename() != null) {
+                && existing.getFilename() != null
+                && !existing.getFilename().toLowerCase(Locale.ROOT).endsWith(".disabled")) {
             Path existingFile = resolveTrackedModPath(modsDirectory, existing.getFilename());
             if (Files.isRegularFile(existingFile)) {
                 try {
@@ -425,228 +461,9 @@ private Path installResolvedVersion(
         }
     }
 
-private Path installModVersion(
-            Instance instance,
-            String projectId,
-            ModrinthVersion version,
-            Set<String> resolvingProjects,
-            Consumer<String> progress
-    ) throws IOException, InterruptedException {
 
-        if (projectId == null
-                || projectId.isBlank()
-                || version == null) {
 
-            throw new IOException(
-                    "Invalid dependency version."
-            );
-        }
 
-        String resolveKey =
-                projectId + ":" + version.getId();
-
-        if (!resolvingProjects.add(resolveKey)) {
-
-            throw new IOException(
-                    "Circular dependency detected: "
-                            + projectId
-            );
-        }
-
-        try {
-
-            List<ModrinthDependency> modDependencies =
-                    version.getDependencies();
-
-            if (modDependencies != null) {
-
-                for (ModrinthDependency dependency :
-                        modDependencies) {
-
-                    if (dependency == null
-                            || dependency.isOptional()
-                            || dependency.isIncompatible()) {
-
-                        continue;
-                    }
-
-                    String dependencyProjectId =
-                            dependency.getProjectId();
-
-                    if (dependencyProjectId == null
-                            || dependencyProjectId.isBlank()) {
-
-                        continue;
-                    }
-
-                    if (dependencies.hasCompatibleInstalledDependency(
-                            instance,
-                            dependency,
-                            version
-                    )) {
-                        continue;
-                    }
-
-                    ModrinthVersion dependencyVersion =
-                            dependencies.resolveDependencyVersion(
-                                    instance,
-                                    dependency
-                            );
-
-                    if (dependencyVersion == null) {
-
-                        throw new IOException(
-                                "No compatible version found for dependency "
-                                        + dependencyProjectId
-                        );
-                    }
-
-                    reportProgress(progress, "Resolving dependency " + dependencyProjectId + "…");
-                    installModVersion(
-                            instance,
-                            dependencyProjectId,
-                            dependencyVersion,
-                            resolvingProjects,
-                            progress
-                    );
-                }
-            }
-
-            return installResolvedVersion(
-                    instance,
-                    projectId,
-                    version,
-                    progress
-            );
-
-        } finally {
-            resolvingProjects.remove(resolveKey);
-        }
-    }
-
-private Path installModProject(
-            Instance instance,
-            String projectId,
-            Set<String> resolvingProjects,
-            Consumer<String> progress
-    ) throws IOException, InterruptedException {
-
-        if (projectId == null
-                || projectId.isBlank()) {
-
-            throw new IOException(
-                    "Invalid Modrinth project ID."
-            );
-        }
-
-        if (!resolvingProjects.add(projectId)) {
-
-            throw new IOException(
-                    "Circular Modrinth dependency detected: "
-                            + projectId
-            );
-        }
-
-        try {
-
-            String loader =
-                    catalog.normalizeLoader(
-                            instance.getLoader()
-                    );
-
-            String minecraftVersion =
-                    instance.getMinecraftVersion();
-
-            List<ModrinthVersion> versions =
-                    client.getVersions(projectId);
-
-            ModrinthVersion compatibleVersion =
-                    catalog.findCompatibleVersion(
-                            versions,
-                            minecraftVersion,
-                            loader
-                    );
-
-            if (compatibleVersion == null) {
-
-                throw new IOException(
-                        "No compatible version found for "
-                                + projectId
-                                + " for Minecraft "
-                                + minecraftVersion
-                                + " / "
-                                + loader
-                );
-            }
-
-            List<ModrinthDependency> modDependencies =
-                    compatibleVersion.getDependencies();
-
-            if (modDependencies != null) {
-
-                for (ModrinthDependency dependency :
-                        modDependencies) {
-
-                    if (dependency == null
-                            || dependency.isOptional()
-                            || dependency.isIncompatible()) {
-
-                        continue;
-                    }
-
-                    String dependencyProjectId =
-                            dependency.getProjectId();
-
-                    if (dependencyProjectId == null
-                            || dependencyProjectId.isBlank()) {
-
-                        continue;
-                    }
-
-                    if (dependencies.hasCompatibleInstalledDependency(
-                            instance,
-                            dependency,
-                            compatibleVersion
-                    )) {
-                        continue;
-                    }
-
-                    ModrinthVersion dependencyVersion =
-                            dependencies.resolveDependencyVersion(
-                                    instance,
-                                    dependency
-                            );
-
-                    if (dependencyVersion == null) {
-
-                        throw new IOException(
-                                "No compatible version found for dependency "
-                                        + dependencyProjectId
-                        );
-                    }
-
-                    reportProgress(progress, "Resolving dependency " + dependencyProjectId + "…");
-                    installModVersion(
-                            instance,
-                            dependencyProjectId,
-                            dependencyVersion,
-                            resolvingProjects,
-                            progress
-                    );
-                }
-            }
-
-            return installResolvedVersion(
-                    instance,
-                    projectId,
-                    compatibleVersion,
-                    progress
-            );
-
-        } finally {
-            resolvingProjects.remove(projectId);
-        }
-    }
 
 public Path installResourcePack(
             Instance instance,

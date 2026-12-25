@@ -41,7 +41,9 @@ public class ModrinthService {
     ModrinthService(ModrinthClient client, ModrinthArtifactDownloader downloader) {
         this.client = client;
         catalog = new ModrinthCatalogService(client, installedModScanner);
-        dependencies = new ModrinthDependencyResolver(client, installedModScanner);
+        dependencies = downloader == null
+                ? new ModrinthDependencyResolver(client, installedModScanner)
+                : new ModrinthDependencyResolver(client, installedModScanner, downloader);
         installer = downloader == null
                 ? new ModrinthInstallService(client, installedModScanner, catalog, dependencies)
                 : new ModrinthInstallService(client, installedModScanner, catalog, dependencies, downloader);

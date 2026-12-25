@@ -165,6 +165,23 @@ public final class InstanceRepairService {
                 .createSnapshot(instance.getDirectory());
         System.out.println("[Vanta Repair] Metadata rollback snapshot: " + backup);
 
+        try {
+            return reinstall(instance, loader, loaderKey, minecraftVersion);
+        } catch (Exception failure) {
+            // A half-written version.json would leave the instance worse than before the repair.
+            try {
+                dev.itsdropper.vanta.launcher.repair.RepairBackupService
+                        .restoreLatest(instance.getDirectory());
+            } catch (java.io.IOException restoreFailure) {
+                failure.addSuppressed(restoreFailure);
+            }
+            throw failure;
+        }
+    }
+
+    private static Instance reinstall(
+            Instance instance, String loader, String loaderKey, String minecraftVersion
+    ) throws Exception {
         JsonNode vanillaMetadata =
                 MinecraftVersionResolver.downloadMetadata(
                         minecraftVersion
@@ -231,9 +248,7 @@ public final class InstanceRepairService {
             // Repair is also the explicit update path: resolve the current main
             // commit to an immutable release tag and persist that exact version.
             String latestLoaderVersion = VantaLoaderInstaller.findLatestLoaderVersion();
-            Instance updated = new Instance(
-                    instance.getId(), instance.getName(), instance.getMinecraftVersion(),
-                    instance.getLoader(), latestLoaderVersion, instance.getDirectory());
+            Instance updated = instance.withLoaderVersion(latestLoaderVersion);
             MinecraftVersionResolver.saveMetadata(updated, vanillaMetadata);
             MinecraftMappingsInstaller.install(updated, vanillaMetadata);
             VantaLoaderInstaller.install(updated);
@@ -253,9 +268,7 @@ public final class InstanceRepairService {
             MinecraftVersionResolver.saveMetadata(instance, vanillaMetadata);
             String repairedLoaderVersion = LiteLoaderInstaller.install(instance);
             if (!repairedLoaderVersion.equals(instance.getLoaderVersion())) {
-                instance = new Instance(
-                        instance.getId(), instance.getName(), instance.getMinecraftVersion(),
-                        instance.getLoader(), repairedLoaderVersion, instance.getDirectory());
+                instance = instance.withLoaderVersion(repairedLoaderVersion);
                 InstanceManager.saveInstance(instance);
             }
         } else if (loaderKey.equals("vanilla")) {
@@ -318,9 +331,7 @@ public final class InstanceRepairService {
 
                 String repairedVersion = SteinInstaller.install(instance, vanillaMetadata);
                 if (!repairedVersion.equals(instance.getLoaderVersion())) {
-                    repaired = new Instance(
-                            instance.getId(), instance.getName(), instance.getMinecraftVersion(),
-                            instance.getLoader(), repairedVersion, instance.getDirectory());
+                    repaired = instance.withLoaderVersion(repairedVersion);
                     InstanceManager.saveInstance(repaired);
                 }
                 InstanceManager.markInstallationComplete(repaired);
@@ -500,15 +511,7 @@ public final class InstanceRepairService {
          * stay exactly the same.
          */
         if (!loaderVersion.equals(instance.getLoaderVersion())) {
-            Instance repaired =
-                    new Instance(
-                            instance.getId(),
-                            instance.getName(),
-                            instance.getMinecraftVersion(),
-                            instance.getLoader(),
-                            loaderVersion,
-                            instance.getDirectory()
-                    );
+            Instance repaired = instance.withLoaderVersion(loaderVersion);
 
             InstanceManager.saveInstance(
                     repaired
@@ -548,14 +551,7 @@ public final class InstanceRepairService {
         NativeInstaller.extract(instance, merged);
 
         if (!loaderVersion.equals(instance.getLoaderVersion())) {
-            Instance repaired = new Instance(
-                    instance.getId(),
-                    instance.getName(),
-                    instance.getMinecraftVersion(),
-                    instance.getLoader(),
-                    loaderVersion,
-                    instance.getDirectory()
-            );
+            Instance repaired = instance.withLoaderVersion(loaderVersion);
             InstanceManager.saveInstance(repaired);
             return repaired;
         }
@@ -600,14 +596,7 @@ public final class InstanceRepairService {
                             + " -> " + loaderVersion
             );
 
-            Instance repaired = new Instance(
-                    instance.getId(),
-                    instance.getName(),
-                    instance.getMinecraftVersion(),
-                    instance.getLoader(),
-                    loaderVersion,
-                    instance.getDirectory()
-            );
+            Instance repaired = instance.withLoaderVersion(loaderVersion);
 
             InstanceManager.saveInstance(repaired);
             return repaired;
@@ -634,9 +623,7 @@ public final class InstanceRepairService {
         NativeInstaller.extract(instance, merged);
 
         if (!loaderVersion.equals(instance.getLoaderVersion())) {
-            Instance repaired = new Instance(
-                    instance.getId(), instance.getName(), instance.getMinecraftVersion(),
-                    instance.getLoader(), loaderVersion, instance.getDirectory());
+            Instance repaired = instance.withLoaderVersion(loaderVersion);
             InstanceManager.saveInstance(repaired);
             return repaired;
         }
@@ -659,9 +646,7 @@ public final class InstanceRepairService {
         MinecraftVersionResolver.saveMetadata(instance, merged);
 
         if (!loaderVersion.equals(instance.getLoaderVersion())) {
-            Instance repaired = new Instance(
-                    instance.getId(), instance.getName(), instance.getMinecraftVersion(),
-                    instance.getLoader(), loaderVersion, instance.getDirectory());
+            Instance repaired = instance.withLoaderVersion(loaderVersion);
             InstanceManager.saveInstance(repaired);
             return repaired;
         }
@@ -676,9 +661,7 @@ public final class InstanceRepairService {
 
         NeoForgeInstaller.installNeoForge(instance, loaderVersion);
         if (!loaderVersion.equals(instance.getLoaderVersion())) {
-            Instance repaired = new Instance(
-                    instance.getId(), instance.getName(), instance.getMinecraftVersion(),
-                    instance.getLoader(), loaderVersion, instance.getDirectory());
+            Instance repaired = instance.withLoaderVersion(loaderVersion);
             InstanceManager.saveInstance(repaired);
             return repaired;
         }
@@ -706,15 +689,7 @@ public final class InstanceRepairService {
         );
 
         if (!loaderVersion.equals(instance.getLoaderVersion())) {
-            Instance repaired =
-                    new Instance(
-                            instance.getId(),
-                            instance.getName(),
-                            instance.getMinecraftVersion(),
-                            instance.getLoader(),
-                            loaderVersion,
-                            instance.getDirectory()
-                    );
+            Instance repaired = instance.withLoaderVersion(loaderVersion);
 
             InstanceManager.saveInstance(
                     repaired

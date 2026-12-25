@@ -140,9 +140,7 @@ public class ModrinthClient {
                 .GET()
                 .header("User-Agent", "VantaLauncher/1.0")
                 .build();
-        HttpResponse<String> response = httpClient.send(
-                request, HttpResponse.BodyHandlers.ofString()
-        );
+        HttpResponse<String> response = send(request);
         checkResponse(response);
         ModrinthSearchResult result = mapper.readValue(response.body(), ModrinthSearchResult.class);
         if (localLoaderFilter) {
@@ -239,9 +237,7 @@ public class ModrinthClient {
                     .GET()
                     .header("User-Agent", "VantaLauncher/1.0")
                     .build();
-            HttpResponse<String> response = httpClient.send(
-                    request, HttpResponse.BodyHandlers.ofString()
-            );
+            HttpResponse<String> response = send(request);
             checkResponse(response);
             List<ModrinthTag> tags = mapper.readValue(
                     response.body(),
@@ -308,10 +304,7 @@ public class ModrinthClient {
                         .build();
 
         HttpResponse<String> response =
-                httpClient.send(
-                        request,
-                        HttpResponse.BodyHandlers.ofString()
-                );
+                send(request);
 
         checkResponse(response);
 
@@ -481,10 +474,7 @@ public class ModrinthClient {
                         .build();
 
         HttpResponse<String> response =
-                httpClient.send(
-                        request,
-                        HttpResponse.BodyHandlers.ofString()
-                );
+                send(request);
 
         checkResponse(response);
 
@@ -532,10 +522,7 @@ public class ModrinthClient {
                         .build();
 
         HttpResponse<String> response =
-                httpClient.send(
-                        request,
-                        HttpResponse.BodyHandlers.ofString()
-                );
+                send(request);
 
         checkResponse(response);
 
@@ -560,7 +547,7 @@ public class ModrinthClient {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = send(request);
         checkResponse(response);
         return mapper.readValue(
                 response.body(),
@@ -597,10 +584,7 @@ public class ModrinthClient {
                         .build();
 
         HttpResponse<String> response =
-                httpClient.send(
-                        request,
-                        HttpResponse.BodyHandlers.ofString()
-                );
+                send(request);
 
         checkResponse(response);
 
@@ -647,10 +631,7 @@ public class ModrinthClient {
                         .build();
 
         HttpResponse<String> response =
-                httpClient.send(
-                        request,
-                        HttpResponse.BodyHandlers.ofString()
-                );
+                send(request);
 
         checkResponse(response);
 
@@ -663,6 +644,47 @@ public class ModrinthClient {
     // =============================================================
     // HTTP
     // =============================================================
+
+    /** A release looked up by its own ID. */
+    public ModrinthVersion getVersion(String versionId) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(API_URL + "/version/" + encode(versionId)))
+                .timeout(Duration.ofSeconds(20))
+                .header("User-Agent", "VantaLauncher/1.0")
+                .GET()
+                .build();
+        HttpResponse<String> response = send(request);
+        checkResponse(response);
+        return mapper.readValue(response.body(), ModrinthVersion.class);
+    }
+
+    private static final int ATTEMPTS = 4;
+
+    /** Retries dropped connections, server errors and rate limiting before giving up. */
+    private HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
+        for (int attempt = 1; ; attempt++) {
+            long waitMillis = 500L << (attempt - 1);
+            try {
+                HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+                int status = response.statusCode();
+                if (attempt == ATTEMPTS || status != 429 && status < 500) return response;
+                if (status == 429) waitMillis = rateLimitWaitMillis(response, waitMillis);
+            } catch (IOException failure) {
+                if (attempt == ATTEMPTS) throw failure;
+            }
+            Thread.sleep(waitMillis);
+        }
+    }
+
+    private static long rateLimitWaitMillis(HttpResponse<?> response, long fallback) {
+        String seconds = response.headers().firstValue("Retry-After")
+                .or(() -> response.headers().firstValue("X-Ratelimit-Reset"))
+                .orElse("");
+        try {
+            return Math.max(fallback, Math.min(60, Long.parseLong(seconds.trim())) * 1000);
+        } catch (NumberFormatException missing) {
+            return fallback;
+        }
+    }
 
     private void checkResponse(
             HttpResponse<String> response

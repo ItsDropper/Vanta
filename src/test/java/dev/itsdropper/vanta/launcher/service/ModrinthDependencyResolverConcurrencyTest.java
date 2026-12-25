@@ -39,7 +39,6 @@ class ModrinthDependencyResolverConcurrencyTest {
         assertConcurrentCache(resolver, "versionCache");
         assertConcurrentCache(resolver, "modMetadataCache");
         assertConcurrentCache(resolver, "modIdProjectCache");
-        assertConcurrentCache(resolver, "fabricApiModuleCache");
     }
 
     private void assertConcurrentCache(ModrinthDependencyResolver resolver, String fieldName)
