@@ -545,6 +545,29 @@ public class ModrinthClient {
         );
     }
 
+    /**
+     * Identifies files by their SHA-1. Files Modrinth does not host are absent from the result.
+     */
+    public java.util.Map<String, ModrinthVersion> getVersionsByHashes(
+            List<String> sha1Hashes
+    ) throws IOException, InterruptedException {
+        if (sha1Hashes == null || sha1Hashes.isEmpty()) return java.util.Map.of();
+        String body = mapper.writeValueAsString(java.util.Map.of(
+                "hashes", sha1Hashes, "algorithm", "sha1"));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(API_URL + "/version_files"))
+                .timeout(Duration.ofSeconds(20))
+                .header("User-Agent", "VantaLauncher/1.0")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        checkResponse(response);
+        return mapper.readValue(
+                response.body(),
+                new dev.itsdropper.vanta.json.TypeReference<java.util.Map<String, ModrinthVersion>>() {}
+        );
+    }
+
     // =============================================================
     // TEAM MEMBERS
     // =============================================================

@@ -140,7 +140,13 @@ public class InstalledModManager {
                 updated.add(mod);
             }
         }
-        if (changed > 0) save(instance, updated);
+        if (changed > 0) {
+            save(instance, updated);
+            // The user (or a repair tool) has now decided this mod's state.
+            for (InstalledModRecord mod : mods) {
+                if (oldFilename.equals(mod.getFilename())) WaitingMods.remove(instance, mod.getProjectId());
+            }
+        }
         return changed;
     }
 
@@ -163,6 +169,7 @@ public class InstalledModManager {
         if (!removed.isEmpty()) {
             mods.removeIf(mod -> filename.equals(mod.getFilename()));
             save(instance, mods);
+            for (InstalledModRecord mod : removed) WaitingMods.remove(instance, mod.getProjectId());
         }
         return removed;
     }
