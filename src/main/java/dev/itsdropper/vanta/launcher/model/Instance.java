@@ -96,6 +96,11 @@ public class Instance {
         return new Instance(id, name, minecraftVersion, loader, loaderVersion, directory, newIcon);
     }
 
+    /** This instance on another loader version; name, icon and folder are unchanged. */
+    public Instance withLoaderVersion(String newLoaderVersion) {
+        return new Instance(id, name, minecraftVersion, loader, newLoaderVersion, directory, getIcon());
+    }
+
     @JsonIgnore
     public String getDisplayLoader() {
 

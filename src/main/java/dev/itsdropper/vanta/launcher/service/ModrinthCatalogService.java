@@ -246,44 +246,7 @@ ModrinthVersion findCompatibleVersion(
             String minecraftVersion,
             String loader
     ) {
-
-        if (versions == null
-                || versions.isEmpty()) {
-
-            return null;
-        }
-
-        ModrinthVersion release =
-                versions.stream()
-                        .filter(version ->
-                                isCompatible(
-                                        version,
-                                        minecraftVersion,
-                                        loader
-                                )
-                        )
-                        .filter(version ->
-                                "release".equalsIgnoreCase(
-                                        version.getVersionType()
-                                )
-                        )
-                        .findFirst()
-                        .orElse(null);
-
-        if (release != null) {
-            return release;
-        }
-
-        return versions.stream()
-                .filter(version ->
-                        isCompatible(
-                                version,
-                                minecraftVersion,
-                                loader
-                        )
-                )
-                .findFirst()
-                .orElse(null);
+        return ModCompatibility.newest(versions, minecraftVersion, loader);
     }
 
 ModrinthVersion findContentVersion(
@@ -328,27 +291,8 @@ ModrinthVersion findContentVersion(
                 .orElse(null);
     }
 
-    boolean isCompatible(
-            ModrinthVersion version,
-            String minecraftVersion,
-            String loader
-    ) {
-
-        if (!isGameVersionCompatible(
-                version,
-                minecraftVersion
-        )) {
-            return false;
-        }
-
-        if (version.getLoaders() == null) {
-            return false;
-        }
-
-        return version.getLoaders()
-                .stream()
-                .map(this::normalizeLoader)
-                .anyMatch(loader::equals);
+    boolean isCompatible(ModrinthVersion version, String minecraftVersion, String loader) {
+        return ModCompatibility.supports(version, minecraftVersion, loader);
     }
 
 private boolean isGameVersionCompatible(

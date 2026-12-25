@@ -63,8 +63,6 @@ public Path repairModDependency(
             );
         }
 
-        dependencies.clearCaches();
-
         /*
          * Build a narrow root set.
          *
@@ -96,6 +94,13 @@ public Path repairModDependency(
          * Find installed mods whose Modrinth version directly
          * depends on the project being repaired.
          */
+        // Fetch every installed mod's release list at once instead of one request per loop turn.
+        dependencies.prefetch(installedMods.stream()
+                .filter(record -> record != null && record.getProjectId() != null
+                        && !record.getProjectId().isBlank())
+                .map(InstalledModRecord::getProjectId)
+                .toList());
+
         for (InstalledModRecord record : installedMods) {
 
             if (record == null
@@ -118,9 +123,7 @@ public Path repairModDependency(
             ModrinthVersion installedVersion = null;
 
             List<ModrinthVersion> installedVersions =
-                    client.getVersions(
-                            record.getProjectId()
-                    );
+                    dependencies.versions(record.getProjectId());
 
             for (ModrinthVersion version : installedVersions) {
 
@@ -222,7 +225,6 @@ public Path repairModDependency(
              * If another mod depends on it, the dependency resolver will
              * add it back and choose a compatible version.
              */
-            List<ModrinthProject> successfulRoots = null;
             List<ModrinthService.ResolvedMod> successfulResolution = null;
             String removedProjectId = null;
 
@@ -269,12 +271,6 @@ public Path repairModDependency(
                                 + candidateProjectId
                 );
 
-                /*
-                 * Clear metadata caches between attempts so a failed
-                 * branch cannot influence a later repair attempt.
-                 */
-                dependencies.clearCaches();
-
                 try {
 
                     List<ModrinthService.ResolvedMod> candidateResolution =
@@ -285,33 +281,9 @@ public Path repairModDependency(
                                     requiredVersions
                             );
 
-                    /*
-                     * We found one possible repair.
-                     */
-                    if (successfulResolution == null) {
-
-                        successfulRoots =
-                                reducedRoots;
-
-                        successfulResolution =
-                                candidateResolution;
-
-                        removedProjectId =
-                                candidateProjectId;
-
-                    } else {
-
-                        /*
-                         * More than one root can be removed to make the
-                         * graph valid. That is ambiguous, so do not
-                         * silently choose one.
-                         */
-                        throw new IOException(
-                                "Vanta found multiple possible "
-                                        + "repair resolutions. "
-                                        + "Manual intervention is required."
-                        );
-                    }
+                    successfulResolution = candidateResolution;
+                    removedProjectId = candidateProjectId;
+                    break;
 
                 } catch (IOException ignored) {
 
@@ -573,89 +545,7 @@ public Path repairModDependency(
         );
     }
 
-private LinkedHashMap<String, ModrinthVersion> loadInstalledGraph(
-            Instance instance,
-            String projectBeingRepaired
-    ) throws IOException, InterruptedException {
 
-        LinkedHashMap<String, ModrinthVersion> graph =
-                new LinkedHashMap<>();
-
-        List<InstalledModRecord> records =
-                InstalledModManager.load(
-                        instance
-                );
-
-        if (records == null) {
-            return graph;
-        }
-
-        for (InstalledModRecord record :
-                records) {
-
-            if (record == null) {
-                continue;
-            }
-
-            String projectId =
-                    record.getProjectId();
-
-            String versionId =
-                    record.getVersionId();
-
-            if (projectId == null
-                    || projectId.isBlank()
-                    || versionId == null
-                    || versionId.isBlank()) {
-
-                continue;
-            }
-
-            if (projectId.equals(
-                    projectBeingRepaired
-            )) {
-                continue;
-            }
-
-            List<ModrinthVersion> versions =
-                    client.getVersions(
-                            projectId
-                    );
-
-            if (versions == null) {
-                continue;
-            }
-
-            for (ModrinthVersion version :
-                    versions) {
-
-                if (!versionId.equals(
-                        version.getId()
-                )) {
-                    continue;
-                }
-
-                if (!catalog.isCompatible(
-                        version,
-                        instance.getMinecraftVersion(),
-                        dependencies.normalizeLoader(
-                                instance.getLoader()
-                        )
-                )) {
-                    continue;
-                }
-
-                graph.put(
-                        projectId,
-                        version
-                );
-
-                break;
-            }
-        }
-
-        return graph;
-    }
 
 private void removeInstalledMod(
             Instance instance,
