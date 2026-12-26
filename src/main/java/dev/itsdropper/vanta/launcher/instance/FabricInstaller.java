@@ -180,6 +180,8 @@ public class FabricInstaller {
                 MinecraftLocator
                         .getLibrariesDirectory();
 
+        java.util.List<java.util.concurrent.Callable<Void>> missing = new java.util.ArrayList<>();
+
         for (JsonNode library : libraries) {
 
             if (library == null
@@ -320,26 +322,21 @@ public class FabricInstaller {
                     baseUrl
                             + relativePath;
 
-            System.out.println(
-                    "Downloading Fabric library: "
-                            + name
-            );
-
-            DownloadUtil.downloadFile(
-                    downloadUrl,
-                    target
-            );
-
-            if (!Files.isRegularFile(target)
-                    || Files.size(target) == 0) {
-
-                throw new IllegalStateException(
-                        "Fabric library download produced an "
-                                + "invalid file: "
-                                + target
-                );
-            }
+            String libraryName = name;
+            missing.add(() -> {
+                System.out.println("Downloading Fabric library: " + libraryName);
+                DownloadUtil.downloadFile(downloadUrl, target);
+                if (!Files.isRegularFile(target) || Files.size(target) == 0) {
+                    throw new IllegalStateException(
+                            "Fabric library download produced an invalid file: " + target);
+                }
+                return null;
+            });
         }
+
+        // All entries are validated by now, so the downloads can safely run together.
+        ParallelDownloads.run(missing,
+                dev.itsdropper.vanta.ui.LauncherSettings.getEffectiveDownloadThreads(missing.size()));
     }
 
     // =============================================================
