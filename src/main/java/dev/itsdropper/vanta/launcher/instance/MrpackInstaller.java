@@ -15,12 +15,7 @@ import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletionService;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorCompletionService;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Callable;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -455,29 +450,14 @@ public class MrpackInstaller {
 
     /** Downloads the files side by side. The first file that cannot be fetched stops the rest. */
     static void downloadAll(List<PackFile> files, int threads, PackFileFetcher fetcher) throws Exception {
-        if (files.isEmpty()) return;
-        ExecutorService executor = Executors.newFixedThreadPool(Math.max(1, Math.min(threads, files.size())));
-        try {
-            CompletionService<Void> completed = new ExecutorCompletionService<>(executor);
-            for (PackFile file : files) {
-                completed.submit(() -> {
-                    fetchFromAnyMirror(file, fetcher);
-                    return null;
-                });
-            }
-            for (int remaining = files.size(); remaining > 0; remaining--) {
-                try {
-                    completed.take().get();
-                } catch (ExecutionException failure) {
-                    if (failure.getCause() instanceof Exception cause) throw cause;
-                    throw failure;
-                }
-            }
-        } finally {
-            executor.shutdownNow();
-            // A failed install is cleaned up by the caller, so no worker may still be writing.
-            executor.awaitTermination(30, TimeUnit.SECONDS);
+        List<Callable<Void>> downloads = new ArrayList<>(files.size());
+        for (PackFile file : files) {
+            downloads.add(() -> {
+                fetchFromAnyMirror(file, fetcher);
+                return null;
+            });
         }
+        ParallelDownloads.run(downloads, threads);
     }
 
     private static void fetchFromAnyMirror(PackFile file, PackFileFetcher fetcher) throws Exception {
