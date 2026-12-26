@@ -55,12 +55,12 @@ class AutomaticModCrashRecoveryTest {
                         "Mod suspect failed to initialize during startup");
             } while (result == AutomaticModCrashRecovery.Result.NEXT_TEST);
 
-            assertEquals(AutomaticModCrashRecovery.Result.FIXED, result);
+            assertEquals(AutomaticModCrashRecovery.Result.CULPRIT_FOUND, result);
             assertFalse(AutomaticModCrashRecovery.isActive(instance));
-            assertFalse(Files.exists(mods.resolve("suspect.jar")));
+            assertTrue(Files.exists(mods.resolve("suspect.jar")), "the culprit is not disabled");
             assertTrue(Files.exists(mods.resolve("other-managed.jar")));
             assertTrue(Files.exists(mods.resolve("manual.jar")));
-            assertTrue(Files.exists(mods.resolve("suspect.jar.DISABLED")));
+            assertEquals(List.of("suspect.jar"), AutomaticModCrashRecovery.takeSuspects(instance));
             assertFalse(AutomaticModCrashRecovery.startForCrash(
                     instance, "Mod suspect failed to initialize during startup"));
         } finally {
@@ -69,7 +69,7 @@ class AutomaticModCrashRecoveryTest {
     }
 
     @Test
-    void automaticallyTestsAndDisablesTheOnlyManagedModWithoutTouchingManualMods() throws IOException {
+    void findsTheOnlyManagedModWithoutLeavingItDisabled() throws IOException {
         boolean previousSetting = LauncherSettings.isAutoRepairOnLaunchEnabled();
         LauncherSettings.setAutoRepairOnLaunchEnabled(true);
         try {
@@ -92,9 +92,10 @@ class AutomaticModCrashRecoveryTest {
             AutomaticModCrashRecovery.Result result = AutomaticModCrashRecovery.recordExit(
                     instance, 0, false, "Minecraft reached a stable client startup");
 
-            assertEquals(AutomaticModCrashRecovery.Result.FIXED, result);
+            assertEquals(AutomaticModCrashRecovery.Result.CULPRIT_FOUND, result);
             assertFalse(AutomaticModCrashRecovery.isActive(instance));
-            assertTrue(Files.exists(mods.resolve("managed.jar.DISABLED")));
+            assertTrue(Files.exists(mods.resolve("managed.jar")));
+            assertEquals(List.of("managed.jar"), AutomaticModCrashRecovery.takeSuspects(instance));
             assertTrue(Files.exists(mods.resolve("manual.jar")));
         } finally {
             LauncherSettings.setAutoRepairOnLaunchEnabled(previousSetting);

@@ -215,34 +215,15 @@ public class LauncherView {
                 new MultiLaunchService(
                         accountService
                 );
-        launchService.setCrashIsolationApprovalHandler((instance, approve) -> {
-            try {
-                var conflict = new dev.itsdropper.vanta.launcher.diagnostics.ModBisectService()
-                        .findUniqueManagedConflict(instance);
-                if (conflict.isPresent()) {
-                    var candidate = conflict.get();
-                    notifications.confirm(
-                            "Incompatible mods detected",
-                            candidate.declaringModId() + " declares an incompatibility with "
-                                    + candidate.incompatibleModId() + ". Disable "
-                                    + candidate.declaringModId() + " and retry? Its JAR will be preserved as .DISABLED.",
-                            "Disable mod",
-                            approve
-                    );
-                    return;
-                }
-            } catch (Exception diagnosisFailure) {
-                System.err.println("[Vanta Auto Repair] Quick incompatibility check failed: "
-                        + diagnosisFailure.getClass().getSimpleName());
-            }
-            notifications.confirm(
-                    "Allow automatic mod isolation?",
-                    "Possible mod crash in " + instance.getName()
-                            + ". Allow controlled isolation tests? Mod files will be preserved.",
-                    "Allow isolation",
-                    approve
-            );
-        });
+        launchService.setCrashIsolationApprovalHandler((instance, approve) -> notifications.confirm(
+                "Allow automatic mod isolation?",
+                "Possible mod crash in " + instance.getName()
+                        + ". Allow controlled isolation tests? Mod files will be preserved.",
+                "Allow isolation",
+                approve
+        ));
+        launchService.setModRepairHandler((instance, mods) ->
+                UiExecutor.shared().dispatchToUi(() -> showModRepair(instance, mods)));
 
         environmentGuardianService = new EnvironmentGuardianService(launchService);
 
@@ -906,7 +887,20 @@ public class LauncherView {
                                     overlay.getStyleClass().add("onboarding-overlay");
                                     StackPane.setMargin(overlay, new Insets(TITLE_BAR_HEIGHT, 0, 0, 0));
                                     root.getChildren().add(overlay);
-                                })
+                                }),
+                        // After onboarding, so the numbering of earlier captures stays put.
+                        new SidebarScreenshotCapture.CaptureTarget(
+                                "mod-repair-testing", "Mod Repair",
+                                () -> {
+                                    root.getChildren().removeIf(
+                                            node -> node.getStyleClass().contains("onboarding-overlay"));
+                                    viewHost.showForCapture(
+                                            dev.itsdropper.vanta.ui.views.ModRepairView.testingPreview());
+                                }),
+                        new SidebarScreenshotCapture.CaptureTarget(
+                                "mod-repair-choice", "Mod Repair Choice",
+                                () -> viewHost.showForCapture(
+                                        dev.itsdropper.vanta.ui.views.ModRepairView.choicePreview()))
                 );
 
                 SidebarScreenshotCapture.captureAdditional(
@@ -2341,83 +2335,34 @@ public class LauncherView {
             return;
         }
 
-        notifications.showProgress(
-                "Repairing Minecraft",
-                "Applying " + repairPlan.size() + " verified repair action"
-                        + (repairPlan.size() == 1 ? "..." : "s...")
-        );
+        List<String> conflicting = LaunchFailureParser.conflictingModIds(repairPlan);
+        if (!conflicting.isEmpty()) {
+            showModRepair(instance, conflicting);
+            return;
+        }
 
-        UiExecutor.shared().execute(() -> {
-            try {
-                Instance repairedInstance = instance;
-                ModrinthService modrinthService = new ModrinthService();
-
-                for (RepairView.RepairIssue issue : repairPlan) {
-                    if (issue.canRepairMinecraftVersion()) {
-                        String targetVersion = issue.repairMinecraftVersion();
-                        if (!targetVersion.equalsIgnoreCase(repairedInstance.getMinecraftVersion())) {
-                            System.out.println("[Vanta Repair] Updating Minecraft to " + targetVersion);
-                            repairedInstance = InstanceInstaller.updateMinecraftVersion(
-                                    repairedInstance, targetVersion);
-                        }
-
-                        // Reconcile on every attempt, including a retry after a
-                        // previous version update partially reconciled the tracked
-                        // mods. The operation is idempotent and leaves untracked JARs
-                        // and previously disabled projects alone.
-                        ModrinthService.ModReconciliationResult reconciliation =
-                                modrinthService.reconcileManagedModsForCurrentVersion(
-                                        repairedInstance,
-                                        progress -> System.out.println("[Vanta Repair] " + progress)
-                                );
-                        if (!reconciliation.failures().isEmpty()) {
-                            throw new IOException(
-                                    "Some Vanta-managed mods could not be reconciled for Minecraft "
-                                            + targetVersion + ": " + String.join(", ", reconciliation.failures())
-                            );
-                        }
-                        System.out.println("[Vanta Repair] Managed mods updated: "
-                                + reconciliation.updated() + ", disabled: " + reconciliation.disabled());
-                        continue;
-                    }
-
-                    String projectSlug = issue.repairProjectId();
-                    if (projectSlug == null || projectSlug.isBlank()) {
-                        throw new IOException("An automatic repair action did not contain a Modrinth project.");
-                    }
-
-                    System.out.println("[Vanta Repair] Resolving Modrinth project " + projectSlug
-                            + " with required versions " + issue.repairVersions());
-                    ModrinthProject project = modrinthService.getProjectBySlug(projectSlug);
-                    if (project == null || project.getProjectId() == null
-                            || project.getProjectId().isBlank()) {
-                        throw new IOException("Could not resolve Modrinth project: " + projectSlug);
-                    }
-
-                    modrinthService.repairModDependency(
-                            repairedInstance,
-                            project.getProjectId(),
-                            issue.repairVersions()
-                    );
-                    System.out.println("[Vanta Repair] Repaired Modrinth project " + projectSlug);
-                }
-
-                notifications.success(
-                        "Repair complete",
-                        "Vanta applied all identified repairs and is checking the instance again."
-                );
-                launchAfterRepairAsync(repairedInstance);
-            } catch (Exception ex) {
-                if (ex instanceof InterruptedException) {
-                    Thread.currentThread().interrupt();
-                }
-                ex.printStackTrace();
-                notifications.error("Automatic repair could not finish", getErrorMessage(ex));
-                UiExecutor.shared().dispatchToUi(() -> showRepairView(failure));
-            }
-        });
+        showRepairProgress(instance, true).repairIssues(
+                instance, repairPlan, false, () -> showRepairView(failure));
     }
 
+    /** Versions of the named mods are switched until they work together. */
+    private void showModRepair(Instance instance, List<String> modKeys) {
+        boolean automatic = LauncherSettings.isAutoRepairOnLaunchEnabled();
+        ModRepairFlow flow = showRepairProgress(instance, automatic);
+        flow.switchVersions(instance, modKeys);
+    }
+
+    private ModRepairFlow showRepairProgress(Instance instance, boolean autoLaunch) {
+        ModRepairFlow[] flow = new ModRepairFlow[1];
+        ModRepairView view = new ModRepairView(instance.getName(), () -> {
+            flow[0].leave();
+            showPage(Sidebar.Page.HOME);
+        });
+        flow[0] = new ModRepairFlow(view, autoLaunch, this::launchAfterRepairAsync,
+                () -> showPage(Sidebar.Page.HOME));
+        viewHost.show(view);
+        return flow[0];
+    }
 
     /**
      * Launch after a repair without performing installation, network, or process
@@ -2460,85 +2405,13 @@ public class LauncherView {
             Instance instance,
             List<RepairView.RepairIssue> issues
     ) {
-
-        notifications.showProgress(
-                "Repairing instance",
-                "Resolving dependencies..."
-        );
-
-        UiExecutor.shared().execute(() -> {
-
-                    try {
-
-                        ModrinthService modrinthService =
-                                new ModrinthService();
-
-
-
-                        for (RepairView.RepairIssue issue :
-                                issues) {
-
-                            if (!issue.canRepair()) {
-                                continue;
-                            }
-
-                            notifications.updateProgress(
-                                    "Installing "
-                                            + issue.repairProjectId()
-                                            + " "
-                                            + String.join(
-                                            " or ",
-                                            issue.repairVersions()
-                                    )
-                                            + "..."
-                            );
-
-                            ModrinthProject project =
-                                    modrinthService.getProjectBySlug(
-                                            issue.repairProjectId()
-                                    );
-
-                            modrinthService.repairModDependency(
-                                    instance,
-                                    project.getProjectId(),
-                                    issue.repairVersions()
-                            );
-
-                        }
-
-                        // This callback is reached only after the user presses Repair.
-                        // Rebuild the complete Vanta-managed installation even if one or
-                        // more Modrinth dependencies were repaired above.
-                        notifications.updateProgress(
-                                "Rebuilding Minecraft metadata, client, libraries, natives, assets and loader..."
-                        );
-                        dev.itsdropper.vanta.launcher.instance.InstanceRepairService.repair(instance);
-
-
-                        notifications.success(
-                                "Repair complete",
-                                "The instance installation and its managed dependencies were rebuilt. User mods, configs and worlds were preserved."
-                        );
-
-                        UiExecutor.shared().dispatchToUi(() ->
-                                showPage(
-                                        Sidebar.Page.HOME
-                                )
-                        );
-
-                    } catch (Throwable ex) {
-
-                        ex.printStackTrace();
-
-                        notifications.error(
-                                "Repair failed",
-                                getErrorMessage(ex)
-                        );
-                    }
-
-        });
-
-
+        List<String> conflicting = LaunchFailureParser.conflictingModIds(issues);
+        if (!conflicting.isEmpty()) {
+            showModRepair(instance, conflicting);
+            return;
+        }
+        // Reached only after the player presses Repair, so the game files are rebuilt as well.
+        showRepairProgress(instance, false).repairIssues(
+                instance, issues, true, () -> showPage(Sidebar.Page.HOME));
     }
 }
-

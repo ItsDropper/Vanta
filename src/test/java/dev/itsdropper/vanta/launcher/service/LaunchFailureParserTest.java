@@ -41,4 +41,13 @@ class LaunchFailureParserTest {
 
         assertTrue(issues.isEmpty());
     }
+
+    @org.junit.jupiter.api.Test
+    void namesBothSidesOfAnIncompatibility() {
+        var issues = LaunchFailureParser.parse("Mod 'Iris' (iris) 1.8.0 is incompatible with version 0.5.x of mod "
+                + "'Sodium' (sodium), yet a conflicting version is present: 0.5.13!");
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                java.util.List.of("iris", "sodium"), LaunchFailureParser.conflictingModIds(issues));
+    }
 }

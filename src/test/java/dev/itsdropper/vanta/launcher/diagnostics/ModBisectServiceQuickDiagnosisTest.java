@@ -44,13 +44,6 @@ class ModBisectServiceQuickDiagnosisTest {
         assertEquals("other", conflict.incompatibleModId());
         assertEquals("declaring.jar", conflict.filename());
 
-        service.disableManagedConflict(instance, conflict);
-
-        assertFalse(Files.exists(mods.resolve("declaring.jar")));
-        assertTrue(Files.isRegularFile(mods.resolve("declaring.jar.DISABLED")));
-        assertTrue(Files.isRegularFile(mods.resolve("other.jar")));
-        assertEquals("declaring.jar.DISABLED",
-                InstalledModManager.load(instance).get(0).getFilename());
     }
 
     @Test
@@ -75,29 +68,6 @@ class ModBisectServiceQuickDiagnosisTest {
                 "{\"other\":\"*\",\"third\":\"*\"}");
         createMod(mods.resolve("third.jar"), "third", "{}");
         assertTrue(new ModBisectService().findUniqueManagedConflict(instance).isEmpty());
-    }
-
-    @Test
-    void neverOverwritesAnExistingDisabledJar() throws IOException {
-        Instance instance = new Instance(
-                "existing-disabled", "Existing disabled file", "1.21.1",
-                "Fabric", "0.16.0", temporaryDirectory);
-        Path mods = Files.createDirectories(temporaryDirectory.resolve("mods"));
-        createMod(mods.resolve("declaring.jar"), "declaring", "{\"other\":\"*\"}");
-        createMod(mods.resolve("other.jar"), "other", "{}");
-        InstalledModManager.save(instance, List.of(
-                new InstalledModRecord("declaring-project", "v1", "declaring", "1.0",
-                        "declaring.jar")));
-        Path existingDisabled = mods.resolve("declaring.jar.DISABLED");
-        Files.writeString(existingDisabled, "preserve this existing file");
-
-        ModBisectService service = new ModBisectService();
-        ModBisectService.QuickConflict conflict =
-                service.findUniqueManagedConflict(instance).orElseThrow();
-
-        assertThrows(IOException.class, () -> service.disableManagedConflict(instance, conflict));
-        assertTrue(Files.isRegularFile(mods.resolve("declaring.jar")));
-        assertEquals("preserve this existing file", Files.readString(existingDisabled));
     }
 
     private static void createMod(Path file, String id, String breaks) throws IOException {

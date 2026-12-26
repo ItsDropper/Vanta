@@ -20,7 +20,7 @@ public final class AutomaticModCrashRecovery {
     public enum Result {
         NONE,
         NEXT_TEST,
-        FIXED,
+        CULPRIT_FOUND,
         NOT_A_MOD,
         INCONCLUSIVE,
         CANCELLED
@@ -28,6 +28,7 @@ public final class AutomaticModCrashRecovery {
 
     private static final String MARKER_NAME = "automatic-mod-crash-recovery";
     private static final String LAST_ATTEMPT_NAME = "automatic-mod-crash-recovery-last-fingerprint";
+    private static final String SUSPECTS_NAME = "automatic-mod-crash-recovery-suspects";
     private static final ModBisectService BISECT = new ModBisectService();
 
     private AutomaticModCrashRecovery() {
@@ -177,14 +178,26 @@ public final class AutomaticModCrashRecovery {
         }
 
         if (session.get().engine().status() == BisectEngine.Status.FOUND) {
-            session.get().disableSuspects();
+            // Every mod goes back on. The repair then tries other releases of the suspects.
+            var suspects = session.get().culpritFilenames();
+            session.get().stop();
+            Files.write(suspectsFor(instance), suspects);
             Files.deleteIfExists(markerFor(instance));
-            return Result.FIXED;
+            return Result.CULPRIT_FOUND;
         }
 
         session.get().stop();
         Files.deleteIfExists(markerFor(instance));
         return Result.NOT_A_MOD;
+    }
+
+    /** File names of the mods the last finished search blamed; forgotten once read. */
+    public static java.util.List<String> takeSuspects(Instance instance) throws IOException {
+        Path file = suspectsFor(instance);
+        if (!Files.isRegularFile(file)) return java.util.List.of();
+        java.util.List<String> suspects = Files.readAllLines(file);
+        Files.delete(file);
+        return suspects;
     }
 
     /** Restores all mods and abandons an interrupted automatic recovery. */
@@ -201,6 +214,10 @@ public final class AutomaticModCrashRecovery {
 
     private static Path markerFor(Instance instance) {
         return instance.getDirectory().resolve(".vanta").resolve(MARKER_NAME);
+    }
+
+    private static Path suspectsFor(Instance instance) {
+        return instance.getDirectory().resolve(".vanta").resolve(SUSPECTS_NAME);
     }
 
     private static Path lastAttemptFor(Instance instance) {
