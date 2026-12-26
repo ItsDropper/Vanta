@@ -4,6 +4,7 @@ import dev.itsdropper.vanta.json.JsonNode;
 import dev.itsdropper.vanta.json.ObjectMapper;
 
 import dev.itsdropper.vanta.launcher.model.Instance;
+import dev.itsdropper.vanta.ui.LauncherSettings;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -12,6 +13,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -366,6 +375,8 @@ public class MrpackInstaller {
             throw new IOException("Modpack declares too many downloadable files.");
         }
 
+        List<PackFile> downloadsNeeded = new ArrayList<>();
+
         for (JsonNode file : files) {
 
             String path =
@@ -405,29 +416,19 @@ public class MrpackInstaller {
                             .path("sha512")
                             .asText(null);
 
-            String downloadUrl =
-                    null;
+            List<String> urls = new ArrayList<>();
 
             for (JsonNode download : downloads) {
 
-                if (download == null
-                        || !download.isTextual()) {
-                    continue;
-                }
+                if (download != null
+                        && download.isTextual()
+                        && download.asText().startsWith("https://")) {
 
-                String url =
-                        download.asText();
-
-                if (url.startsWith("https://")) {
-
-                    downloadUrl =
-                            url;
-
-                    break;
+                    urls.add(download.asText());
                 }
             }
 
-            if (downloadUrl == null) {
+            if (urls.isEmpty()) {
 
                 throw new IllegalStateException(
                         "No HTTPS download URL for modpack file: "
@@ -435,13 +436,64 @@ public class MrpackInstaller {
                 );
             }
 
-            downloadAndVerify(
-                    downloadUrl,
-                    target,
-                    sha1,
-                    sha512
-            );
+            downloadsNeeded.add(new PackFile(path, target, urls, sha1, sha512));
         }
+
+        // Every entry is validated before anything is downloaded.
+        downloadAll(downloadsNeeded,
+                LauncherSettings.getEffectiveDownloadThreads(downloadsNeeded.size()),
+                MrpackInstaller::downloadAndVerify);
+    }
+
+    record PackFile(String path, Path target, List<String> urls, String sha1, String sha512) {
+    }
+
+    @FunctionalInterface
+    interface PackFileFetcher {
+        void fetch(String url, Path target, String sha1, String sha512) throws Exception;
+    }
+
+    /** Downloads the files side by side. The first file that cannot be fetched stops the rest. */
+    static void downloadAll(List<PackFile> files, int threads, PackFileFetcher fetcher) throws Exception {
+        if (files.isEmpty()) return;
+        ExecutorService executor = Executors.newFixedThreadPool(Math.max(1, Math.min(threads, files.size())));
+        try {
+            CompletionService<Void> completed = new ExecutorCompletionService<>(executor);
+            for (PackFile file : files) {
+                completed.submit(() -> {
+                    fetchFromAnyMirror(file, fetcher);
+                    return null;
+                });
+            }
+            for (int remaining = files.size(); remaining > 0; remaining--) {
+                try {
+                    completed.take().get();
+                } catch (ExecutionException failure) {
+                    if (failure.getCause() instanceof Exception cause) throw cause;
+                    throw failure;
+                }
+            }
+        } finally {
+            executor.shutdownNow();
+            // A failed install is cleaned up by the caller, so no worker may still be writing.
+            executor.awaitTermination(30, TimeUnit.SECONDS);
+        }
+    }
+
+    private static void fetchFromAnyMirror(PackFile file, PackFileFetcher fetcher) throws Exception {
+        Exception failure = null;
+        for (String url : file.urls()) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            try {
+                fetcher.fetch(url, file.target(), file.sha1(), file.sha512());
+                return;
+            } catch (InterruptedException interrupted) {
+                throw interrupted;
+            } catch (Exception mirrorFailure) {
+                failure = mirrorFailure;
+            }
+        }
+        throw new IOException("Could not download modpack file: " + file.path(), failure);
     }
 
 // =============================================================
