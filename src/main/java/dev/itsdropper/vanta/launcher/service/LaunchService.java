@@ -96,9 +96,18 @@ public class LaunchService {
     private volatile Process automaticModTestCompletionScheduledFor;
     private volatile Process automaticModTestCompletionRequestedFor;
     private volatile BiConsumer<Instance, Runnable> crashIsolationApprovalHandler;
+    private volatile BiConsumer<Instance, List<String>> modRepairHandler;
 
     public void setCrashIsolationApprovalHandler(BiConsumer<Instance, Runnable> handler) {
         crashIsolationApprovalHandler = handler;
+    }
+
+    /**
+     * Receives the mods behind a crash, as mod IDs or file names, so they can be moved to
+     * releases that work together.
+     */
+    public void setModRepairHandler(BiConsumer<Instance, List<String>> handler) {
+        modRepairHandler = handler;
     }
 
     public LaunchService(AccountService accountService) {
@@ -906,6 +915,17 @@ public class LaunchService {
                         + "). The available process output did not identify a specific cause.", processOutput);
     }
 
+    /** Mods named by a declared incompatibility, or already being worked through, most likely first. */
+    private static List<String> conflictingMods(Instance instance, String evidence) throws IOException {
+        java.util.LinkedHashSet<String> mods = new java.util.LinkedHashSet<>(RepairAttempts.load(instance).keySet());
+        new ModBisectService().findUniqueManagedConflict(instance).ifPresent(conflict -> {
+            mods.add(conflict.declaringModId());
+            mods.add(conflict.incompatibleModId());
+        });
+        mods.addAll(LaunchFailureParser.conflictingModIds(LaunchFailureParser.parse(evidence)));
+        return List.copyOf(mods);
+    }
+
     private void monitorProcess(
             Process process
     ) {
@@ -925,7 +945,7 @@ public class LaunchService {
                 AutomaticModCrashRecovery.Result recoveryResult = AutomaticModCrashRecovery.Result.NONE;
                 boolean automaticTest = false;
                 boolean crashIsolationApprovalRequested = false;
-                ModBisectService.QuickConflict quickConflictForApproval = null;
+                List<String> modsToRepair = List.of();
                 long recoveryGeneration;
 
                 synchronized (this) {
@@ -968,14 +988,13 @@ public class LaunchService {
                                         automaticTestStartupVerified);
                             } else if (!intentionalClose && exitCode != 0
                                     && AutomaticModCrashRecovery.isEligibleCrash(exitedInstance, diagnosticContext)) {
-                                LauncherSettings.CrashIsolationMode mode = LauncherSettings.getCrashIsolationMode();
-                                if (mode != LauncherSettings.CrashIsolationMode.OFF) {
-                                    quickConflictForApproval = new ModBisectService()
-                                            .findUniqueManagedConflict(exitedInstance).orElse(null);
+                                // Known culprits are repaired by switching versions, which needs no search.
+                                if (modRepairHandler != null) {
+                                    modsToRepair = conflictingMods(exitedInstance, diagnosticContext);
                                 }
-                                if (quickConflictForApproval != null) {
-                                    // Offer a single, metadata-proven incompatibility before starting a multi-launch search.
-                                    crashIsolationApprovalRequested = true;
+                                LauncherSettings.CrashIsolationMode mode = LauncherSettings.getCrashIsolationMode();
+                                if (!modsToRepair.isEmpty()) {
+                                    // Handed to the repair screen below.
                                 } else if (mode == LauncherSettings.CrashIsolationMode.ALWAYS_ALLOW) {
                                     if (AutomaticModCrashRecovery.startForCrash(exitedInstance, diagnosticContext)) {
                                         recoveryResult = AutomaticModCrashRecovery.Result.NEXT_TEST;
@@ -983,6 +1002,11 @@ public class LaunchService {
                                 } else if (mode == LauncherSettings.CrashIsolationMode.ASK) {
                                     crashIsolationApprovalRequested = true;
                                 }
+                            } else if (!intentionalClose && exitCode == 0) {
+                                RepairAttempts.clear(exitedInstance);
+                            }
+                            if (recoveryResult == AutomaticModCrashRecovery.Result.CULPRIT_FOUND) {
+                                modsToRepair = AutomaticModCrashRecovery.takeSuspects(exitedInstance);
                             }
                         } catch (IOException | RuntimeException recoveryFailure) {
                             System.err.println("[Vanta Auto Repair] Mod crash isolation stopped safely: "
@@ -999,7 +1023,7 @@ public class LaunchService {
                     }
 
                     boolean continuingRecovery = recoveryResult == AutomaticModCrashRecovery.Result.NEXT_TEST
-                            || recoveryResult == AutomaticModCrashRecovery.Result.FIXED;
+                            || !modsToRepair.isEmpty() && modRepairHandler != null;
                     if (exitCode != 0 && !intentionalClose && !automaticTestStartupVerified) {
                         lastFailure = classifyExitedFailure(exitCode, processOutput, diagnosticContext);
                         setState(continuingRecovery ? LaunchState.IDLE : LaunchState.ERROR);
@@ -1054,7 +1078,6 @@ public class LaunchService {
 
                 if (crashIsolationApprovalRequested && exitedInstance != null) {
                     BiConsumer<Instance, Runnable> approvalHandler = crashIsolationApprovalHandler;
-                    ModBisectService.QuickConflict approvedQuickConflict = quickConflictForApproval;
                     if (approvalHandler != null) {
                         approvalHandler.accept(exitedInstance, () -> {
                             Thread approvedRecovery = new Thread(() -> {
@@ -1066,20 +1089,13 @@ public class LaunchService {
                                                 || (minecraftProcess != null && minecraftProcess.isAlive())) {
                                             return;
                                         }
-                                        if (approvedQuickConflict != null) {
-                                            new ModBisectService().disableManagedConflict(
-                                                    exitedInstance, approvedQuickConflict);
-                                            System.out.println("[Vanta Auto Repair] Disabled the confirmed incompatible mod "
-                                                    + approvedQuickConflict.declaringModId()
-                                                    + " while preserving its JAR as .DISABLED.");
-                                            launch(exitedInstance);
-                                        } else if (AutomaticModCrashRecovery.startForCrash(
+                                        if (AutomaticModCrashRecovery.startForCrash(
                                                 exitedInstance, diagnosticContext)) {
                                             launch(exitedInstance);
                                         }
                                     }
                                 } catch (Exception approvalFailure) {
-                                    System.err.println("[Vanta Auto Repair] Approved quick repair/isolation could not start: "
+                                    System.err.println("[Vanta Auto Repair] Approved isolation could not start: "
                                             + approvalFailure.getClass().getSimpleName());
                                     try {
                                         AutomaticModCrashRecovery.cancel(exitedInstance);
@@ -1094,12 +1110,14 @@ public class LaunchService {
                     }
                 }
 
-                if ((recoveryResult == AutomaticModCrashRecovery.Result.NEXT_TEST
-                        || recoveryResult == AutomaticModCrashRecovery.Result.FIXED)
-                        && exitedInstance != null) {
-                    System.out.println(recoveryResult == AutomaticModCrashRecovery.Result.FIXED
-                            ? "[Vanta Auto Repair] Isolated the managed mod set responsible for the crash; relaunching."
-                            : "[Vanta Auto Repair] Testing the next managed-mod combination.");
+                BiConsumer<Instance, List<String>> repairHandler = modRepairHandler;
+                if (!modsToRepair.isEmpty() && repairHandler != null && exitedInstance != null
+                        && recoveryGeneration == automaticRecoveryGeneration) {
+                    repairHandler.accept(exitedInstance, modsToRepair);
+                }
+
+                if (recoveryResult == AutomaticModCrashRecovery.Result.NEXT_TEST && exitedInstance != null) {
+                    System.out.println("[Vanta Auto Repair] Testing the next managed-mod combination.");
                     Thread nextTest = new Thread(() -> {
                         try {
                             Thread.sleep(250L);

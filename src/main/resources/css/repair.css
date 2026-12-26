@@ -1,0 +1,52 @@
+/* Mod repair progress: stage rail and one card per mod. */
+
+.mod-repair-step .progress-bar { -fx-pref-height: 8px; -fx-min-height: 8px; }
+.mod-repair-step .progress-bar > .bar { -fx-padding: 4px; }
+.mod-repair-step.is-done .progress-bar > .bar { -fx-background-color: -fx-vantasuccess; }
+.mod-repair-step.is-blocked .progress-bar > .bar { -fx-background-color: -fx-v-warning; }
+
+.mod-repair-step-label {
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 12px;
+    -fx-text-fill: -fx-vantasubtle;
+}
+.mod-repair-step.is-active .mod-repair-step-label,
+.mod-repair-step.is-done .mod-repair-step-label,
+.mod-repair-step.is-blocked .mod-repair-step-label { -fx-text-fill: -fx-vantatext; }
+
+.mod-repair-status {
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 18px;
+    -fx-text-fill: -fx-vantatext;
+}
+.mod-repair-note { -fx-font-size: 13px; -fx-text-fill: -fx-vantamuted; }
+
+.mod-repair-row.is-active {
+    -fx-background-color: -fx-vantaaccent-a55, -fx-v-card, linear-gradient(to bottom, -fx-v-gloss, transparent 55%);
+}
+.mod-repair-row.is-done {
+    -fx-background-color: derive(-fx-vantasuccess, -45%), -fx-v-card, linear-gradient(to bottom, -fx-v-gloss, transparent 55%);
+}
+.mod-repair-row.is-blocked {
+    -fx-background-color: derive(-fx-v-warning, -45%), -fx-v-card, linear-gradient(to bottom, -fx-v-gloss, transparent 55%);
+}
+
+.mod-repair-tile {
+    -fx-min-width: 44px;
+    -fx-min-height: 44px;
+    -fx-max-width: 44px;
+    -fx-max-height: 44px;
+    -fx-alignment: center;
+    -fx-background-color: -fx-vantaaccent-a10;
+    -fx-background-radius: 11;
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 18px;
+    -fx-text-fill: -fx-vantaaccent;
+}
+
+.mod-repair-name { -fx-font-family: "Geist SemiBold"; -fx-font-size: 15px; -fx-text-fill: -fx-vantatext; }
+.mod-repair-from { -fx-font-size: 13px; -fx-text-fill: -fx-vantamuted; }
+.mod-repair-arrow { -fx-font-size: 13px; -fx-text-fill: -fx-vantasubtle; }
+.mod-repair-to { -fx-font-family: "Geist SemiBold"; -fx-font-size: 13px; -fx-text-fill: -fx-vantaaccent; }
+.mod-repair-row.is-done .mod-repair-to { -fx-text-fill: -fx-vantasuccess; }
+.mod-repair-detail { -fx-font-size: 12px; -fx-text-fill: -fx-vantamuted; }

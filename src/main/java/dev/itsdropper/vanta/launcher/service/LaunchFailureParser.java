@@ -381,6 +381,26 @@ public class LaunchFailureParser {
         return issues;
     }
 
+    /**
+     * Mods that cannot run as installed, either against another mod or this Minecraft version.
+     * The fix for these is another release of the mod itself.
+     */
+    public static List<String> conflictingModIds(List<RepairView.RepairIssue> issues) {
+        java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+        for (RepairView.RepairIssue issue : issues) {
+            if (!java.util.Set.of("MOD INCOMPATIBILITY", "MINECRAFT VERSION CONFLICT", "MOD DEPENDENCY")
+                    .contains(issue.type())) {
+                continue;
+            }
+            for (String line : issue.details().split("\\n")) {
+                if (line.startsWith("Mod ID: ") || line.startsWith("Conflicting Mod ID: ")) {
+                    ids.add(line.substring(line.indexOf(": ") + 2).trim());
+                }
+            }
+        }
+        return List.copyOf(ids);
+    }
+
     private static List<String> extractVersions(
             String text
     ) {

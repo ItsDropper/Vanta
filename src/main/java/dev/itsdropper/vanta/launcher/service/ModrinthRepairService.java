@@ -307,13 +307,8 @@ public Path repairModDependency(
                 );
             }
 
-            resolved =
-                    successfulResolution;
-
-            System.out.println(
-                    "[Vanta] Repair requires removing root "
-                            + removedProjectId
-            );
+            // Turning a mod off is the player's decision, never the repair's.
+            throw new ModRepairNeedsChoiceException(projectId, removedProjectId, fullGraphFailure);
         }
 
         if (resolved == null || resolved.isEmpty()) {
@@ -362,64 +357,6 @@ public Path repairModDependency(
                         + " -> "
                         + repaired.version().getVersionNumber()
         );
-
-        /*
-         * Determine which currently installed mods are no longer present
-         * in the final resolved graph.
-         */
-        Set<String> resolvedProjectIds =
-                new HashSet<>();
-
-        for (ModrinthService.ResolvedMod mod : resolved) {
-
-            if (mod == null
-                    || mod.projectId() == null) {
-                continue;
-            }
-
-            resolvedProjectIds.add(
-                    mod.projectId()
-            );
-        }
-
-        /*
-         * Remove installed mods that are not part of the final graph.
-         *
-         * This is done only after the entire graph has successfully
-         * resolved, so a failed repair never partially modifies the
-         * instance.
-         */
-        for (InstalledModRecord record :
-                installedMods) {
-
-            if (record == null
-                    || record.getProjectId() == null
-                    || record.getProjectId().isBlank()) {
-                continue;
-            }
-
-            String installedProjectId =
-                    record.getProjectId();
-
-            if (projectId.equals(installedProjectId)) {
-                continue;
-            }
-
-            if (!resolvedProjectIds.contains(
-                    installedProjectId
-            )) {
-
-                System.out.println(
-                        "[Vanta] Removing incompatible mod "
-                                + installedProjectId
-                );
-
-                removeInstalledMod(
-                        instance,
-                        installedProjectId
-                );
-            }
-        }
 
         /*
          * Remove installed versions that are being replaced by the
@@ -547,7 +484,7 @@ public Path repairModDependency(
 
 
 
-private void removeInstalledMod(
+void removeInstalledMod(
             Instance instance,
             String projectId
     ) throws IOException, InterruptedException {

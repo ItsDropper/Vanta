@@ -105,6 +105,22 @@ public final class ModrinthDependencyResolver {
         return resolve(request, new LinkedHashSet<>(List.of(projectId)));
     }
 
+    /**
+     * Resolves one replacement release, keeping installed releases wherever they still fit.
+     * {@code alsoRoots} are installed projects that may move to make the replacement work.
+     */
+    synchronized List<ModrinthService.ResolvedMod> resolveSwitch(
+            Instance instance, String projectId, ModrinthVersion release, List<String> alsoRoots,
+            Map<String, String> preferred, Map<String, String> untracked
+    ) throws IOException, InterruptedException {
+        LinkedHashSet<String> roots = new LinkedHashSet<>();
+        roots.add(projectId);
+        roots.addAll(alsoRoots);
+        Request request = new Request(instance, projectId, List.of(), Map.of(),
+                Map.of(projectId, release), preferred, untracked);
+        return resolve(request, roots);
+    }
+
     public InstalledMod readModMetadata(ModrinthVersion version) throws IOException {
         try {
             JarInfo info = await(jarInfo(version));

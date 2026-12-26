@@ -135,7 +135,7 @@ public final class ModBisectService {
 
     /**
      * Finds one unambiguous, wildcard-version incompatibility declared by an installed mod.
-     * Only the declaring JAR is offered for disabling, and only when its identity still
+     * The declaring JAR is named first, and only when its identity still
      * matches Vanta's installed-mod registry. Ambiguous or manually installed candidates
      * are deliberately left for the normal diagnostic/bisect flow.
      */
@@ -186,53 +186,6 @@ public final class ModBisectService {
             }
         }
         return stillManaged ? Optional.of(conflict) : Optional.empty();
-    }
-
-    /**
-     * Disables the exact managed JAR from a previously confirmed quick diagnosis.
-     * The file is preserved as .DISABLED; registry changes are rolled back if they fail.
-     */
-    public void disableManagedConflict(Instance instance, QuickConflict conflict) throws IOException {
-        if (instance == null || instance.getDirectory() == null || conflict == null) {
-            throw new IllegalArgumentException("A valid instance and conflict are required.");
-        }
-        QuickConflict current = findUniqueManagedConflict(instance).orElseThrow(
-                () -> new IOException("The incompatibility is no longer uniquely verified."));
-        if (!current.equals(conflict)) {
-            throw new IOException("The mod metadata changed after the repair was approved.");
-        }
-
-        Path mods = modsDirectory(instance).toAbsolutePath().normalize();
-        if (Files.isSymbolicLink(mods)
-                || !Files.isDirectory(mods, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("The instance mods directory is missing or unsafe.");
-        }
-        Path source = mods.resolve(conflict.filename()).normalize();
-        Path destination = mods.resolve(conflict.filename() + ".DISABLED").normalize();
-        if (!source.startsWith(mods) || !destination.startsWith(mods)
-                || Files.isSymbolicLink(source)
-                || !Files.isRegularFile(source, java.nio.file.LinkOption.NOFOLLOW_LINKS)
-                || Files.exists(destination, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("The mod file is missing, unsafe, or already has a disabled copy.");
-        }
-
-        // Same-directory rename; without REPLACE_EXISTING so a racing or pre-existing
-        // disabled file can never be overwritten.
-        Files.move(source, destination);
-        try {
-            int updatedRecords = InstalledModManager.renameByFilename(instance, conflict.filename(),
-                    conflict.filename() + ".DISABLED");
-            if (updatedRecords < 1) {
-                throw new IOException("The managed-mod registry changed before the disable operation completed.");
-            }
-        } catch (IOException registryFailure) {
-            try {
-                Files.move(destination, source);
-            } catch (IOException rollbackFailure) {
-                registryFailure.addSuppressed(rollbackFailure);
-            }
-            throw registryFailure;
-        }
     }
 
     private static ModBisectSession.Renamer renamerFor(Instance instance) {

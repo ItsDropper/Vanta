@@ -37,6 +37,7 @@ public final class Stylesheets {
             "/css/settings.css",
             "/css/social.css",
             "/css/progress.css",
+            "/css/repair.css",
             "/css/vanta.css"
     };
 

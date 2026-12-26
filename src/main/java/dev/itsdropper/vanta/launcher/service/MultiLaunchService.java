@@ -20,6 +20,7 @@ public final class MultiLaunchService {
     private volatile LaunchFailure lastFailure;
     private volatile Instance failedInstance;
     private volatile BiConsumer<Instance, Runnable> crashIsolationApprovalHandler;
+    private volatile BiConsumer<Instance, java.util.List<String>> modRepairHandler;
 
     public MultiLaunchService(AccountService accountService) {
         this.accountService = accountService;
@@ -37,6 +38,7 @@ public final class MultiLaunchService {
         return services.computeIfAbsent(instance.getId(), id -> {
             LaunchService service = new LaunchService(accountService);
             service.setCrashIsolationApprovalHandler(crashIsolationApprovalHandler);
+            service.setModRepairHandler(modRepairHandler);
             service.addOutputListener(line -> {
                 for (Consumer<String> l : outputListeners) l.accept(line);
             });
@@ -75,6 +77,11 @@ public final class MultiLaunchService {
 
             return service;
         });
+    }
+
+    public void setModRepairHandler(BiConsumer<Instance, java.util.List<String>> handler) {
+        modRepairHandler = handler;
+        services.values().forEach(service -> service.setModRepairHandler(handler));
     }
 
     public void setCrashIsolationApprovalHandler(BiConsumer<Instance, Runnable> handler) {
