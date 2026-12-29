@@ -221,20 +221,3 @@ jobs:
           path: build/ui-screenshots/
           if-no-files-found: warn
           retention-days: 14
-
-      - name: Print preview screenshots (temporary)
-        if: always()
-        run: |
-          pip install -q pillow || pip install -q --break-system-packages pillow
-          python3 - <<'PY'
-          import base64, io
-          from PIL import Image
-          shots = {"home": "01-home.png", "onboarding": "additional/26-onboarding-vanta-client.png"}
-          for key, name in shots.items():
-              image = Image.open("build/ui-screenshots/" + name).convert("RGB").resize((1080, 675))
-              buffer = io.BytesIO()
-              image.save(buffer, "JPEG", quality=80)
-              text = base64.b64encode(buffer.getvalue()).decode()
-              for i in range(0, len(text), 4000):
-                  print("PREVIEW", key, text[i:i + 4000])
-          PY
