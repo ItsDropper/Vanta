@@ -9,6 +9,8 @@ import dev.itsdropper.vanta.launcher.fps.FpsHardwareProfile;
 import dev.itsdropper.vanta.launcher.modrinth.ModrinthProject;
 import dev.itsdropper.vanta.launcher.service.AccountService;
 import dev.itsdropper.vanta.launcher.service.ModrinthService;
+import dev.itsdropper.vanta.launcher.service.VantaBoostInstaller;
+import dev.itsdropper.vanta.ui.components.NotificationManager;
 import dev.itsdropper.vanta.ui.AnimationUtils;
 import dev.itsdropper.vanta.ui.LauncherSettings;
 import dev.itsdropper.vanta.ui.Localization;
@@ -88,6 +90,8 @@ public class OnboardingView extends StackPane {
     private String minecraftVersion = "1.21.11";
     private boolean includeClient = true;
     private boolean addNvidium = true;
+    /** Off until chosen: VantaBoost is experimental. */
+    private boolean addBoost;
     private volatile FpsHardwareProfile hardware;
     private final Map<String, BooleanProperty> modSelection = new LinkedHashMap<>();
     private final Map<String, ModCard> modCards = new LinkedHashMap<>();
@@ -450,6 +454,26 @@ public class OnboardingView extends StackPane {
             box.getChildren().addAll(gpuLine, nvidiumBox);
             hardwareReady();
         }
+
+        Label boostQuestion = new Label("Add VantaBoost?");
+        boostQuestion.getStyleClass().add("ob-question");
+        VBox boostYes = choiceCard("Yes, add it",
+                "Vanta's own performance mod, from its latest release. Experimental.", addBoost);
+        VBox boostNo = choiceCard("Not now", "You can add it to an instance later", !addBoost);
+        boostYes.setOnMouseClicked(event -> {
+            addBoost = true;
+            // Both replace how the game draws terrain, so only one of them goes in.
+            addNvidium = false;
+            showStep();
+        });
+        boostNo.setOnMouseClicked(event -> {
+            addBoost = false;
+            showStep();
+        });
+        HBox boostChoices = new HBox(14, boostYes, boostNo);
+        HBox.setHgrow(boostYes, Priority.ALWAYS);
+        HBox.setHgrow(boostNo, Priority.ALWAYS);
+        box.getChildren().addAll(boostQuestion, boostChoices);
         return box;
     }
 
@@ -472,7 +496,8 @@ public class OnboardingView extends StackPane {
             VBox no = choiceCard("No thanks", "Use Sodium's standard renderer", !addNvidium);
             yes.setOnMouseClicked(event -> {
                 addNvidium = true;
-                hardwareReady();
+                addBoost = false;
+                showStep();
             });
             no.setOnMouseClicked(event -> {
                 addNvidium = false;
@@ -660,6 +685,7 @@ public class OnboardingView extends StackPane {
         } else {
             box.getChildren().add(summaryRow("Vanta Client", "Not included"));
         }
+        box.getChildren().add(summaryRow("VantaBoost", addBoost ? "Included" : "Not included"));
 
         Label nameLabel = new Label("Instance name");
         nameLabel.getStyleClass().add("ob-question");
@@ -727,18 +753,25 @@ public class OnboardingView extends StackPane {
                 ? "Vanta " + minecraftVersion : instanceName.getText().trim();
         Set<String> finalBundles = bundles;
         Set<String> finalMods = mods;
+        boolean boost = addBoost;
 
         UiExecutor.shared().execute(() -> {
             try {
-                VantaProfileInstaller.install(manifest, name, minecraftVersion, finalBundles, finalMods,
+                VantaProfileInstaller.Result result = VantaProfileInstaller.install(
+                        manifest, name, minecraftVersion, finalBundles, finalMods,
                         (text, fraction) -> Platform.runLater(() -> {
                             message.setText(text);
                             bar.setProgress(fraction);
                         }));
+                String boostProblem = boost ? installBoost(result, message) : null;
                 Platform.runLater(() -> {
                     OnboardingManager.markCompleted();
                     onFinished.run();
                     onInstanceCreated.run();
+                    NotificationManager notifications = NotificationManager.getGlobal();
+                    if (boostProblem != null && notifications != null) {
+                        notifications.error("VantaBoost wasn't added", boostProblem);
+                    }
                 });
             } catch (Throwable failure) {
                 String reason = dev.itsdropper.vanta.launcher.auth.AuthManager.isTransientFailure(failure)
@@ -758,6 +791,20 @@ public class OnboardingView extends StackPane {
                 });
             }
         });
+    }
+
+    /** The instance already exists, so a failure here is reported instead of failing setup. */
+    private String installBoost(VantaProfileInstaller.Result result, Label message) {
+        Platform.runLater(() -> message.setText("Downloading VantaBoost…"));
+        try {
+            new VantaBoostInstaller().installLatest(result.instance(), minecraftVersion);
+            return null;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return "The download was interrupted.";
+        } catch (Exception failure) {
+            return "Your instance is ready without it. " + failure.getMessage();
+        }
     }
 
     // ------------------------------------------------------------------ pieces

@@ -24,10 +24,14 @@ public class TitleBar extends HBox {
     /** Puts the navigation in the title bar's own row; it takes all free space so only one header row is needed. */
     public void setNavigation(javafx.scene.Node navigation) {
         HBox.setHgrow(navigation, Priority.ALWAYS);
+        // The navigation takes the free width itself, so Settings sits next to the account.
+        HBox.setHgrow(spacer, Priority.NEVER);
         getChildren().add(0, navigation);
     }
 
     private boolean draggingWindow;
+
+    private final Region spacer = new Region();
 
     private final Button updateButton;
 
@@ -203,9 +207,6 @@ public class TitleBar extends HBox {
         // =========================================================
         // LAYOUT
         // =========================================================
-
-        Region spacer =
-                new Region();
 
         HBox.setHgrow(
                 spacer,

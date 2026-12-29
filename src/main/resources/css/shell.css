@@ -689,3 +689,23 @@
     -fx-font-size: 13px;
     -fx-text-fill: -fx-vantamuted;
 }
+
+/* Settings is a labelled button, not one more quiet link. */
+.button.top-nav-link.top-nav-settings {
+    -fx-background-color: -fx-v-hair-strong, -fx-vantasurfaceraised;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 9, 8;
+    -fx-border-color: transparent;
+    -fx-text-fill: -fx-vantatext;
+    -fx-vantaicon: -fx-vantatext;
+    -fx-min-height: 34px;
+    -fx-max-height: 34px;
+    -fx-padding: 0 14px;
+}
+
+.button.top-nav-link.top-nav-settings:hover,
+.button.top-nav-link.top-nav-settings:focused,
+.button.top-nav-link.top-nav-settings.top-nav-active {
+    -fx-background-color: -fx-vantaaccent, -fx-vantasurfaceraised;
+    -fx-background-insets: 0, 1.5;
+}
