@@ -410,3 +410,78 @@
 }
 .settings-advanced-pane > .title:hover { -fx-text-fill: -fx-vantatext; }
 .settings-advanced-pane > .content { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 4 0 0 0; }
+
+/* ---------- settings: page hotbar and open rows ----------------------------- */
+
+.settings-hotbar {
+    -fx-padding: 0 0 18 0;
+}
+
+.button.settings-slot {
+    -fx-min-width: 88px;
+    -fx-pref-width: 88px;
+    -fx-max-width: 88px;
+    -fx-min-height: 68px;
+    -fx-pref-height: 68px;
+    -fx-graphic-text-gap: 6;
+    -fx-padding: 8 4 6 4;
+    -fx-cursor: hand;
+    -fx-font-family: "Geist Medium";
+    -fx-font-size: 11px;
+    -fx-text-fill: -fx-vantamuted;
+    -fx-background-color: rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.04);
+    -fx-background-insets: 0, 0 2 2 0, 2;
+    -fx-background-radius: 10;
+}
+
+.button.settings-slot:hover {
+    -fx-text-fill: -fx-vantatext;
+    -fx-translate-y: -2;
+}
+
+.button.settings-slot:focused {
+    -fx-background-color: -fx-vantatext, rgba(0, 0, 0, 0.55);
+    -fx-background-insets: 0, 2;
+}
+
+.button.settings-slot.selected {
+    -fx-text-fill: -fx-vantatext;
+    -fx-background-color: -fx-vantaaccent, rgba(0, 0, 0, 0.55);
+    -fx-background-insets: 0, 2;
+    -fx-translate-y: -3;
+}
+
+.button.settings-slot.selected .vanta-icon {
+    -fx-stroke: -fx-vantaaccent;
+}
+
+.settings-shell .settings-card {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: -fx-v-hair-strong transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-effect: null;
+}
+
+.settings-shell .settings-card .settings-card-title {
+    -fx-font-family: "Poppins SemiBold";
+    -fx-font-size: 15px;
+    -fx-text-fill: -fx-vantatext;
+}
+
+.launcher-preview {
+    -fx-background-color: -fx-v-hair-strong, -fx-vantabg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 12, 11;
+}
+
+.preview-nav { -fx-background-color: -fx-vantatext; -fx-background-radius: 3; }
+.preview-nav-muted { -fx-background-color: -fx-vantasurfacehover; -fx-background-radius: 3; }
+.preview-art { -fx-background-color: linear-gradient(to bottom right, -fx-vantaaccent-a30, -fx-vantasurfaceraised); -fx-background-radius: 10; }
+.preview-title { -fx-background-color: -fx-vantatext; -fx-background-radius: 4; }
+.preview-line { -fx-background-color: -fx-vantamuted; -fx-background-radius: 3; -fx-opacity: 0.6; }
+.preview-play { -fx-background-color: -fx-vantaaccent; -fx-background-radius: 6; }
+.preview-hotbar { -fx-background-color: -fx-vantasurface; -fx-background-radius: 8; }
+.preview-slot { -fx-background-color: -fx-vantasurfaceraised; -fx-background-radius: 5; }
+.preview-slot-selected { -fx-background-color: -fx-vantaaccent, -fx-vantasurfaceraised; -fx-background-insets: 0, 2; -fx-background-radius: 5; }
