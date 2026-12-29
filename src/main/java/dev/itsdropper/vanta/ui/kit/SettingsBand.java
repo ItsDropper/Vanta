@@ -1,6 +1,5 @@
 package dev.itsdropper.vanta.ui.kit;
 
-import javafx.geometry.Insets;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 
@@ -32,7 +31,8 @@ public final class SettingsBand extends VBox {
     }
 
     private void applyPadding(boolean narrow) {
-        setPadding(narrow ? new Insets(46, 4, 22, 4) : new Insets(20, 4, 22, TITLE_COLUMN));
+        // Inline style: the .settings-card stylesheet padding would override setPadding().
+        setStyle(narrow ? "-fx-padding: 46 4 22 4;" : "-fx-padding: 20 4 22 " + (int) TITLE_COLUMN + ";");
     }
 
     private double headingWidth() {

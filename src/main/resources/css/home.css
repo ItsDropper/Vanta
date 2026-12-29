@@ -42,7 +42,7 @@
 /* ---------- hotbar ---------------------------------------------------------- */
 
 .home-hotbar {
-    -fx-background-color: -fx-v-hair-strong, rgba(6, 7, 10, 0.72);
+    -fx-background-color: -fx-v-hair-strong, -fx-vantasurfaceraised;
     -fx-background-insets: 0, 1;
     -fx-background-radius: 14, 13;
     -fx-padding: 8;
@@ -52,7 +52,7 @@
 /* A recessed square: dark top-left edge, light bottom-right, like an inventory slot. */
 .home-slot {
     -fx-cursor: hand;
-    -fx-background-color: rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.05);
+    -fx-background-color: -fx-v-hair-strong, -fx-vantaline, -fx-vantabg;
     -fx-background-insets: 0, 0 2 2 0, 2;
     -fx-background-radius: 9;
 }
@@ -62,13 +62,13 @@
 }
 
 .home-slot:focused {
-    -fx-background-color: -fx-vantatext, rgba(0, 0, 0, 0.55);
+    -fx-background-color: -fx-vantatext, -fx-vantabg;
     -fx-background-insets: 0, 2;
 }
 
 .home-slot-selected,
 .home-slot-selected:focused {
-    -fx-background-color: -fx-vantaaccent, rgba(0, 0, 0, 0.55);
+    -fx-background-color: -fx-vantaaccent, -fx-vantabg;
     -fx-background-insets: 0, 3;
     -fx-translate-y: -6;
     -fx-effect: dropshadow(gaussian, -fx-vantaaccent-a55, 20, 0.2, 0, 0);
@@ -107,7 +107,7 @@
 /* ---------- servers --------------------------------------------------------- */
 
 .home-servers {
-    -fx-background-color: -fx-v-hair, rgba(6, 7, 10, 0.70);
+    -fx-background-color: -fx-v-hair, -fx-vantasurfaceraised;
     -fx-background-insets: 0, 1;
     -fx-background-radius: 12, 11;
     -fx-padding: 8;

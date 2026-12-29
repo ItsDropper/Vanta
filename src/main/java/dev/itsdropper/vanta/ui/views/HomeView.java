@@ -16,7 +16,6 @@ import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
@@ -479,26 +478,35 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         picture.prefHeightProperty().bind(edge);
         picture.maxWidthProperty().bind(edge);
         picture.maxHeightProperty().bind(edge);
-        picture.setManaged(false);
-        Runnable place = () -> picture.resizeRelocate(stage.getWidth() - edge.get(),
+        // Every edge fades out: sideways on the art, top and bottom on its frame.
+        picture.setClip(fade(edge, true, new Stop(0.0, Color.TRANSPARENT), new Stop(0.42, Color.BLACK),
+                new Stop(0.82, Color.BLACK), new Stop(1.0, Color.TRANSPARENT)));
+        StackPane frame = new StackPane(picture);
+        frame.setMouseTransparent(true);
+        frame.setManaged(false);
+        frame.setClip(fade(edge, false, new Stop(0.0, Color.TRANSPARENT), new Stop(0.16, Color.BLACK),
+                new Stop(0.68, Color.BLACK), new Stop(1.0, Color.TRANSPARENT)));
+        Runnable place = () -> frame.resizeRelocate(stage.getWidth() - edge.get(),
                 (stage.getHeight() - edge.get()) / 2, edge.get(), edge.get());
         stage.widthProperty().addListener((o, a, b) -> place.run());
         stage.heightProperty().addListener((o, a, b) -> place.run());
 
-        Rectangle feather = new Rectangle();
-        feather.widthProperty().bind(edge);
-        feather.heightProperty().bind(edge);
-        feather.setFill(new RadialGradient(0, 0, 0.62, 0.5, 0.62, true, CycleMethod.NO_CYCLE,
-                new Stop(0.0, Color.BLACK), new Stop(0.55, Color.BLACK), new Stop(1.0, Color.TRANSPARENT)));
-        picture.setClip(feather);
-
-        stage.getChildren().addAll(picture, copy, launchStatusLabel);
+        stage.getChildren().addAll(frame, copy, launchStatusLabel);
         stage.setMinSize(0, 330);
         copy.setMaxWidth(640);
         copy.setMaxHeight(Region.USE_PREF_SIZE);
         StackPane.setAlignment(copy, Pos.BOTTOM_LEFT);
         StackPane.setAlignment(launchStatusLabel, Pos.TOP_LEFT);
         return stage;
+    }
+
+    private static Rectangle fade(javafx.beans.binding.DoubleBinding edge, boolean sideways, Stop... stops) {
+        Rectangle mask = new Rectangle();
+        mask.widthProperty().bind(edge);
+        mask.heightProperty().bind(edge);
+        mask.setFill(new javafx.scene.paint.LinearGradient(0, 0, sideways ? 1 : 0, sideways ? 0 : 1,
+                true, CycleMethod.NO_CYCLE, stops));
+        return mask;
     }
 
     private void selectFeatured(Instance instance) {
