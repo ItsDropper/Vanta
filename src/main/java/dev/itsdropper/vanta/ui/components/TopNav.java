@@ -79,11 +79,12 @@ public final class TopNav extends HBox {
         getChildren().add(spacer);
 
         settingsButton = link(Sidebar.Page.SETTINGS);
-        settingsButton.setText("");
         settingsButton.setGraphic(IconView.create(IconView.Type.SETTINGS, 18));
-        settingsButton.getStyleClass().add("top-nav-icon");
+        settingsButton.setGraphicTextGap(8);
+        settingsButton.getStyleClass().add("top-nav-settings");
         links.put(Sidebar.Page.SETTINGS, settingsButton);
         getChildren().add(settingsButton);
+        HBox.setMargin(settingsButton, new Insets(0, 12, 0, 0));
     }
 
     private Button link(Sidebar.Page page) {
