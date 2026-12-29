@@ -9,9 +9,14 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.Stop;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ScrollPane;
@@ -43,7 +48,6 @@ import dev.itsdropper.vanta.ui.kit.Badge;
 import dev.itsdropper.vanta.ui.kit.Callout;
 import dev.itsdropper.vanta.ui.kit.CoverArt;
 import dev.itsdropper.vanta.ui.kit.IconButton;
-import dev.itsdropper.vanta.ui.kit.SectionHeader;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -54,8 +58,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
- * Home: a pixel-art hero for the last played instance with one Play action,
- * a compact list of recent instances, and quick actions.
+ * Home: the selected instance's release art fills the right side, its name and Play sit bottom left,
+ * and every instance is a slot in a nine-slot hotbar (keys 1-9, mouse wheel, Enter).
  */
 public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.LauncherViewLifecycle {
 
@@ -75,11 +79,12 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     private Label recentServersStatus;
     private final Label accountLabel;
     private final Label launchStatusLabel;
-    private javafx.scene.layout.Pane recentList;
+    private HBox hotbar;
     private String featuredId;
-    private final java.util.Map<String, Node> recentTiles = new java.util.LinkedHashMap<>();
-    private final java.util.Map<String, Button> recentPlayButtons = new java.util.LinkedHashMap<>();
-    private final java.util.Map<String, Instance> recentTileInstances = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, Node> slots = new java.util.LinkedHashMap<>();
+    private List<Instance> hotbarInstances = List.of();
+    private final javafx.event.EventHandler<KeyEvent> hotbarKeys = this::onHotbarKey;
+    private javafx.scene.Scene keyScene;
     private Instance featuredInstance;
     private Button featuredPlayButton;
     private Label recentStatus;
@@ -134,30 +139,42 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         launchStatusLabel.getStyleClass().add("home-status");
         launchStatusLabel.setAccessibleText(Localization.text("home.launchStatusReady"));
 
-        VBox featuredSection = createFeaturedSection();
-        VBox recentSection = createRecentInstancesSection();
-        VBox sideColumn = createSideColumn();
+        featuredContainer.getStyleClass().add("home-stage");
+        Label loading = new Label(Localization.text("home.libraryLoading"));
+        loading.getStyleClass().add("home-muted");
+        featuredContainer.getChildren().setAll(loading);
+        featuredContainer.setMinHeight(330);
+        VBox.setVgrow(featuredContainer, Priority.ALWAYS);
 
-        VBox contentBox = new VBox(28, featuredSection, recentSection, sideColumn);
+        VBox contentBox = new VBox(16, featuredContainer, createHotbar());
         contentBox.setFillWidth(true);
         contentBox.paddingProperty().bind(
                 Bindings.createObjectBinding(() -> {
                     double gutter = dev.itsdropper.vanta.ui.ResponsiveLayout.gutter(getWidth());
-                    return new Insets(20, gutter, 24, gutter);
+                    return new Insets(8, gutter, 20, gutter);
                 }, widthProperty())
         );
         contentBox.setMaxWidth(Double.MAX_VALUE);
 
+        VBox servers = createServersColumn();
+        servers.setMaxSize(300, Region.USE_PREF_SIZE);
+        StackPane.setAlignment(servers, Pos.TOP_RIGHT);
+        StackPane.setMargin(servers, new Insets(16, 32, 0, 0));
+
         ScrollPane homeScroll = new ScrollPane(contentBox);
         homeScroll.setFitToWidth(true);
-        homeScroll.setFitToHeight(false);
+        homeScroll.setFitToHeight(true);
         homeScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         homeScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         homeScroll.setPannable(false);
         homeScroll.getStyleClass().add("home-content-scroll");
 
-        getChildren().add(homeScroll);
-        StackPane.setAlignment(homeScroll, Pos.TOP_LEFT);
+        // The server list floats over the art, so it only shows where there is room beside the name.
+        StackPane serversHolder = new StackPane(servers);
+        serversHolder.setPickOnBounds(false);
+        widthProperty().addListener((o, a, width) -> serversHolder.setVisible(width.doubleValue() >= 1100));
+
+        getChildren().addAll(homeScroll, serversHolder);
 
         playtimeTimer = new Timeline(
                 new KeyFrame(Duration.seconds(1), event -> updatePlaytimeLabels())
@@ -179,71 +196,109 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
 
     // ------------------------------------------------------------ sections
 
-    private VBox createFeaturedSection() {
-        Label loading = new Label(Localization.text("home.libraryLoading"));
-        loading.getStyleClass().add("home-muted");
-        featuredContainer.getStyleClass().add("home-featured-container");
-        featuredContainer.getChildren().setAll(loading);
-        featuredContainer.setMinHeight(260);
-
-        VBox section = new VBox(featuredContainer);
-        section.setFillWidth(true);
-        return section;
-    }
-
-    private VBox createRecentInstancesSection() {
-        recentList = new dev.itsdropper.vanta.ui.kit.CardGrid(18, 300, 4);
-        recentList.setMinHeight(0);
-        recentList.getStyleClass().add("home-tiles");
+    private VBox createHotbar() {
+        hotbar = new HBox(6);
+        hotbar.setAlignment(Pos.CENTER);
+        hotbar.setMaxWidth(Region.USE_PREF_SIZE);
+        hotbar.getStyleClass().add("home-hotbar");
+        hotbar.setOnScroll(event -> {
+            double delta = event.getDeltaY() != 0 ? event.getDeltaY() : event.getDeltaX();
+            if (delta != 0) {
+                stepSelection(delta < 0 ? 1 : -1);
+                event.consume();
+            }
+        });
 
         recentStatus = new Label(Localization.text("home.instancesLoading"));
         recentStatus.getStyleClass().add("home-muted");
         recentStatus.setWrapText(true);
 
-        SectionHeader heading = new SectionHeader(Localization.text("home.recentTitle"));
-        Button viewAll = new Button("All instances");
-        viewAll.getStyleClass().add("vanta-button-secondary");
-        viewAll.setAccessibleText("View all Minecraft instances");
-        viewAll.setTooltip(new Tooltip("Open the full instance library"));
-        viewAll.setOnAction(event -> {
-            if (onViewAllInstances != null) onViewAllInstances.run();
-        });
-        HBox header = new HBox(12, heading, viewAll);
-        header.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(heading, Priority.ALWAYS);
-        VBox section = new VBox(12, header, recentList, recentStatus);
-        section.setFillWidth(true);
+        VBox section = new VBox(8, recentStatus, hotbar);
+        section.setAlignment(Pos.CENTER);
+        section.setFillWidth(false);
         return section;
     }
 
-    private VBox createSideColumn() {
+    private VBox createServersColumn() {
         recentServersList = new VBox(2);
         recentServersList.setFillWidth(true);
-        recentServersList.setMinHeight(0);
         recentServersList.getStyleClass().add("home-list");
 
         recentServersStatus = new Label(Localization.text("home.noServerHistory"));
         recentServersStatus.getStyleClass().add("home-muted");
         recentServersStatus.setWrapText(true);
 
-        VBox serverCard = new VBox(8, recentServersList, recentServersStatus);
-        serverCard.getStyleClass().add("home-panel");
-        serverCard.setPadding(new Insets(8));
+        Label heading = new Label(Localization.text("home.serversTitle"));
+        heading.getStyleClass().add("home-servers-title");
 
-        VBox column = new VBox(12,
-                new SectionHeader(Localization.text("home.serversTitle")),
-                serverCard);
+        VBox column = new VBox(4, heading, recentServersList, recentServersStatus);
+        column.getStyleClass().add("home-servers");
         column.setFillWidth(true);
-        column.setPadding(Insets.EMPTY);
+        column.setVisible(false);
+        column.setManaged(false);
         serversColumn = column;
         return column;
+    }
+
+    /** Number keys pick a slot and Enter plays it, as in the game. */
+    private void onHotbarKey(KeyEvent event) {
+        if (!isShownOnScreen() || event.isShortcutDown() || event.isAltDown()
+                || event.getTarget() instanceof TextInputControl) {
+            return;
+        }
+        int digit = event.getCode().ordinal() - KeyCode.DIGIT1.ordinal();
+        if (digit >= 0 && digit < hotbarInstances.size()) {
+            selectFeatured(hotbarInstances.get(digit));
+            event.consume();
+        } else if (event.getCode() == KeyCode.ENTER && featuredInstance != null
+                && !(event.getTarget() instanceof ButtonBase)
+                && !(event.getTarget() instanceof StackPane pane && pane.getStyleClass().contains("home-slot"))) {
+            launchOrCloseInstance(featuredInstance);
+            event.consume();
+        }
+    }
+
+    private boolean isShownOnScreen() {
+        for (Node node = this; node != null; node = node.getParent()) {
+            if (!node.isVisible()) return false;
+        }
+        return getScene() != null;
+    }
+
+    private void stepSelection(int by) {
+        if (hotbarInstances.isEmpty()) return;
+        int index = 0;
+        for (int i = 0; i < hotbarInstances.size(); i++) {
+            if (hotbarInstances.get(i).getId().equals(featuredId)) index = i;
+        }
+        selectFeatured(hotbarInstances.get(Math.floorMod(index + by, hotbarInstances.size())));
+    }
+
+    private void fillHotbar(List<Instance> instances) {
+        hotbar.getChildren().clear();
+        slots.clear();
+        hotbarInstances = List.copyOf(instances);
+        for (int i = 0; i < instances.size(); i++) {
+            StackPane slot = createSlot(instances.get(i), i + 1);
+            slots.put(instances.get(i).getId(), slot);
+            hotbar.getChildren().add(slot);
+        }
+        hotbar.getChildren().add(createNewSlot());
+        Button viewAll = new Button("All instances");
+        viewAll.getStyleClass().add("home-hotbar-all");
+        viewAll.setAccessibleText("View all Minecraft instances");
+        viewAll.setOnAction(event -> {
+            if (onViewAllInstances != null) onViewAllInstances.run();
+        });
+        HBox.setMargin(viewAll, new Insets(0, 0, 0, 8));
+        hotbar.getChildren().add(viewAll);
     }
 
     /** Fills the dashboard with stable explanatory content for CI screenshots. */
     public void prepareScreenshotPreview() {
         accountLabel.setText(Localization.text("home.accountFallback"));
         setLaunchBadge(Localization.text("home.preview"), Badge.Tone.NEUTRAL);
-        recentList.getChildren().clear();
+        hotbar.getChildren().clear();
         recentStatus.setManaged(true);
         recentStatus.setVisible(true);
         recentStatus.setText(Localization.text("home.previewRecentInstances"));
@@ -259,15 +314,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
                             java.nio.file.Path.of("preview", "survival")),
                     new Instance("preview-pvp", "PvP", "1.8.9", "forge", "11.15.1",
                             java.nio.file.Path.of("preview", "pvp")));
-            recentTiles.clear();
-            recentPlayButtons.clear();
-            recentTileInstances.clear();
-            for (Instance instance : samples) {
-                Node tile = createRecentTile(instance);
-                recentTiles.put(instance.getId(), tile);
-                recentList.getChildren().add(tile);
-            }
-            recentList.getChildren().add(createNewTile());
+            fillHotbar(samples);
             recentStatus.setText("");
             recentStatus.setVisible(false);
             recentStatus.setManaged(false);
@@ -283,6 +330,10 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
             launchService.addStateListener(launchStateListener);
             ServerHistoryManager.addListener(serverHistoryListener);
             listenersRegistered = true;
+        }
+        if (keyScene == null && getScene() != null) {
+            keyScene = getScene();
+            keyScene.addEventHandler(KeyEvent.KEY_PRESSED, hotbarKeys);
         }
 
         if (playtimeTimer.getStatus() != javafx.animation.Animation.Status.RUNNING) {
@@ -304,6 +355,10 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
             listenersRegistered = false;
         }
 
+        if (keyScene != null) {
+            keyScene.removeEventHandler(KeyEvent.KEY_PRESSED, hotbarKeys);
+            keyScene = null;
+        }
         playtimeTimer.stop();
         instanceRefreshSequence.incrementAndGet();
         serverRefreshSequence.incrementAndGet();
@@ -329,7 +384,8 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
                 ex.printStackTrace();
                 UiExecutor.shared().dispatchToUi(() -> {
                     if (request != instanceRefreshSequence.get()) return;
-                    recentList.getChildren().clear();
+                    hotbar.getChildren().clear();
+                    hotbarInstances = List.of();
                     recentStatus.setManaged(true);
                     recentStatus.setVisible(true);
                     recentStatus.setText(Localization.text("home.recentLoadFailed"));
@@ -340,41 +396,30 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     }
 
     private void renderRecentInstances(List<Instance> instances) {
-        recentList.getChildren().clear();
         recentStatus.setManaged(true);
         recentStatus.setVisible(true);
         featuredContainer.getChildren().clear();
         playtimeLabels.clear();
         displayedInstances.clear();
+        String keep = featuredId;
+        featuredInstance = null;
+        featuredPlayButton = null;
 
-        List<Instance> recent = instances.stream()
-                .filter(instance -> InstanceUsageManager.getLastPlayed(instance) > 0)
-                .limit(6)
-                .toList();
-
-        // A newly installed library still gets a useful featured launch surface.
-        if (recent.isEmpty() && !instances.isEmpty()) {
-            recent = List.of(instances.get(0));
-        }
-
-        if (recent.isEmpty()) {
+        // Eight slots for instances; the ninth creates one.
+        List<Instance> slotted = instances.stream().limit(8).toList();
+        if (slotted.isEmpty()) {
+            hotbar.getChildren().clear();
+            hotbarInstances = List.of();
             recentStatus.setText(Localization.text("home.noAdditionalInstances"));
             featuredContainer.getChildren().setAll(createFirstInstanceCard());
             return;
         }
 
-        recentTiles.clear();
-        recentPlayButtons.clear();
-        recentTileInstances.clear();
-        featuredInstance = null;
-        featuredPlayButton = null;
-        for (Instance instance : recent) {
-            Node tile = createRecentTile(instance);
-            recentTiles.put(instance.getId(), tile);
-            recentList.getChildren().add(tile);
-        }
-        recentList.getChildren().add(createNewTile());
-        selectFeatured(recent.get(0));
+        fillHotbar(slotted);
+        selectFeatured(slotted.stream()
+                .filter(instance -> instance.getId().equals(keep) && launchService.isRunning(instance))
+                .findFirst()
+                .orElse(slotted.get(0)));
 
         recentStatus.setText("");
         recentStatus.setVisible(false);
@@ -415,65 +460,53 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
 
     // ------------------------------------------------------------ hero
 
-    /** Hero shell: the instance photo fills the panel, copy sits on a scrim at the bottom left. */
-    private StackPane heroShell(CoverArt art, VBox copy) {
-        return heroShell(art, copy, null);
-    }
-
-    /**
-     * Hero with Mojang's square key art: enlarged and blurred across the panel, and sharp as a card on the right
-     * so the version's picture is never stretched.
-     */
+    /** Release art on the right, feathered into the window backdrop; copy bottom left. */
     private StackPane heroShell(CoverArt art, VBox copy, String minecraftVersion) {
-        art.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
-
-        Region scrim = new Region();
-        scrim.getStyleClass().add("home-hero-scrim");
-        scrim.setMouseTransparent(true);
-
-        StackPane hero = new StackPane(art);
+        StackPane picture = new StackPane(art);
         if (minecraftVersion != null && !minecraftVersion.isBlank()) {
-            dev.itsdropper.vanta.ui.kit.ArtPane blurred = dev.itsdropper.vanta.ui.kit.ArtPane.backdrop(minecraftVersion);
-            hero.getChildren().add(blurred);
-
-            dev.itsdropper.vanta.ui.kit.ArtPane sharp = dev.itsdropper.vanta.ui.kit.ArtPane.exact(minecraftVersion);
-            StackPane keyArt = new StackPane(sharp);
-            keyArt.getStyleClass().add("home-hero-keyart");
-            keyArt.setMinSize(300, 300);
-            keyArt.setPrefSize(300, 300);
-            keyArt.setMaxSize(300, 300);
-            Rectangle keyClip = new Rectangle(300, 300);
-            keyClip.setArcWidth(28);
-            keyClip.setArcHeight(28);
-            keyArt.setClip(keyClip);
-            StackPane frame = new StackPane(keyArt);
-            frame.getStyleClass().add("home-hero-keyart-frame");
-            frame.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-            StackPane.setAlignment(frame, Pos.CENTER_RIGHT);
-            StackPane.setMargin(frame, new Insets(0, 48, 0, 0));
-            hero.getChildren().addAll(scrim, frame, copy, launchStatusLabel);
-        } else {
-            hero.getChildren().addAll(scrim, copy, launchStatusLabel);
+            picture.getChildren().add(dev.itsdropper.vanta.ui.kit.ArtPane.exact(minecraftVersion));
         }
-        hero.getStyleClass().add("home-hero");
-        hero.setMinHeight(400);
-        hero.setPrefHeight(400);
-        hero.setMaxHeight(400);
-        hero.setMaxWidth(Double.MAX_VALUE);
+        picture.setMouseTransparent(true);
+        picture.setMinSize(0, 0);
 
+        StackPane stage = new StackPane();
+        // The art is a 540px square from Mojang, so it is never stretched far past that.
+        javafx.beans.binding.DoubleBinding edge = Bindings.createDoubleBinding(
+                () -> Math.max(0, Math.min(680, Math.min(stage.getHeight(), stage.getWidth() * 0.62))),
+                stage.widthProperty(), stage.heightProperty());
+        picture.prefWidthProperty().bind(edge);
+        picture.prefHeightProperty().bind(edge);
+        picture.maxWidthProperty().bind(edge);
+        picture.maxHeightProperty().bind(edge);
+        // Every edge fades out: sideways on the art, top and bottom on its frame.
+        picture.setClip(fade(edge, true, new Stop(0.0, Color.TRANSPARENT), new Stop(0.42, Color.BLACK),
+                new Stop(0.82, Color.BLACK), new Stop(1.0, Color.TRANSPARENT)));
+        StackPane frame = new StackPane(picture);
+        frame.setMouseTransparent(true);
+        frame.setManaged(false);
+        frame.setClip(fade(edge, false, new Stop(0.0, Color.TRANSPARENT), new Stop(0.16, Color.BLACK),
+                new Stop(0.68, Color.BLACK), new Stop(1.0, Color.TRANSPARENT)));
+        Runnable place = () -> frame.resizeRelocate(stage.getWidth() - edge.get(),
+                (stage.getHeight() - edge.get()) / 2, edge.get(), edge.get());
+        stage.widthProperty().addListener((o, a, b) -> place.run());
+        stage.heightProperty().addListener((o, a, b) -> place.run());
+
+        stage.getChildren().addAll(frame, copy, launchStatusLabel);
+        stage.setMinSize(0, 330);
         copy.setMaxWidth(640);
         copy.setMaxHeight(Region.USE_PREF_SIZE);
         StackPane.setAlignment(copy, Pos.BOTTOM_LEFT);
-        StackPane.setAlignment(launchStatusLabel, Pos.TOP_RIGHT);
-        StackPane.setMargin(launchStatusLabel, new Insets(16));
+        StackPane.setAlignment(launchStatusLabel, Pos.TOP_LEFT);
+        return stage;
+    }
 
-        Rectangle clip = new Rectangle();
-        clip.setArcWidth(36);
-        clip.setArcHeight(36);
-        clip.widthProperty().bind(hero.widthProperty());
-        clip.heightProperty().bind(hero.heightProperty());
-        hero.setClip(clip);
-        return hero;
+    private static Rectangle fade(javafx.beans.binding.DoubleBinding edge, boolean sideways, Stop... stops) {
+        Rectangle mask = new Rectangle();
+        mask.widthProperty().bind(edge);
+        mask.heightProperty().bind(edge);
+        mask.setFill(new javafx.scene.paint.LinearGradient(0, 0, sideways ? 1 : 0, sideways ? 0 : 1,
+                true, CycleMethod.NO_CYCLE, stops));
+        return mask;
     }
 
     private void selectFeatured(Instance instance) {
@@ -488,40 +521,43 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         featuredContainer.getChildren().setAll(createFeaturedInstanceCard(instance));
         updateLaunchControls();
         updateLaunchStatus(launchService.getState());
-        recentTiles.forEach((id, tile) -> {
-            tile.getStyleClass().remove("home-tile-selected");
+        slots.forEach((id, slot) -> {
+            slot.getStyleClass().remove("home-slot-selected");
             if (id.equals(featuredId)) {
-                tile.getStyleClass().add("home-tile-selected");
+                slot.getStyleClass().add("home-slot-selected");
             }
         });
     }
 
-    private Node createNewTile() {
+    private StackPane createNewSlot() {
         Label plus = new Label("+");
-        plus.getStyleClass().add("home-tile-new-plus");
-        Label text = new Label(Localization.text("common.createInstance"));
-        text.getStyleClass().add("home-tile-name");
-        VBox box = new VBox(6, plus, text);
-        box.setAlignment(Pos.CENTER);
-        StackPane tile = new StackPane(box);
-        tile.getStyleClass().addAll("home-tile", "home-tile-new");
-        tile.setMinSize(300, 210);
-        tile.setPrefSize(300, 210);
-        tile.setMaxSize(300, 210);
-        tile.setFocusTraversable(true);
-        tile.setAccessibleRole(AccessibleRole.BUTTON);
-        tile.setAccessibleText(Localization.text("home.createInstanceAccessible"));
+        plus.getStyleClass().add("home-slot-plus");
+        StackPane slot = slotShell(plus, Localization.text("home.createInstanceAccessible"));
+        slot.getStyleClass().add("home-slot-new");
+        Tooltip.install(slot, new Tooltip(Localization.text("common.createInstance")));
         Runnable open = () -> {
             if (onCreateInstance != null) onCreateInstance.run();
         };
-        tile.setOnMouseClicked(event -> open.run());
-        tile.setOnKeyPressed(event -> {
+        slot.setOnMouseClicked(event -> open.run());
+        slot.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
                 open.run();
                 event.consume();
             }
         });
-        return tile;
+        return slot;
+    }
+
+    private static StackPane slotShell(Node content, String accessibleText) {
+        StackPane slot = new StackPane(content);
+        slot.getStyleClass().add("home-slot");
+        slot.setMinSize(72, 72);
+        slot.setPrefSize(72, 72);
+        slot.setMaxSize(72, 72);
+        slot.setAccessibleRole(AccessibleRole.BUTTON);
+        slot.setAccessibleText(accessibleText);
+        slot.setFocusTraversable(true);
+        return slot;
     }
 
     private StackPane createFeaturedInstanceCard(Instance instance) {
@@ -554,7 +590,7 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         Button play = new Button();
         play.getStyleClass().addAll("vanta-button-primary", "button-large", "home-play");
         featuredPlayButton = play;
-        updatePlayButtonState(play, instance, false);
+        updatePlayButtonState(play, instance);
         play.setOnAction(event -> launchOrCloseInstance(instance));
         AnimationUtils.installInteractiveAnimations(play);
 
@@ -562,9 +598,9 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         VBox.setVgrow(fill, Priority.ALWAYS);
         VBox copy = new VBox(14, badges, name, stats, fill, play);
         copy.setAlignment(Pos.TOP_LEFT);
-        copy.setPadding(new Insets(28));
+        copy.setPadding(new Insets(0, 0, 12, 0));
         copy.getStyleClass().add("home-hero-copy");
-        play.setMinWidth(150);
+        play.setMinWidth(220);
         play.setMaxWidth(Region.USE_PREF_SIZE);
         return heroShell(art, copy, instance.getMinecraftVersion());
     }
@@ -618,79 +654,39 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
         Region fill = new Region();
         VBox.setVgrow(fill, Priority.ALWAYS);
         VBox copy = new VBox(12, title, description, fill, create);
-        copy.setPadding(new Insets(24));
+        copy.setPadding(new Insets(0, 0, 12, 0));
         create.setMaxWidth(Region.USE_PREF_SIZE);
         description.setMaxWidth(380);
-        return heroShell(art, copy);
+        return heroShell(art, copy, null);
     }
 
     // ------------------------------------------------------------ rows
 
-    private StackPane createRecentTile(Instance instance) {
-        CoverArt art = new CoverArt(instance.getName(), instance.getLoader()).release(instance.getMinecraftVersion()).rounded(12);
-        art.setMinSize(0, 210);
-        art.setPrefSize(300, 210);
-        art.setMaxSize(Double.MAX_VALUE, 210);
+    private StackPane createSlot(Instance instance, int number) {
+        CoverArt art = new CoverArt(instance.getName(), instance.getLoader())
+                .release(instance.getMinecraftVersion()).rounded(7).sized(64, 64);
+        Label key = new Label(Integer.toString(number));
+        key.getStyleClass().add("home-slot-key");
+        key.setMouseTransparent(true);
 
-        Region shade = new Region();
-        shade.getStyleClass().add("home-tile-shade");
-        shade.setMouseTransparent(true);
-        shade.setMaxHeight(110);
-
-        Label name = new Label(instance.getName());
-        name.getStyleClass().add("home-tile-name");
-        name.setTextOverrun(OverrunStyle.ELLIPSIS);
-        name.setMaxWidth(268);
-        Label version = new Label(instance.getMinecraftVersion());
-        version.getStyleClass().add("home-tile-version");
-        VBox caption = new VBox(1, name, version);
-        caption.setPadding(new Insets(0, 12, 11, 12));
-        caption.setMouseTransparent(true);
-        caption.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-
-        IconButton play = new IconButton(IconView.Type.PLAY,
-                "Launch " + instance.getName(), IconButton.Style.SECONDARY);
-        play.getStyleClass().add("home-tile-play");
-        recentPlayButtons.put(instance.getId(), play);
-        recentTileInstances.put(instance.getId(), instance);
-        updatePlayButtonState(play, instance, true);
-        play.setOnAction(event -> launchOrCloseInstance(instance));
-        AnimationUtils.installInteractiveAnimations(play);
-
-        Region ring = new Region();
-        ring.getStyleClass().add("home-tile-ring");
-        ring.setMouseTransparent(true);
-
-        StackPane tile = new StackPane(art, shade, caption, play, ring);
-        tile.getStyleClass().add("home-tile");
-        tile.setMinSize(300, 210);
-        tile.setPrefSize(300, 210);
-        tile.setMaxSize(300, 210);
-        StackPane.setAlignment(shade, Pos.BOTTOM_CENTER);
-        StackPane.setAlignment(caption, Pos.BOTTOM_LEFT);
-        StackPane.setAlignment(play, Pos.TOP_RIGHT);
-        StackPane.setMargin(play, new Insets(8));
-
-        tile.setAccessibleRole(AccessibleRole.BUTTON);
-        tile.setAccessibleText("Show " + instance.getName());
-        tile.setFocusTraversable(true);
-        tile.setOnMouseClicked(event -> {
-            if (event.getTarget() == play || play.isHover()) {
-                return;
-            }
+        StackPane slot = slotShell(art, instance.getName() + ", slot " + number);
+        slot.getChildren().add(key);
+        StackPane.setAlignment(key, Pos.TOP_LEFT);
+        Tooltip.install(slot, new Tooltip(instance.getName() + "  " + instance.getMinecraftVersion()));
+        slot.setOnMouseClicked(event -> {
             if (event.getClickCount() >= 2) {
                 launchOrCloseInstance(instance);
             } else {
                 selectFeatured(instance);
             }
         });
-        tile.setOnKeyPressed(event -> {
+        slot.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
                 selectFeatured(instance);
                 event.consume();
             }
         });
-        return tile;
+        return slot;
     }
 
     // ------------------------------------------------------------ actions
@@ -970,16 +966,12 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
     }
 
     private void updateLaunchControls() {
-        for (java.util.Map.Entry<String, Button> entry : recentPlayButtons.entrySet()) {
-            Instance instance = recentTileInstances.get(entry.getKey());
-            if (instance != null) updatePlayButtonState(entry.getValue(), instance, true);
-        }
         if (featuredInstance != null && featuredPlayButton != null) {
-            updatePlayButtonState(featuredPlayButton, featuredInstance, false);
+            updatePlayButtonState(featuredPlayButton, featuredInstance);
         }
     }
 
-    private void updatePlayButtonState(Button button, Instance instance, boolean compact) {
+    private void updatePlayButtonState(Button button, Instance instance) {
         LaunchService.LaunchState state = launchService.getState(instance);
         boolean running = state == LaunchService.LaunchState.RUNNING
                 || state == LaunchService.LaunchState.CLOSING;
@@ -994,18 +986,15 @@ public class HomeView extends StackPane implements dev.itsdropper.vanta.ui.Launc
             default -> Localization.text("common.play");
         };
         button.setDisable(transitioning);
-        button.setText(compact ? "" : label);
-        button.setGraphic(IconView.create(running ? IconView.Type.CLOSE : IconView.Type.PLAY,
-                compact ? 14 : 16));
+        button.setText(label);
+        button.setGraphic(IconView.create(running ? IconView.Type.CLOSE : IconView.Type.PLAY, 18));
         String accessible = (running ? "Close " : transitioning ? label + " " : "Launch ") + instance.getName();
         button.setAccessibleText(accessible);
         button.setTooltip(new Tooltip(accessible));
-        if (!compact) {
-            button.getStyleClass().removeAll("vanta-button-primary", "vanta-button-secondary");
-            button.getStyleClass().add(running ? "vanta-button-secondary" : "vanta-button-primary");
-            if (!button.getStyleClass().contains("button-large")) button.getStyleClass().add("button-large");
-            if (!button.getStyleClass().contains("home-play")) button.getStyleClass().add("home-play");
-        }
+        button.getStyleClass().removeAll("vanta-button-primary", "vanta-button-secondary");
+        button.getStyleClass().add(running ? "vanta-button-secondary" : "vanta-button-primary");
+        if (!button.getStyleClass().contains("button-large")) button.getStyleClass().add("button-large");
+        if (!button.getStyleClass().contains("home-play")) button.getStyleClass().add("home-play");
     }
 
     private void onLaunchStateChanged(LaunchService.LaunchState state) {

@@ -62,7 +62,11 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
     private final Consumer<String> onAccentChanged;
     private final Runnable onDebugOnboarding;
     private final Consumer<UpdateInfo> onVantaUpdate;
-    private final VBox navigation = new VBox(VantaUI.spacing(1));
+    private final HBox navigation = new HBox(6);
+    private final TextField sectionSearch = new TextField();
+    private final VBox header = new VBox(12);
+    private final javafx.event.EventHandler<javafx.scene.input.KeyEvent> sectionKeys = this::onSectionKey;
+    private javafx.scene.Scene keyScene;
     private final VBox content = new VBox(VantaUI.spacing(5));
     private final ComboBox<String> compactNavigation = new ComboBox<>();
     private final HBox compactNavigationBar = new HBox(VantaUI.spacing(3));
@@ -96,13 +100,14 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         dev.itsdropper.vanta.ui.ResponsiveLayout.bindPagePadding(this);
 
         buildNavigation();
-        navigation.setPadding(new Insets(VantaUI.spacing(3)));
-        VantaUI.applySurface(navigation, VantaUI.SurfaceRole.SIDEBAR);
 
         content.setFillWidth(true);
-        content.setPadding(new Insets(0, 4, 24, 4));
+        content.setMaxWidth(1040);
+        content.setPadding(new Insets(0, 8, 24, 8));
+        javafx.scene.layout.StackPane column = new javafx.scene.layout.StackPane(content);
+        column.setAlignment(Pos.TOP_CENTER);
 
-        ScrollPane scroll = new ScrollPane(content);
+        ScrollPane scroll = new ScrollPane(column);
         scroll.setFitToWidth(true);
         scroll.setFitToHeight(false);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -111,9 +116,8 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         scroll.setFocusTraversable(false);
         scroll.getStyleClass().add("settings-scroll");
 
-        setLeft(navigation);
+        setTop(header);
         setCenter(scroll);
-        BorderPane.setMargin(navigation, new Insets(0, 22, 0, 0));
         buildCompactNavigation();
         widthProperty().addListener((observable, oldWidth, newWidth) ->
                 updateNavigationLayout(newWidth.doubleValue())
@@ -169,17 +173,31 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         compactNavigationBar.getChildren().setAll(label, compactNavigation);
     }
 
+    private static final java.util.List<String> SECTIONS = java.util.List.of(
+            "Appearance", "Discord", "General", "Minecraft", "Downloads",
+            "Storage & Cache", "State", "Repair & Diagnostics", "About Vanta");
+
+    /** Keys 1-9 jump to a page, matching the home hotbar. */
+    private void onSectionKey(javafx.scene.input.KeyEvent event) {
+        if (event.isShortcutDown() || event.isAltDown() || getScene() == null
+                || event.getTarget() instanceof javafx.scene.control.TextInputControl) {
+            return;
+        }
+        for (javafx.scene.Node node = this; node != null; node = node.getParent()) {
+            if (!node.isVisible()) return;
+        }
+        int digit = event.getCode().ordinal() - javafx.scene.input.KeyCode.DIGIT1.ordinal();
+        if (digit >= 0 && digit < SECTIONS.size()) {
+            selectSection(SECTIONS.get(digit));
+            event.consume();
+        }
+    }
+
     private void updateNavigationLayout(double width) {
         if (width <= 1) return;
-        boolean compact = width < 760;
-        if (compact) {
-            if (getLeft() != null) setLeft(null);
-            if (getTop() != compactNavigationBar) setTop(compactNavigationBar);
-            setMargin(compactNavigationBar, new Insets(0, 0, 16, 0));
-        } else {
-            if (getTop() != null) setTop(null);
-            if (getLeft() != navigation) setLeft(navigation);
-            BorderPane.setMargin(navigation, new Insets(0, 22, 0, 0));
+        javafx.scene.Node wanted = width < 900 ? compactNavigationBar : navigation;
+        if (header.getChildren().size() != 1 || header.getChildren().get(0) != wanted) {
+            header.getChildren().setAll(wanted);
         }
     }
 
@@ -188,6 +206,10 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
         if (!accountListenerRegistered) {
             accountService.addListener(accountListener);
             accountListenerRegistered = true;
+        }
+        if (keyScene == null && getScene() != null) {
+            keyScene = getScene();
+            keyScene.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, sectionKeys);
         }
         refreshDebugAccess();
     }
@@ -198,92 +220,72 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
             accountService.removeListener(accountListener);
             accountListenerRegistered = false;
         }
+        if (keyScene != null) {
+            keyScene.removeEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, sectionKeys);
+            keyScene = null;
+        }
     }
 
     private void buildNavigation() {
-        navigation.getStyleClass().add("settings-navigation");
+        navigation.getStyleClass().add("settings-hotbar");
+        navigation.setAlignment(Pos.CENTER);
 
-        TextField sectionSearch = new TextField();
+        for (String section : SECTIONS) {
+            navigation.getChildren().add(sectionButton(section));
+        }
+
         sectionSearch.setPromptText(Localization.text("settings.searchPrompt"));
         sectionSearch.setAccessibleText(Localization.text("settings.searchAccessible"));
         sectionSearch.setTooltip(new javafx.scene.control.Tooltip(
                 Localization.text("settings.searchTooltip")
         ));
         sectionSearch.getStyleClass().add("settings-search-field");
+        sectionSearch.setPrefWidth(150);
+        sectionSearch.setMinWidth(80);
         sectionSearch.textProperty().addListener((observable, oldValue, newValue) -> {
             String query = newValue == null ? "" : newValue.trim().toLowerCase(java.util.Locale.ROOT);
             for (var node : navigation.getChildren()) {
                 if (node instanceof Button button) {
-                    boolean visible = query.isEmpty()
+                    // Slots keep their place; the ones that do not match fade back.
+                    boolean match = query.isEmpty()
                             || button.getText().toLowerCase(java.util.Locale.ROOT).contains(query);
-                    button.setVisible(visible);
-                    button.setManaged(visible);
-                }
-            }
-            // Keep group headings only when at least one matching page exists beneath them.
-            String currentGroup = null;
-            java.util.Map<String, Boolean> groupMatches = new java.util.LinkedHashMap<>();
-            for (var node : navigation.getChildren()) {
-                if (node instanceof Label label && label.getStyleClass().contains("settings-nav-group")) {
-                    currentGroup = label.getText();
-                    groupMatches.putIfAbsent(currentGroup, false);
-                } else if (node instanceof Button button && button.isVisible() && currentGroup != null) {
-                    groupMatches.put(currentGroup, true);
-                }
-            }
-            for (var node : navigation.getChildren()) {
-                if (node instanceof Label label && label.getStyleClass().contains("settings-nav-group")) {
-                    boolean visible = query.isEmpty() || groupMatches.getOrDefault(label.getText(), false);
-                    label.setVisible(visible);
-                    label.setManaged(visible);
+                    button.setOpacity(match ? 1.0 : 0.25);
                 }
             }
         });
+        sectionSearch.setOnAction(event -> navigation.getChildren().stream()
+                .filter(node -> node instanceof Button && node.getOpacity() == 1.0)
+                .findFirst()
+                .ifPresent(node -> ((Button) node).fire()));
+        HBox.setMargin(sectionSearch, new Insets(0, 0, 0, 10));
         navigation.getChildren().add(sectionSearch);
-
-        navigation.getChildren().add(group("settings.group.personalization"));
-        navigation.getChildren().add(sectionButton("Appearance", true));
-
-        navigation.getChildren().add(group("settings.group.social"));
-        navigation.getChildren().add(sectionButton("Discord", false));
-
-        navigation.getChildren().add(group("settings.group.launcher"));
-        navigation.getChildren().addAll(
-                sectionButton("General", false),
-                sectionButton("Minecraft", false),
-                sectionButton("Downloads", false),
-                sectionButton("Storage & Cache", false)
-        );
-
-        navigation.getChildren().add(group("settings.group.system"));
-        navigation.getChildren().addAll(
-                sectionButton("State", false),
-                sectionButton("Repair & Diagnostics", false),
-                sectionButton("About Vanta", false)
-        );
     }
 
-    private Label group(String key) {
-        Label label = new Label(Localization.text(key));
-        label.getStyleClass().add("settings-nav-group");
-        VantaUI.styleText(label, VantaUI.TextRole.EYEBROW);
-        return label;
-    }
-
-    private Button sectionButton(String section, boolean selected) {
+    private Button sectionButton(String section) {
         Button button = new Button(sectionLabel(section));
         button.setUserData(section);
         button.setAccessibleText(sectionLabel(section));
-        button.setMaxWidth(Double.MAX_VALUE);
-        button.setAlignment(Pos.CENTER_LEFT);
-        button.getStyleClass().add("settings-nav-button");
-
-        if (selected) {
-            button.getStyleClass().add("selected");
-        }
-
+        button.setGraphic(dev.itsdropper.vanta.ui.components.IconView.create(sectionIcon(section), 20));
+        button.setContentDisplay(javafx.scene.control.ContentDisplay.TOP);
+        button.setWrapText(true);
+        button.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        button.getStyleClass().add("settings-slot");
         button.setOnAction(event -> selectSection(section));
         return button;
+    }
+
+    private static dev.itsdropper.vanta.ui.components.IconView.Type sectionIcon(String section) {
+        return switch (section) {
+            case "Appearance" -> dev.itsdropper.vanta.ui.components.IconView.Type.IMAGE;
+            case "Discord" -> dev.itsdropper.vanta.ui.components.IconView.Type.ACCOUNTS;
+            case "General" -> dev.itsdropper.vanta.ui.components.IconView.Type.SETTINGS;
+            case "Minecraft" -> dev.itsdropper.vanta.ui.components.IconView.Type.PACKAGE;
+            case "Downloads" -> dev.itsdropper.vanta.ui.components.IconView.Type.DOWNLOAD;
+            case "Storage & Cache" -> dev.itsdropper.vanta.ui.components.IconView.Type.FOLDER;
+            case "State" -> dev.itsdropper.vanta.ui.components.IconView.Type.ACTIVITY;
+            case "Repair & Diagnostics" -> dev.itsdropper.vanta.ui.components.IconView.Type.SHIELD;
+            default -> dev.itsdropper.vanta.ui.components.IconView.Type.INFO;
+        };
     }
 
     private static String sectionLabel(String section) {
@@ -366,6 +368,10 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
             }
         };
         refreshThemePreview.run();
+
+        VBox previewRow = card("Preview", "How the home screen looks with this theme.");
+        previewRow.getChildren().add(new dev.itsdropper.vanta.ui.kit.LauncherPreview());
+        content.getChildren().add(previewRow);
 
         javafx.scene.layout.HBox winterAlyaHero = dev.itsdropper.vanta.ui.WinterAlyaArtwork.createAppearanceHero();
         boolean winterAlyaSelected = "Winter Alya".equals(ThemeManager.loadThemeName());
@@ -2834,11 +2840,6 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
     }
 
     private VBox card(String title, String description) {
-        VBox card = new VBox(VantaUI.spacing(3));
-        card.getStyleClass().add("settings-card");
-        card.setPadding(new Insets(VantaUI.spacing(4)));
-        VantaUI.applySurface(card, VantaUI.SurfaceRole.CARD);
-
         Label titleLabel = new Label(title);
         titleLabel.getStyleClass().add("settings-card-title");
 
@@ -2847,7 +2848,9 @@ public class SettingsView extends BorderPane implements dev.itsdropper.vanta.ui.
             titleLabel.setTooltip(new javafx.scene.control.Tooltip(description));
         }
 
-        card.getChildren().add(titleLabel);
+        VBox card = new dev.itsdropper.vanta.ui.kit.SettingsBand(titleLabel, VantaUI.spacing(3));
+        // The class stays so custom theme components that target settings cards still apply.
+        card.getStyleClass().add("settings-card");
         return card;
     }
 
